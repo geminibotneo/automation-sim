@@ -8,11 +8,11 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from sim import LeverError
+from sim import LeverError, report
 
 from . import views
 from .game import Game, GameError
@@ -108,6 +108,31 @@ async def events(since: int = 0, limit: int = Query(100, ge=1, le=1000)):
 @app.get("/api/briefing")
 async def briefing(since: int | None = None):
     return views.briefing(game.world, since)
+
+
+# ------------------------------------------------------------------ run report (spec 0007)
+def _report(resolution: str):
+    if resolution not in report.RESOLUTIONS:
+        raise HTTPException(400, f"resolution must be one of {', '.join(report.RESOLUTIONS)}")
+    return report.build(game.world, resolution)
+
+
+def _attachment(ext: str) -> dict:
+    return {"Content-Disposition": f'attachment; filename="automation-sim-{game.world.date.isoformat()}.{ext}"'}
+
+
+@app.get("/api/report", response_class=PlainTextResponse)
+async def run_report(resolution: str = "year"):
+    """Everything about the game so far as one Markdown file: policy, checks, events, every indicator for
+    every region (yearly by default; resolution = year, quarter, month or week) and the model rules."""
+    return PlainTextResponse(report.to_markdown(_report(resolution)), media_type="text/markdown; charset=utf-8",
+                             headers=_attachment("md"))
+
+
+@app.get("/api/report.json")
+async def run_report_json(resolution: str = "year"):
+    """The run report as JSON (same content as /api/report)."""
+    return JSONResponse(_report(resolution), headers=_attachment("json"))
 
 
 @app.get("/api/rules", response_class=PlainTextResponse)

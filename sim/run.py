@@ -135,6 +135,8 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default="out/run")
     ap.add_argument("--no-plot", action="store_true")
+    ap.add_argument("--report", action="store_true", help="also write report.md and report.json (spec 0007)")
+    ap.add_argument("--resolution", default="year", help="report resolution: year, quarter, month or week")
     a = ap.parse_args()
     t0 = time.time()
     w = run(a.until, a.policy, a.seed)
@@ -146,6 +148,11 @@ def main():
     (out / "summary.txt").write_text(s)
     if not a.no_plot:
         plot(w, out / "overview.png")
+    if a.report:
+        from . import report
+        rep = report.build(w, a.resolution)
+        (out / "report.md").write_text(report.to_markdown(rep))
+        (out / "report.json").write_text(json.dumps(rep))
     print(s)
     print(f"\n{len(w.history['gdp'])} weeks simulated in {time.time() - t0:.1f}s -> {out}/")
 

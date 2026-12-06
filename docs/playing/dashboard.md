@@ -45,3 +45,4 @@ Agents and robots have the same kind of page: their earnings, running costs, and
 - **New game** with a seed (restart).
 - **Save** and **load**.
 - Links to this **wiki**, the API documentation (`/docs`), the model rules text (`/api/rules`) and the briefing (`/api/briefing`).
+- **Run report:** download everything about the game so far in one file, at any time: the levers and every change to them, the game's automatic checks, the events, every indicator for every region year by year, and the model rules. **Download report** gives Markdown (about 300 KB for a full game, small enough for a chatbot), **Download data** the same as JSON, and a quarterly version is there for more detail. See [spec 0007](../specs/0007-run-report.md); the API routes are `/api/report` and `/api/report.json`.

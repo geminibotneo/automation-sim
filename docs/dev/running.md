@@ -27,6 +27,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 ```
 writes `indicators.csv`, `events.json`, `summary.txt` and `overview.png` for a headless 2026–2050 run.
 
+Add `--report` to also write the [run report](../specs/0007-run-report.md) as `report.md` and `report.json`, and `--resolution quarter` (or `month`, `week`) for more detail than the default yearly tables.
+
 ## Deploy to the Steam Deck
 The game runs in `~/automation-sim` on the Deck, a git checkout with its own Python virtual environment, as the systemd user service `automation-sim.service` (`deploy/automation-sim.service`; restarts on failure; user lingering is enabled). Port 3000 on the Deck belongs to the agent's own dashboard.
 
