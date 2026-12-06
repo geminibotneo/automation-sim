@@ -30,7 +30,8 @@ const REGIONS = {
   latin_america: { paths: ['M222,256 L262,246 L300,268 L352,292 L362,318 L340,350 L310,392 L285,440 L268,476 L252,468 L246,420 L238,360 L226,318 L212,282 Z'], at: [290, 330] },
   europe:        { paths: ['M452,72 L492,52 L548,44 L602,56 L612,92 L596,124 L566,150 L524,160 L486,158 L460,140 L448,108 Z',
                            'M430,86 L444,74 L452,98 L436,110 Z'], at: [530, 98] },
-  middle_east:   { paths: ['M436,176 L486,166 L540,164 L594,158 L640,168 L668,192 L664,232 L636,248 L596,238 L548,236 L496,234 L452,228 L432,204 Z'], at: [552, 186] },
+  middle_east:   { paths: ['M436,176 L486,166 L540,164 L594,158 L640,168 L668,192 L664,232 L636,248 L596,238 L548,236 L496,234 L452,228 L432,204 Z'], at: [566, 190],
+                   pie: [-72, 6], icons: [30, 20] },   // a thin region: ring left of the label, icons beside the value
   africa:        { paths: ['M454,240 L504,240 L560,244 L612,252 L640,282 L626,330 L600,372 L572,420 L546,446 L522,436 L510,392 L500,344 L476,304 L458,272 Z',
                            'M642,380 L654,372 L658,398 L646,410 Z'], at: [556, 318] },
   south_asia:    { paths: ['M676,196 L716,186 L752,198 L770,222 L746,262 L716,304 L698,312 L688,282 L676,248 L668,214 Z'], at: [718, 238] },
@@ -110,12 +111,14 @@ function buildMap() {
   <rect width="1000" height="500" rx="14" fill="url(#ocean)"/><rect width="1000" height="500" rx="14" fill="url(#grid)" opacity=".6"/>`;
   for (const [id, R] of Object.entries(REGIONS)) {
     const [x, y] = R.at;
+    const [px, py] = R.pie || [-26, 40];      // ring centre, relative to the label
+    const [ix, iy] = R.icons || [2, 46];      // industry icons, relative to the label
     html += `<g class="region" data-r="${id}" filter="url(#shadow)">
       ${R.paths.map(d => `<path class="land" d="${d}" fill="#2a3346"/>`).join('')}
       <text class="rlabel" x="${x}" y="${y}" text-anchor="middle" data-role="name"></text>
       <text class="rvalue" x="${x}" y="${y + 17}" text-anchor="middle" data-role="value"></text>
-      <g data-role="pie" transform="translate(${x - 26},${y + 40})"></g>
-      <text class="ricons" x="${x + 2}" y="${y + 46}" data-role="icons"></text>
+      <g data-role="pie" transform="translate(${x + px},${y + py})"></g>
+      <text class="ricons" x="${x + ix}" y="${y + iy}" data-role="icons"></text>
     </g>`;
   }
   svg.innerHTML = html;
