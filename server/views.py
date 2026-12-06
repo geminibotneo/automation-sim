@@ -27,6 +27,8 @@ OVERVIEW_METRICS = [
     ("owner_income_share", "Owners' share of income"),
     ("gini", "Inequality (Gini)"),
     ("wellbeing", "Average wellbeing (0-1)"),
+    ("going_without", "Share of people who can't afford all their basic needs"),
+    ("going_without_severe", "Share of people with less than half of their basic needs"),
     ("discontent", "Discontent (0-1)"),
     ("gov_balance", "Government balance (bn/week)"),
     ("public_provision_per_person", "Public services per person (credits/week)"),
@@ -78,7 +80,7 @@ def overview(w: World, region: str | None = None) -> dict:
     for key, label in OVERVIEW_METRICS:
         cur = h[key][-1][i]
         prev = h[key][year_ago][i]
-        metrics[key] = {"label": label, "value": r(cur), "change_1y": r(cur - prev)}
+        metrics[key] = {"label": label, "value": r(cur), "change_1y": r(cur - prev), "start": r(h[key][0][i])}
     world = region is None
     # technology: the region's own level, or the frontier (the highest region) for the world
     tech = {k: r(v.max() if world else v[i]) for k, v in w.T.items()}
@@ -384,6 +386,20 @@ def pops(w: World, region: str | None = None) -> dict:
             rec["needs"] = {"basic": r(float((t[:, 0] * L["fill_basic"][ix] * wts).sum())),
                             "everyday": r(float((t[:, 1] * L["fill_every"][ix] * wts).sum())),
                             "luxury": r(float((t[:, 2] * wts).sum()))}
+            if "hh_groups" in L:            # households with and without a job (spec 0009)
+                ppl = L["hh_groups"]["people"][ix, k]                 # (r, [employed, jobless])
+                wo, sv = L["hh_without"][ix, k], L["hh_severe"][ix, k]
+                rec["going_without"] = r(float((ppl * wo).sum() / max(ppl.sum(), 1e-12)))
+                rec["going_without_severe"] = r(float((ppl * sv).sum() / max(ppl.sum(), 1e-12)))
+                if k != CAP:
+                    rec["households"] = {}
+                    for gi, gname in enumerate(("employed", "jobless")):
+                        pg = float(ppl[:, gi].sum())
+                        rec["households"][gname] = {
+                            "people_m": r(pg),
+                            "income_per_person_week": _pp(S(L["net_hh"][:, k, gi]), pg),
+                            "going_without": r(float((ppl[:, gi] * wo[:, gi]).sum() / pg)) if pg > 1e-12 else None,
+                            "going_without_severe": r(float((ppl[:, gi] * sv[:, gi]).sum() / pg)) if pg > 1e-12 else None}
         out.append(rec)
 
     # machines: same record, with running costs in place of needs

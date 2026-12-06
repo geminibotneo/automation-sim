@@ -31,6 +31,15 @@ function shortage(m) {
   return parts.length ? `<p class="warn">⚠ Work not done: ${parts.join(' and ')} went undone this week for lack of workers, so output is lower.</p>` : '';
 }
 
+// Warning when more people get less than half of their basic needs than in 2026 (spec 0009).
+function hardship(m) {
+  const s = m.going_without_severe;
+  if (!s || s.value == null || s.value <= (s.start || 0) + 0.01) return '';
+  return `<p class="warn">⚠ Going without: ${pct(s.value)} of people get less than half of their basic needs (food, housing, energy, health care); ${pct(s.start || 0)} did in 2026.</p>`;
+}
+const withoutTile = (m, wo, sv) => wo && wo.value != null
+  ? tile('Going without basics', pct(wo.value) + (sv && sv.value != null ? ` <small>${pct(sv.value)} severely</small>` : ''), wo.change_1y, false) : '';
+
 // Technology (spec 0005): each region has its own levels; the world shows the frontier.
 function techSection(level, frontier, research, gap) {
   const names = { agent: 'Agent tech', robot: 'Robot tech', production: 'Production tech' };
@@ -300,6 +309,7 @@ const TABS = {
           ${tile('GDP / week', num(m.gdp.value) + ' bn', m.gdp.change_1y, true)}
           ${tile('Real GDP (2026 prices)', num(m.real_gdp.value) + ' bn', m.real_gdp.change_1y, true)}
           ${tile('Wellbeing', f2(m.wellbeing.value), m.wellbeing.change_1y, true)}
+          ${withoutTile(m, m.going_without, m.going_without_severe)}
           ${tile('Wage share', pct(m.wage_share.value), m.wage_share.change_1y, true)}
           ${tile("Owners' share", pct(m.owner_income_share.value), m.owner_income_share.change_1y, false)}
           ${tile('Prices (2026=1)', f2(m.cpi.value), m.cpi.change_1y, null)}
@@ -307,7 +317,7 @@ const TABS = {
           ${tile('Public services / person', num(m.public_provision_per_person.value) + ' /wk', m.public_provision_per_person.change_1y, true)}
           ${tile('Debt / GDP', pct(m.debt_to_gdp.value), m.debt_to_gdp.change_1y, false)}
         </div>
-        ${shortage(m)}
+        ${shortage(m)}${hardship(m)}
         <h4>Automation race</h4>
         ${regs.map(r => hbar(`<a href="#" data-sel="${r.region}" style="display:inline">${esc(r.name.replace(' & North Africa', ''))}</a>`,
           [{ v: r.metrics.automated_share, c: 'linear-gradient(90deg,#6a5bc0,#d2a8ff)' }], maxA, f2(r.metrics.automated_share))).join('')}
@@ -347,9 +357,10 @@ const TABS = {
         ${tile('Automation / worker', val('automated_share', f2), chg('automated_share'), null)}
         ${tile('GDP / person / wk', val('gdp_per_capita', num), chg('gdp_per_capita'), true)}
         ${tile('Wellbeing', val('wellbeing', f2), chg('wellbeing'), true)}
+        ${withoutTile(m, m.going_without, m.going_without_severe)}
         ${tile('Discontent', val('discontent', f2), chg('discontent'), false)}
       </div>
-      ${shortage(m)}
+      ${shortage(m)}${hardship(m)}
       ${labor}
       ${d.technology ? `<h4>Technology</h4>${techSection(d.technology.level, d.technology.frontier, d.technology.research)}
         <div class="tiles">${tile("This region's agents can do", pct(d.technology.capability.agents))}${tile("Its robots can do", pct(d.technology.capability.robots))}</div>` : ''}
@@ -489,6 +500,11 @@ const CHARTS = [
   { title: 'Income shares', fmt: pct, series: [{ m: 'wage_share', n: 'wages', c: '#6fb3ff' }, { m: 'owner_income_share', n: 'owners', c: '#5fd08a' }] },
   { title: 'Wellbeing by pop', fmt: f2, series: [{ m: 'wellbeing.capitalists', n: 'owners', c: '#5fd08a' }, { m: 'wellbeing.knowledge_workers', n: 'knowledge', c: '#6fb3ff' },
     { m: 'wellbeing.manual_workers', n: 'manual', c: '#3f7fd0' }] },
+  { title: "Can't afford all basic needs", fmt: pct, series: [{ m: 'going_without', n: 'everyone', c: '#ffffff' },
+    { m: 'going_without.employed', n: 'households with a job', c: '#5fd08a' }, { m: 'going_without.jobless', n: 'without a job', c: '#ff7a66' },
+    { m: 'going_without_severe', n: 'less than half of them (everyone)', c: '#ffc14d' }] },
+  { title: 'Income per person: with and without a job (credits / week)', fmt: num, series: [
+    { m: 'income_per_person.employed', n: 'with a job', c: '#5fd08a' }, { m: 'income_per_person.jobless', n: 'without a job', c: '#ff7a66' }] },
   { title: 'Share of work done by machines', fmt: pct, series: [{ m: 'agent_work_share', n: 'knowledge work by agents', c: '#b98cff' },
     { m: 'robot_work_share', n: 'manual work by robots', c: '#ffc14d' }] },
   { title: 'Prices (2026 = 1, log scale)', log: true, fmt: f2, series: [{ m: 'cpi', n: 'consumer prices', c: '#ffffff' },
@@ -730,12 +746,24 @@ function popDetail(p, d) {
     p.investment_per_person_week != null ? tile(`Invests / ${per} / wk`, num(p.investment_per_person_week)) : '',
     p.employment_rate != null ? tile('Have a job', pct(p.employment_rate)) : '',
     p.with_job_m != null ? tile('Workers with / without job', people(p.with_job_m) + ' / ' + people(p.without_job_m)) : '',
+    p.going_without != null ? tile('Going without basics', pct(p.going_without) + ` <small>${pct(p.going_without_severe)} severely</small>`) : '',
   ] : [
     tile(`Earns / ${per} / wk`, num(p.income_per_person_week)), tile(`Running cost / wk`, num(p.spending_per_person_week)),
     tile('Does of a human job', pct(m.worker_equivalent)), tile('Can do', pct(m.capability) + ' of ' + (p.pop === 'agents' ? 'knowledge' : 'manual') + ' work'),
     m.working_here_m != null ? tile(S.region ? 'Working in this region' : 'Working', people(m.working_here_m)) : '',
   ];
   h += `<div class="tiles">${tiles.join('')}</div>`;
+  if (p.households) {           // households with and without a job (spec 0009)
+    const e = p.households.employed, j = p.households.jobless;
+    const cell = (x, f) => x != null ? f(x) : '–';
+    h += `<h4>Households with and without a job</h4>
+      <table class="hh"><tr><th></th><th>With a job</th><th>Without a job</th></tr>
+      <tr><td>People (with dependents)</td><td>${people(e.people_m)}</td><td>${people(j.people_m)}</td></tr>
+      <tr><td>Income / person / wk</td><td>${cell(e.income_per_person_week, num)}</td><td>${cell(j.income_per_person_week, num)}</td></tr>
+      <tr><td>Can't afford all basic needs</td><td>${cell(e.going_without, pct)}</td><td>${cell(j.going_without, pct)}</td></tr>
+      <tr><td>Less than half of them</td><td>${cell(e.going_without_severe, pct)}</td><td>${cell(j.going_without_severe, pct)}</td></tr></table>
+      <p class="muted" style="font-size:12px">With a job: wages after tax. Without: unemployment benefit. Both get any basic income, and savings are shared per head. Incomes vary within each group; the shares count the people below what their basic needs cost after public services.</p>`;
+  }
   if (p.income) {
     const mx = Math.max(...p.income.map(i => Math.abs(i.per_person_week || 0)), 1e-9);
     h += `<h4>Where the money comes from (per ${per} / week)</h4><div class="flow">${p.income.map(i => `<span>${esc(i.source)}</span>

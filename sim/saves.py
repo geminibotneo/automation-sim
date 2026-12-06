@@ -21,7 +21,7 @@ STATE_ATTRS = [
     "avg_wage", "sell_last", "fill_last", "compute_fill", "agent_marg", "agent_room", "agent_best_v",
     "rob_marg", "wellbeing", "wb_slow", "rd_units_last", "rd0", "mrel0", "mix0", "roi0", "roi_s",
     "wage0_k", "wage0_m", "avg_wage0", "money0", "action_log", "events", "fin_last", "provisional", "prov_pp", "pub_share0",
-    "rd_split", "bill_s", "bill0", "rd_budget0", "dep_prev",
+    "rd_split", "bill_s", "bill0", "rd_budget0", "dep_prev", "inc_pp_s", "spread",
 ]
 
 
@@ -67,6 +67,7 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     for k, v in d["state"].items():
         setattr(w, k, _dec(v))
     _upgrade_regional_tech(w, cfg)
+    _upgrade_households(w, cfg)
     w.rng = np.random.default_rng(w.seed)
     w._fired = {tuple(k) for k in d["fired"]}
     w.history = defaultdict(list, {k: [np.array(row) for row in v] for k, v in d["history"].items()})
@@ -87,6 +88,23 @@ def _upgrade_regional_tech(w: World, cfg: Config) -> None:
         w.rd0 = None
         w.agent_room = 0.0
         w.agent_best_v = np.zeros(cfg.R)
+
+
+def _upgrade_households(w: World, cfg: Config) -> None:
+    """Saves made before spec 0009 have no households with and without a job: take the income
+    spread from a freshly calibrated 2026, and split each pop's smoothed income by benefits."""
+    if hasattr(w, "spread") and hasattr(w, "inc_pp_s"):
+        return
+    from .config import CAP, KW, MW, NP, K
+    w.spread = World(cfg, warmup=False).spread
+    ben = w.levers.resolved()["unemployment_benefit"] * w.avg_wage * cfg.participation     # per person
+    jobless = np.maximum(w.N - w.emp, 0)
+    w.inc_pp_s = np.zeros((cfg.R, NP, 2))
+    for k in (KW, MW):
+        w.inc_pp_s[:, k, 1] = ben
+        rest = np.maximum(w.inc_s[:, k] - ben * jobless[:, k] * K, 0)
+        w.inc_pp_s[:, k, 0] = rest / np.maximum(w.emp[:, k] * K, 1e-300)
+    w.inc_pp_s[:, CAP, 0] = w.inc_s[:, CAP] / np.maximum(w.N[:, CAP] * K, 1e-300)
 
 
 def save(w: World, path: str | Path) -> Path:

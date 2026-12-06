@@ -93,6 +93,7 @@ class Config:
         self.capitalist_share = arr("capitalist_share")
         self.knowledge_share = arr("knowledge_share")
         self.unemployed_share = arr("unemployed_share")
+        self.undernourished = arr("undernourished")   # 2026 share going without basic needs (spec 0009)
         self.participation = arr("participation")
         self.prod_k = arr("prod_knowledge")
         self.prod_m = arr("prod_manual")

@@ -13,6 +13,7 @@ A **pop** is a group of similar people, or of similar machines, in one region. S
 ## Human pops
 - Each worker pop has `N` (people) and `emp` (people in households whose worker has a job). **Employment rate = emp / N.**
 - **There is no separate "unemployed" pop.** Jobless people stay in their pop and get benefits instead of wages, so a pop's needs met and wellbeing reflect the mix of both ([decision 8](../design/decisions.md)).
+- **But they are separate households.** A worker pop's budget is split between households with a job (wages after tax) and without (benefit), each tracked with its own smoothed income per person; both get any basic income, and savings are shared per head. Incomes are spread within each group, so the game knows what share of people can't afford their basic needs ([Who goes short](needs.md#who-goes-short), [spec 0009](../specs/0009-who-goes-short.md)).
 - **Participation** (per region) = workers per person; the rest are dependents. Benefits go to jobless working-age people: `(N − emp) × participation`.
 - **The human population is fixed** per region. People only move between the two worker pops by [retraining](labor.md#hiring-layoffs-and-retraining).
 - Each pop holds **savings**, which it spends down slowly (see [Owners' decisions](owners.md#budgets)).

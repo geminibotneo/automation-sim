@@ -349,8 +349,12 @@ def to_markdown(rep: dict) -> str:
             L += [f"### {g}", ""]
             group = g
         unit = rep["indicators"][name]["unit"]
-        L += [f"#### {name}" + (f" ({unit})" if unit else ""), "",
-              "| Date | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
+        L += [f"#### {name}" + (f" ({unit})" if unit else ""), ""]
+        cells = {_fmt(s[cname][k]) for cname in cols for k in range(len(labels))}
+        if len(cells) == 1:                     # the same value everywhere: one line instead of a table
+            L += [f"The same in every region and every row: {cells.pop()}.", ""]
+            continue
+        L += ["| Date | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
         for k, date in enumerate(labels):
             L.append(f"| {date} | " + " | ".join(_fmt(s[cname][k]) for cname in cols) + " |")
         L.append("")

@@ -1,6 +1,6 @@
 # 0009: Who goes short
 
-**Status:** draft (revised after review, 2026-12-06)
+**Status:** done (approved 2026-12-06; benefits left for later, when reactions to worsening living conditions are added)
 **Date:** 2026-12-06
 
 ## Why
@@ -95,4 +95,28 @@ I estimated these shares in the current default game (spec 0008), outside the mo
 - The split between employed and jobless households is shown in the dashboard.
 
 ## Open questions for review
-1. **Benefits before deaths.** In the default game, about half of North Americans and East Asians get less than half of their basic needs in the 2040s, because unemployment benefit is a share of an average wage that collapses ([open question 4](../design/open-questions.md)). Once going without raises death rates (the next spec), the default game would have a famine in the richest regions. Should benefits be tied to something steadier (the 2026 wage or the price of a basket of needs) first, or is that the story the default game should tell?
+1. ~~**Benefits before deaths.**~~ **Decided:** build this spec now and leave benefits for later, when the game adds reactions to worsening living conditions; the default game shows what happens if nobody acts. In the default game, about half of North Americans and East Asians get less than half of their basic needs in the 2040s, because unemployment benefit is a share of an average wage that collapses ([open question 4](../design/open-questions.md)). Once going without raises death rates (the next spec), the default game would have a famine in the richest regions. Should benefits be tied to something steadier (the 2026 wage or the price of a basket of needs) first, or is that the story the default game should tell?
+
+## Outcome
+Built as specified. 43 tests pass (6 new); money is conserved to about 3e−11; saves made before this spec load (the spreads come from a freshly calibrated 2026).
+
+Differences from the plan:
+- **Shortages in the shops count towards 'less than half', not towards 'going without'.** Basic goods (health care, housing, energy) often run 2–6% short, and counting that as going without put 100% of people in it for most of the game. A shortage now cuts everyone's basic needs by its share, which counts towards 'less than half'.
+- **The run report** prints a table whose values are the same everywhere as one line (eleven `producer_fill.*` tables), which keeps the yearly report at 292 KB with the new indicators.
+- **Spec 0008's crash test** now looks for single-week dips of more than 10 points instead of any week below 85%: South Asia does 83–90% of its planned manual work for years from 2037 (a lasting shortage of manual workers, which the shortage test covers), not a crash.
+
+| | result |
+|---|---|
+| 2026 starts as before | ✅ GDP 1,541, unemployment 7.7%, prices 0.99 |
+| 2026 going without matches `undernourished` | ✅ within 0.2 points in every region |
+| The formula matches 100,000 sampled households | ✅ within 1% |
+| The jobless go without more than the employed | ✅ in every region and week with unemployment above 10% |
+| A benefit of 0.8 in North America lowers its 2045 hardship | ✅ |
+| The Pops tab shows households with and without a job | ✅ |
+| Specs 0004–0008 checks | ✅ no crashes, no hidden shortages, largest wellbeing swing after 2040 0.15, the leader's agents at 96% in August 2034 |
+
+**Baseline** ([table](../design/baseline.md)), against spec 0008:
+
+- **2026 wellbeing** is 0.90 worldwide (was 0.94): 0.95 in rich regions, 0.84–0.86 in South Asia and Africa, where some people already go without.
+- **2050:** wellbeing 0.73 (was 0.82), real GDP 3,170 (was 3,331), household consumption 3% above 2026 (was 11%), unemployment 32% at the start of 2050 (was 26%).
+- **Going without:** 10% of the world in 2026, 48% in 2050. In 2045, 92% of North Americans and 95% of East Asians can't afford all their basic needs, and 33% and 21% get less than half. The jobless are almost all short (98%), and so are 80% of employed North Americans, whose wages sit at the minimum. Europe, with little unemployment, still ends with 46% going without: office wages there fall from 1,320 to 258 a week while housing costs 1.6× its 2026 price.

@@ -24,6 +24,34 @@ from .config import CAP, KW, MW, NP, POP_TYPES, K, Config
 from .levers import LeverChange, Levers
 
 
+def _Phi(x):
+    """Standard normal distribution function (Abramowitz & Stegun 7.1.26, error < 2e-7)."""
+    x = np.asarray(x, float)
+    z = np.abs(x) / np.sqrt(2.0)
+    t = 1.0 / (1.0 + 0.3275911 * z)
+    y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * np.exp(-z * z)
+    return 0.5 * (1.0 + np.sign(x) * y)
+
+
+def _share_below(m, d, sig):
+    """Share of households whose budget is below d, when budgets are log-normal around the
+    mean m with spread sig (spec 0009). m, d, sig broadcast."""
+    m, d = np.broadcast_arrays(np.asarray(m, float), np.asarray(d, float))
+    out = np.where(d > 0, 1.0, 0.0)
+    ok = (m > 0) & (d > 0)
+    mu = np.log(np.where(ok, m, 1.0)) - sig * sig / 2
+    return np.where(ok, _Phi((np.log(np.where(ok, d, 1.0)) - mu) / sig), out)
+
+
+def _spent_up_to(m, d, sig):
+    """Average of min(budget, d) over households: what they spend on needs costing d (spec 0009)."""
+    m, d = np.broadcast_arrays(np.asarray(m, float), np.asarray(d, float))
+    ok = (m > 0) & (d > 0)
+    mm, dd = np.where(ok, m, 1.0), np.where(ok, d, 1.0)
+    a = (np.log(dd) - (np.log(mm) - sig * sig / 2)) / sig
+    return np.where(ok, mm * _Phi(a - sig) + dd * (1 - _Phi(a)), 0.0)
+
+
 def _logistic_phi(T, d: dict):
     return d["phi_max"] / (1.0 + np.exp(-d["phi_k"] * (np.log(T) - np.log(d["phi_half"]))))
 
@@ -103,6 +131,10 @@ class World:
         self.bill_s = None              # smoothed bills research could cut (knowledge, manual, inputs)
         self.bill0 = None               # the same in 2026
         self.dep_prev = None            # last week's agent placement, owner x work region (spec 0008)
+        # Households with and without a job (spec 0009): smoothed net income per person,
+        # (region, pop, [employed, jobless]); and how spread out budgets are within a group.
+        self.inc_pp_s = np.zeros((R, NP, 2))
+        self.spread = np.full(R, 0.4)
         self.rd_budget0 = None          # owners' research budget in 2026
         self.mrel0 = None
         self.mix0 = None
@@ -164,50 +196,110 @@ class World:
         return (self.N - self.emp) * self.cfg.participation[:, None]
 
     # ------------------------------------------------------------ consumption
+    def _hh_split(self, budget):
+        """Split each pop's budget between households with and without a job (spec 0009).
+        Returns people (R,NP,2) and budget (R,NP,2). Owners are one group (all 'employed')."""
+        c = self.cfg
+        hh = c.params["households"]
+        sav = hh["savings"]
+        s = np.array([0.0, sav["knowledge_workers"], sav["manual_workers"]])
+        people = np.stack([self.emp, np.maximum(self.N - self.emp, 0)], -1)
+        people[:, CAP] = [[n, 0.0] for n in self.N[:, CAP]]
+        # income part by smoothed income per person; savings part per head
+        w = people * np.maximum(self.inc_pp_s, 0)
+        w_share = np.where(w.sum(-1, keepdims=True) > 0, w / np.maximum(w.sum(-1, keepdims=True), 1e-300),
+                           people / np.maximum(people.sum(-1, keepdims=True), 1e-300))
+        p_share = people / np.maximum(people.sum(-1, keepdims=True), 1e-300)
+        inc_part = np.maximum((1 - s[None, :]) * self.inc_s, 0)
+        sav_part = np.maximum(budget - inc_part, 0)
+        B = np.maximum(budget, 0)
+        split = inc_part[:, :, None] * w_share + sav_part[:, :, None] * p_share
+        split = split * np.where(split.sum(-1) > 0, B / np.maximum(split.sum(-1), 1e-300), 0)[:, :, None]
+        split[:, CAP] = np.stack([B[:, CAP], np.zeros(c.R)], -1)
+        return people, split
+
+    def _needs_pp(self, pb, prov):
+        """Basic and everyday needs per person (units, R,NP,G), what public services cover of them,
+        and the cost per person of the rest. Public services count first (spec 0003)."""
+        c = self.cfg
+        per = c.living_standard[:, None, None] * c.class_mult[None, :, None]
+        n1 = c.need_basic[None, None, :] * per
+        n2 = c.need_everyday[None, None, :] * per
+        p = np.broadcast_to(prov[:, None, :] if prov is not None else 0.0, n1.shape)
+        p1 = np.minimum(p, n1)
+        p2 = np.minimum(p - p1, n2)
+        m1, m2 = n1 - p1, n2 - p2
+        P = pb[:, None, :]
+        return dict(n1=n1, n2=n2, p1=p1, p2=p2, m1=m1, m2=m2, c1=(n1 * P).sum(-1), c2=(n2 * P).sum(-1),
+                    d1=(m1 * P).sum(-1), d2=(m2 * P).sum(-1))
+
     def _consume(self, budget: np.ndarray, pb: np.ndarray, prov: np.ndarray | None = None):
         """Tiered purchases. budget (R,NP) bn. prov (R,G): public services each person receives
         (units per person per week); they count toward needs before people shop (spec 0003).
-        Returns purchases (R,NP,G), tier fulfilment (R,NP,3) and the provision used (R,NP,G)."""
+        Each pop is split into households with and without a job, and budgets are spread
+        (log-normal) around each group's average (spec 0009). All basic needs have the same
+        priority; then everyday needs; whatever is left goes to luxury.
+        Returns purchases (R,NP,G), tier fulfilment (R,NP,3), the provision used (R,NP,G),
+        and the household groups (people, average budget per person, needs) for indicators."""
         c = self.cfg
-        R = c.R
-        q = np.zeros((R, NP, c.G))
-        used = np.zeros((R, NP, c.G))
-        tiers = np.zeros((R, NP, 3))  # fulfilment of basic, everyday, luxury ratio
-        for r in range(R):
-            scale = c.living_standard[r]
-            for k in range(NP):
-                persons = self.N[r, k]
-                B = max(0.0, budget[r, k])
-                n1 = c.need_basic * persons * scale * c.class_mult[k] * K
-                n2 = c.need_everyday * persons * scale * c.class_mult[k] * K
-                c1 = float(n1 @ pb[r])
-                c2 = float(n2 @ pb[r])
-                if c1 <= 0:
-                    continue
-                # public provision covers needs first (basic tier, then everyday); any excess is lost
-                p = prov[r] * persons * K if prov is not None else np.zeros(c.G)
-                p1 = np.minimum(p, n1)
-                p2 = np.minimum(p - p1, n2)
-                used[r, k] = p1 + p2
-                m1, m2 = n1 - p1, n2 - p2              # what is left to buy
-                d1, d2 = float(m1 @ pb[r]), float(m2 @ pb[r])
-                if B <= d1:
-                    f1 = B / d1 if d1 > 0 else 1.0
-                    q[r, k] = m1 * f1
-                    tiers[r, k] = ((c1 - d1 + f1 * d1) / c1, (c2 - d2) / c2 if c2 > 0 else 0, 0)
-                    continue
-                q[r, k] = m1
-                B -= d1
-                if B <= d2:
-                    f2 = B / d2 if d2 > 0 else 1.0
-                    q[r, k] += m2 * f2
-                    tiers[r, k] = (1, (c2 - d2 + f2 * d2) / c2 if c2 > 0 else 1, 0)
-                    continue
-                q[r, k] += m2
-                B -= d2
-                q[r, k] += c.luxury * B / pb[r]
-                tiers[r, k] = (1, 1, min(1.0, B / (c1 + c2)))
-        return q, tiers, used
+        nd = self._needs_pp(pb, prov)
+        people, split = self._hh_split(budget)
+        sig = self.spread[:, None, None]
+        m = np.where(people > 0, split / np.maximum(people * K, 1e-300), 0.0)        # per person, per group
+        d1, d2 = nd["d1"][:, :, None], nd["d2"][:, :, None]
+        c1, c2 = nd["c1"][:, :, None], nd["c2"][:, :, None]
+        s1 = _spent_up_to(m, d1, sig)
+        s12 = _spent_up_to(m, d1 + d2, sig)
+        s_lux = np.maximum(m - s12, 0)
+        lux_fill = (_spent_up_to(m, d1 + d2 + c1 + c2, sig) - s12) / np.maximum(c1 + c2, 1e-300)
+        npk = people * K
+        f1 = (npk * s1).sum(-1) / np.maximum(nd["d1"] * self.N * K, 1e-300)           # share of the rest of basic needs bought
+        f2 = (npk * (s12 - s1)).sum(-1) / np.maximum(nd["d2"] * self.N * K, 1e-300)
+        f1 = np.where(nd["d1"] > 0, f1, 1.0)
+        f2 = np.where(nd["d2"] > 0, f2, 1.0)
+        NK = (self.N * K)[:, :, None]
+        q = nd["m1"] * NK * f1[:, :, None] + nd["m2"] * NK * f2[:, :, None]
+        q += c.luxury[None, None, :] * (npk * s_lux).sum(-1)[:, :, None] / pb[:, None, :]
+        used = (nd["p1"] + nd["p2"]) * NK
+        cc1, cc2 = np.maximum(nd["c1"], 1e-300), np.maximum(nd["c2"], 1e-300)
+        tiers = np.stack([(nd["c1"] - nd["d1"] * (1 - f1)) / cc1,
+                          np.where(nd["c2"] > 0, (nd["c2"] - nd["d2"] * (1 - f2)) / cc2, 1.0),
+                          (people * lux_fill).sum(-1) / np.maximum(self.N, 1e-300)], -1)
+        tiers = np.where(self.N[:, :, None] > 0, tiers, 0.0)
+        groups = dict(people=people, m=m, d1=nd["d1"], c1=nd["c1"])
+        return q, tiers, used, groups
+
+    def _hardship(self, groups, fill_basic):
+        """Share of people going without their basic needs, and with less than half of them,
+        per (R,NP,2) group (spec 0009). Going without: can't afford all their basic needs.
+        A shortage in the shops (fill_basic, usually a few percent) cuts everyone's basic needs
+        by that share; it counts towards 'less than half', not towards 'going without'."""
+        fb = np.clip(fill_basic, 1e-9, 1.0)[:, None, None]
+        sig = self.spread[:, None, None]
+        m, d1, c1 = groups["m"], groups["d1"][:, :, None], groups["c1"][:, :, None]
+        # a household's basic needs met: (c1 - d1 + min(budget, d1)) / c1 * fb
+        without = _share_below(m, d1, sig)
+        t2 = d1 - c1 * (1 - 0.5 / fb)
+        severe = _share_below(m, np.maximum(t2, 0), sig)
+        return without, severe
+
+    def _calibrate_spread(self, budget, pb, prov):
+        """Set each region's income spread so the share of people going without their basic needs
+        in 2026 matches today's undernourishment (spec 0009)."""
+        c = self.cfg
+        nd = self._needs_pp(pb, prov)
+        people, split = self._hh_split(budget)
+        m = np.where(people > 0, split / np.maximum(people * K, 1e-300), 0.0)
+        d1 = nd["d1"][:, :, None]
+        lo, hi = np.full(c.R, 0.02), np.full(c.R, 2.5)
+        tot = people.sum((1, 2))
+        for _ in range(40):
+            mid = (lo + hi) / 2
+            share = (people * _share_below(m, d1, mid[:, None, None])).sum((1, 2)) / np.maximum(tot, 1e-300)
+            below = share < c.undernourished
+            lo = np.where(below, mid, lo)
+            hi = np.where(below, hi, mid)
+        self.spread = (lo + hi) / 2
 
     # ---------------------------------------------------------------- markets
     def _labor(self, Q, A, rdk_units, pb):
@@ -367,7 +459,15 @@ class World:
             rd_g = pol["rd_funding"] * rev
             pub = pol["public_spending"] * np.maximum(rev - ben - rd_g, 0)
             prov = self._provision_pp(0.6 * pub, 0.4 * pub)
-            q, _, _ = self._consume(budget, pb, prov)
+            # households with and without a job, and the income spread (spec 0009)
+            self.inc_s = net.copy()
+            emp_n = np.maximum(self.emp * K, 1e-300)
+            job_n = np.maximum((self.N - self.emp) * K, 1e-300)
+            self.inc_pp_s[:, KW] = np.stack([Hk * (1 - t_k) / emp_n[:, KW], ben_p[:, KW] / job_n[:, KW]], -1)
+            self.inc_pp_s[:, MW] = np.stack([Hm * (1 - t_m) / emp_n[:, MW], ben_p[:, MW] / job_n[:, MW]], -1)
+            self.inc_pp_s[:, CAP] = np.stack([net[:, CAP] / np.maximum(self.N[:, CAP] * K, 1e-300), np.zeros(R)], -1)
+            self._calibrate_spread(budget, pb, prov)
+            q, _, _, _ = self._consume(budget, pb, prov)
             f = q.sum(1)
             f[:, c.gi["services"]] += 0.6 * pub
             f[:, c.gi["health_care"]] += 0.4 * pub
@@ -616,7 +716,7 @@ class World:
         kshare = ip["rd_knowledge_share"]
         rdk_units = rd_val * kshare / self.preg[:, c.KWG]
         # fixed (non-production) demand
-        qc, tiers, qprov = self._consume(budget, pb, self.prov_pp)
+        qc, tiers, qprov, hh_groups = self._consume(budget, pb, self.prov_pp)
         fixed = qc.sum(1)
         gs, gh = c.gi["services"], c.gi["health_care"]
         gc, ge, gm = c.gi["compute"], c.gi["energy"], c.gi["machines"]
@@ -699,6 +799,14 @@ class World:
         net[:, CAP] = net_cap
         net[:, KW] = gross_k - tax_k + ben_p[:, KW] + ubi[:, 0]
         net[:, MW] = gross_m - tax_m + ben_p[:, MW] + ubi[:, 1]
+        # net income per person in households with and without a job (spec 0009)
+        share_e = np.where(self.N > 0, self.emp / np.maximum(self.N, 1e-300), 0.0)
+        net_hh = np.zeros((R, NP, 2))
+        net_hh[:, KW] = np.stack([gross_k - tax_k + ubi[:, 0] * share_e[:, KW], ben_p[:, KW] + ubi[:, 0] * (1 - share_e[:, KW])], -1)
+        net_hh[:, MW] = np.stack([gross_m - tax_m + ubi[:, 1] * share_e[:, MW], ben_p[:, MW] + ubi[:, 1] * (1 - share_e[:, MW])], -1)
+        net_hh[:, CAP, 0] = net_cap
+        people_hh = hh_groups["people"]
+        pp = np.where(people_hh > 0, net_hh / np.maximum(people_hh * K, 1e-300), self.inc_pp_s)
         self.M_pop[:, KW] += net[:, KW] - cons[:, KW]
         self.M_pop[:, MW] += net[:, MW] - cons[:, MW]
         self.M_cap += net_cap - cons[:, CAP] - inv_spent_cp - inv_spent_rb - rd_spent_cap
@@ -710,6 +818,7 @@ class World:
         # smoothed incomes
         a = hh["income_smoothing"]
         self.inc_s += a * (net - self.inc_s)
+        self.inc_pp_s += a * (pp - self.inc_pp_s)
         self.gov_rev_s += a * (gov_rev - self.gov_rev_s)
         self.transfers_s += a * (transfers - self.transfers_s)
         emp_workers = lab["empk"] / (c.prod_k * K) + lab["empm"] / (c.prod_m * K)
@@ -804,6 +913,7 @@ class World:
         wb_t = (wb["basic"] * tiers[:, :, 0] * fill_basic[:, None] + wb["everyday"] * tiers[:, :, 1] * fill_every[:, None]
                 + wb["luxury"] * tiers[:, :, 2])
         self.wellbeing += hh["wellbeing_smoothing"] * (wb_t - self.wellbeing)
+        hh_without, hh_severe = self._hardship(hh_groups, fill_basic)
         # 9 construction, robots, depreciation --------------------------------
         cp_got = cp_val / pb[:, [gcp]] * F[:, [gcp]]
         self.cap += cp_got / c.build_cost[None, :]
@@ -813,7 +923,7 @@ class World:
             self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
         # 10 indicators and events -------------------------------------------
         self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rdk_units", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "op",
-                                                                     "qc", "qprov", "tiers", "fill_basic", "fill_every", "pb", "net", "gross_k", "gross_m", "tax_k", "tax_m", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
+                                                                     "qc", "qprov", "tiers", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross_k", "gross_m", "tax_k", "tax_m", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
         if self.tick >= 0:
             self._record(locals())
         elif self.tick == -1:
@@ -912,6 +1022,19 @@ class World:
         for k, name in enumerate(POP_TYPES):
             put(f"income_per_person.{name}", pc[:, k] / K, (netp[:, k].sum() / max(self.N[:, k].sum(), 1e-9)) / K)
             put(f"wellbeing.{name}", self.wellbeing[:, k], (self.wellbeing[:, k] * self.N[:, k]).sum() / self.N[:, k].sum())
+        # who goes short (spec 0009): people going without their basic needs
+        ppl = v["hh_groups"]["people"]
+        for name, sh in (("going_without", v["hh_without"]), ("going_without_severe", v["hh_severe"])):
+            x = (ppl * sh).sum((1, 2))
+            put(name, x / np.maximum(ppl.sum((1, 2)), 1e-300), x.sum() / max(ppl.sum(), 1e-300))
+        for g, gname in enumerate(("employed", "jobless")):
+            pw = ppl[:, KW:, g]
+            x = (pw * v["hh_without"][:, KW:, g]).sum(1)
+            put(f"going_without.{gname}", np.where(pw.sum(1) > 0, x / np.maximum(pw.sum(1), 1e-300), 0.0),
+                x.sum() / max(pw.sum(), 1e-300))
+            inc = v["net_hh"][:, KW:, g].sum(1)
+            put(f"income_per_person.{gname}", np.where(pw.sum(1) > 0, inc / np.maximum(pw.sum(1), 1e-300) / K, 0.0),
+                inc.sum() / max(pw.sum(), 1e-300) / K)
         wb_avg = (self.wellbeing * self.N).sum(1) / pop
         put("wellbeing", wb_avg, (self.wellbeing * self.N).sum() / pop.sum())
         self.wb_slow += 0.01 * (wb_avg - self.wb_slow)

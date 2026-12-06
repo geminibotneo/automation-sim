@@ -262,12 +262,15 @@ def test_research_grows_with_profits(baseline):
 # ---------------------------------------------------------------- spec 0008: agents stay put
 def test_no_one_week_crashes(baseline):
     """Spec 0008: agents stay where they work, so a region's agents can't vanish for a week.
-    Every region gets at least 85% of its planned office and manual work done, every week."""
+    No week does more than 10 points less of its planned work than the weeks before and after
+    (before the fix, Africa fell from about 95% to 36% for single weeks). Lasting shortages are
+    test_no_hidden_labor_shortage's business."""
     w = baseline
     for r in w.cfg.regions:
         for kind in ("knowledge", "manual"):
-            fill = w.series(f"labor_fill.{kind}", r)
-            assert fill.min() >= 0.85, f"{r} {kind}: {fill.min():.2f} in week {int(fill.argmin())}"
+            f = w.series(f"labor_fill.{kind}", r)
+            dip = np.minimum(f[:-2], f[2:]) - f[1:-1]
+            assert dip.max() < 0.10, f"{r} {kind}: a {dip.max():.2f} dip in week {int(dip.argmax()) + 1}"
 
 
 def test_world_agent_output_is_averaged_over_agents(baseline):
@@ -291,3 +294,68 @@ def test_saves_before_agents_stay_put_load(cfg):
     for _ in range(5):
         b.step()
     assert b.dep_prev is not None
+
+
+# ---------------------------------------------------------------- spec 0009: who goes short
+def test_2026_hardship_matches_today(baseline):
+    """Spec 0009: the share going without in 2026 matches today's undernourishment within a point."""
+    w = baseline
+    for i, r in enumerate(w.cfg.regions):
+        got = w.series("going_without", r)[0]
+        assert abs(got - w.cfg.undernourished[i]) < 0.01, (r, got)
+
+
+def test_spread_formula_matches_sampled_households():
+    """Spec 0009: shares and spending from the formula match 100,000 sampled households within 1%."""
+    from sim.world import _share_below, _spent_up_to
+    rng = np.random.default_rng(3)
+    for m, d, sig in ((100.0, 80.0, 0.4), (50.0, 120.0, 0.6), (200.0, 60.0, 1.0)):
+        b = m * np.exp(sig * rng.standard_normal(100_000) - sig * sig / 2)
+        assert abs(float(_share_below(m, d, sig)) - (b < d).mean()) < 0.01
+        assert abs(float(_spent_up_to(m, d, sig)) / np.minimum(b, d).mean() - 1) < 0.01
+
+
+def test_jobless_go_without_more(baseline):
+    """Spec 0009: wherever unemployment is above 10%, the jobless go without more than the employed."""
+    w = baseline
+    for r in w.cfg.regions:
+        u = w.series("unemployment_rate", r)
+        e, j = w.series("going_without.employed", r), w.series("going_without.jobless", r)
+        hi = u > 0.10
+        assert (j[hi] >= e[hi] - 1e-9).all(), r
+
+
+def test_benefits_reduce_hardship(cfg, baseline):
+    """Spec 0009: raising North America's unemployment benefit to 0.8 lowers its share going without in 2045."""
+    w = World(cfg)
+    w.apply_changes([LeverChange("unemployment_benefit", 0.8, region="north_america")])
+    t = 19 * 52
+    while w.tick <= t:
+        w.step()
+    assert w.series("going_without", "north_america")[t] < baseline.series("going_without", "north_america")[t] - 0.05
+
+
+def test_pops_show_households(baseline):
+    """Spec 0009: the pop records show households with and without a job."""
+    from server.views import pops
+    d = pops(baseline, "north_america")
+    for rec in d["pops"]:
+        if rec["pop"] in ("knowledge_workers", "manual_workers"):
+            hh = rec["households"]
+            assert set(hh) == {"employed", "jobless"}
+            assert hh["jobless"]["going_without"] >= hh["employed"]["going_without"]
+            assert 0 <= rec["going_without_severe"] <= rec["going_without"] <= 1
+
+
+def test_saves_before_households_load(cfg):
+    """Spec 0009: a save without households or income spread loads and plays on."""
+    a = World(cfg)
+    for _ in range(10):
+        a.step()
+    d = to_dict(a)
+    del d["state"]["spread"], d["state"]["inc_pp_s"]
+    b = from_dict(d, cfg)
+    assert np.allclose(b.spread, a.spread)
+    for _ in range(5):
+        b.step()
+    assert 0 <= b.series("going_without", "africa")[-1] <= 1

@@ -4,6 +4,9 @@
 #   knowledge_share:    share of the non-owner population in knowledge work
 #   unemployed_share:   share of workers without a job in 2026 (also the 'normal' rate for wage setting)
 #   participation:      workers per person (the rest are dependents)
+#   undernourished:     share of people who can't afford all their basic needs in 2026
+#       (rough FAO undernourishment); sets how spread out incomes are within each
+#       group of households (spec 0009)
 #   prod_knowledge / prod_manual: credits of labor one worker supplies per
 #       week at 2026 wages (= the weekly wage at the start). Also sets the
 #       region's living standard: needs scale with prod_manual / 850.
@@ -17,6 +20,7 @@ pops:
   knowledge_share:   [0.38, 0.33, 0.20, 0.08, 0.15, 0.06, 0.15]
   unemployed_share:  [0.05, 0.06, 0.05, 0.07, 0.07, 0.11, 0.10]
   participation:     [0.48, 0.47, 0.52, 0.42, 0.47, 0.45, 0.40]
+  undernourished:    [0.02, 0.02, 0.02, 0.15, 0.06, 0.20, 0.08]
   prod_knowledge:    [1900, 1350, 650, 180, 420, 140, 650]
   prod_manual:       [850, 650, 300, 70, 190, 55, 260]
   agents:            [6.0, 1.8, 3.0, 0.3, 0.2, 0.05, 0.3]

@@ -6,5 +6,6 @@ The 2026 starting point is **solved**, not hand-set, so that the economy starts 
 - Each region's production of global goods is scaled until its trade roughly balances.
 - Labor needs per unit of output are scaled per region, so starting jobs match the starting workforce.
 - Building capacities are set so that every line runs at 95% utilization.
+- Each region's **income spread** is set so the share of people who can't afford all their basic needs matches today's undernourishment ([Who goes short](needs.md#who-goes-short)).
 
 Then the world runs **156 weeks with technology and automation frozen** (robots only replace retirements), so prices and wages settle before 2026; drift is under about 1% ([decision 3](../design/decisions.md)). The [owners' decisions](owners.md) are measured against the "normal" margins and returns at this point, and the 2026 wages are the reference for the wage indices and the [minimum wage](labor.md#minimum-wage).

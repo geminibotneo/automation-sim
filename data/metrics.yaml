@@ -179,6 +179,31 @@ metrics:
     description: Net income per person in the pop, after tax and including benefits and basic income.
     unit: credits / person / week
     world: total / people
+  income_per_person.employed:
+    group: Living standards
+    description: Net income per person in office and manual workers' households with a job (wages after tax, plus any basic income; dependents included).
+    unit: credits / person / week
+    world: total / people
+  income_per_person.jobless:
+    group: Living standards
+    description: Net income per person in office and manual workers' households without a job (unemployment benefit, plus any basic income; dependents included).
+    unit: credits / person / week
+    world: total / people
+  going_without:
+    group: Living standards
+    description: Share of people who can't afford all their basic needs (food, housing, energy, health care), after what public services provide. Incomes are spread within each group of households, calibrated so 2026 matches today's undernourishment.
+    unit: share
+    world: people-weighted average
+  going_without_severe:
+    group: Living standards
+    description: Share of people who get less than half of their basic needs, counting what they can afford and shortages in the shops.
+    unit: share
+    world: people-weighted average
+  going_without.*:
+    group: Living standards
+    description: Share of people in office and manual workers' households with a job (employed) or without one (jobless) who can't afford all their basic needs.
+    unit: share
+    world: people-weighted average
   wellbeing.*:
     group: Living standards
     description: The pop's wellbeing (0.6 basic + 0.3 everyday + 0.1 luxury needs met, smoothed).

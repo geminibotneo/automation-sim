@@ -22,6 +22,12 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
+## Spec 0009: who goes short (2026-12-06)
+30. **Households with and without a job, with incomes spread within each.** A pop was one average household: in 2045 every North American got 56% of their basic needs, when in fact most had almost nothing (the jobless) and a few managed. Splitting the budget and spreading incomes says what *share* of people go without, which deaths will follow in the next spec.
+31. **The spread is set from today's undernourishment.** Basic needs are scaled to each region's 2026 income, so without a spread nobody would go short in 2026, not even in Africa.
+32. **All basic needs keep the same priority.** With food first, people in a famine would give up housing and energy instead, which costs them nothing in the model, so the hardship would hide.
+33. **Shortages in the shops count towards 'less than half', not towards 'going without'.** Basic goods often run a few percent short; counting that as going without put everyone in it.
+
 ## Spec 0008: agents stay where they work (2026-12-06)
 29. **At most 3% a week of an owner's agents in a region move elsewhere.** Placed afresh in every pass of every week, all agents left the region where they earned least whenever there were slightly too few to go round, and Africa lost about half its output for a week every 2 to 5 weeks. 10% a week still left two bad weeks; 3% left none and also gave the smallest wellbeing swings.
 
