@@ -35,7 +35,7 @@ function shortage(m) {
 function techSection(level, frontier, research, gap) {
   const names = { agent: 'Agent tech', robot: 'Robot tech', production: 'Production tech' };
   const tiles = Object.keys(names).map(k => tile(names[k], f2(level[k]),
-    null, null).replace('</div>', frontier ? `<small>leader ${f2(frontier[k])}</small></div>` : (gap ? `<small>furthest behind −${f2(gap[k])}</small></div>` : '</div>'))).join('');
+    null, null).replace('</div>', frontier ? `<small>leader ${f2(frontier[k])}</small></div>` : (gap ? `<small>${gap[k] > 0.005 ? 'furthest behind −' + f2(gap[k]) : 'all regions level'}</small></div>` : '</div>'))).join('');
   const sp = research && research.split ? research.split : null;
   const cols = { agent: 'var(--agent)', robot: 'var(--robot)', production: '#7fb2ff' };
   const bar = sp ? hbar('Research goes to', Object.keys(names).map(k => ({ v: sp[k], c: cols[k], t: names[k].replace(' tech', '') + ' ' + pct(sp[k]) })), 1,
