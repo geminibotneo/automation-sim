@@ -66,6 +66,7 @@ nav:
       - Decision log: design/decisions.md
   - Specs:
       - specs/index.md
+      - "0006 Research grows with profits": specs/0006-research-grows-with-profits.md
       - "0005 Research follows costs": specs/0005-research-follows-costs.md
       - "0004 Labor shortages send signals": specs/0004-shortages-send-signals.md
       - "0003 Public services": specs/0003-public-services.md
