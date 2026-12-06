@@ -24,8 +24,8 @@ from .config import CAP, KW, MW, NP, POP_TYPES, K, Config
 from .levers import LeverChange, Levers
 
 
-def _logistic_phi(T: float, d: dict) -> float:
-    return d["phi_max"] / (1.0 + math.exp(-d["phi_k"] * (math.log(T) - math.log(d["phi_half"]))))
+def _logistic_phi(T, d: dict):
+    return d["phi_max"] / (1.0 + np.exp(-d["phi_k"] * (np.log(T) - np.log(d["phi_half"]))))
 
 
 class World:
@@ -68,7 +68,8 @@ class World:
         self.emp[:, CAP] = self.N[:, CAP]
         self.agents = c.agents0.copy()
         self.robots = c.robots0.copy()
-        self.T = {k: float(v["start"]) for k, v in c.tech["tracks"].items()}
+        # one technology level per region and track (spec 0005)
+        self.T = {k: np.full(R, float(v["start"])) for k, v in c.tech["tracks"].items()}
         self.pg = np.ones(G)
         self.preg = np.ones((R, G))
         self.sur = np.zeros((R, G))
@@ -96,8 +97,12 @@ class World:
         self.rob_marg = np.zeros(R)
         self.wellbeing = np.full((R, NP), 0.8)
         self.wb_slow = np.full(R, 0.8)
-        self.rd_units_last = 0.0
-        self.rd0 = None
+        self.rd_units_last = np.zeros((R, len(c.tech["tracks"])))   # research units per region and track
+        self.rd0 = None                 # per track: the 2026 research of the region that spent most
+        self.rd_split = np.broadcast_to(self._rd_base(), (R, len(c.tech["tracks"]))).copy()
+        self.bill_s = None              # smoothed bills research could cut (knowledge, manual, inputs)
+        self.bill0 = None               # the same in 2026
+        self.rd_budget0 = None          # owners' research budget in 2026
         self.mrel0 = None
         self.mix0 = None
         self.roi0 = None
@@ -120,13 +125,18 @@ class World:
         self.body_cost = r["body_cost0"] * Tr ** r["body_cost_exp"]
         self.phi_r = _logistic_phi(Tr, r)
 
+    def _rd_base(self) -> np.ndarray:
+        """2026 split of research over the tracks (agent, robot, production)."""
+        b = np.array([t["rd_share"] for t in self.cfg.tech["tracks"].values()], float)
+        return b / b.sum()
+
     def _coefs(self) -> np.ndarray:
         """Effective input coefficients (R, L, G)."""
         c = self.cfg
         A = np.broadcast_to(c.A0, (c.R, c.L, c.G)).copy()
         prod_f = self.T["production"] ** c.tech["production_input_exp"]
         nonlab = ~c.is_labor
-        A[:, :, nonlab] *= prod_f
+        A[:, :, nonlab] *= prod_f[:, None, None]
         A[:, :, c.KWG] *= self.sigma_k[:, None]
         A[:, :, c.MWG] *= self.sigma_m[:, None]
         return A
@@ -206,30 +216,44 @@ class World:
         Dk_lines = (Q * A[:, :, c.KWG]).sum(1)
         Dm = (Q * A[:, :, c.MWG]).sum(1)
         Dk = Dk_lines + rdk_units
-        # agents: one global pool, deployed where they earn the most
-        avail = self.agents.sum() * self.compute_fill
-        v = self.qa * c.prod_k * wk
-        cost_a = self.ca * self.pg[c.gi["compute"]] + self.ea * self.pg[c.gi["energy"]]
+        # agents: owned by a region and carrying its agent technology; each owner's agents
+        # work wherever in the world they earn most (spec 0005)
+        R = c.R
+        avail = self.agents * self.compute_fill
+        cost_a = self.ca * self.pg[c.gi["compute"]] + self.ea * self.pg[c.gi["energy"]]   # per owner
+        v = self.qa[:, None] * (c.prod_k * wk)[None, :]           # value of one agent: owner x work region
+        per = self.qa[:, None] * c.prod_k[None, :] * K             # work units one agent does
         # Deployment ramps up with the margin over running cost (tasks and machines differ),
         # instead of switching every machine in a region on or off at once.
         ramp = c.tech["deploy_ramp"]
-        s_a = np.clip((v / max(cost_a, 1e-12) - 1) / ramp, 0.0, 1.0)
-        capA = self.phi_a * Dk / (self.qa * c.prod_k * K) * s_a
-        dep = np.zeros(c.R)
-        rem = avail
+        s_a = np.clip((v / np.maximum(cost_a, 1e-12)[:, None] - 1) / ramp, 0.0, 1.0)
+        lim = self.phi_a[:, None] * Dk[None, :] * s_a              # work an owner's agents may take in a region
+        prof = v > cost_a[:, None]
+        used = np.zeros(R)
+        dep_oj = np.zeros((R, R))
+        rem = avail.copy()
         marg = 0.0
-        for j in np.argsort(-v, kind="stable"):
-            if v[j] <= cost_a:
+        for idx in np.argsort(-(v - cost_a[:, None]).ravel(), kind="stable"):
+            o, j = divmod(int(idx), R)
+            if not prof[o, j]:
                 break
-            take = min(capA[j], rem)
-            dep[j] = take
-            rem -= take
-            if take < capA[j] - 1e-12 and marg == 0.0:
-                marg = v[j]
-        A_units = dep * self.qa * c.prod_k * K
-        prof = v > cost_a
-        cap_prof = float(capA[prof].sum())
-        best_v = float(v[prof].max()) if prof.any() else 0.0
+            if rem[o] <= 0:
+                continue
+            room = max(lim[o, j] - used[j], 0.0)
+            take = min(room / per[o, j], rem[o])
+            dep_oj[o, j] = take
+            used[j] += take * per[o, j]
+            rem[o] -= take
+            if rem[o] <= 1e-12 and take * per[o, j] < room - 1e-12 and marg == 0.0:
+                marg = float(v[o, j])
+        A_units = used
+        dep = dep_oj.sum(0)
+        agent_rev_owner = (dep_oj * per * wk[None, :]).sum(1)     # what each owner's agents earned
+        # room for more agents: profitable work nobody does, minus idle agents
+        work_avail = np.where(prof, lim, 0.0).max(0)
+        unfilled = np.maximum(work_avail - used, 0).sum()
+        room_ratio = unfilled / max(used.sum(), 1e-12) - rem.sum() / max(avail.sum(), 1e-12)
+        best_v = np.where(prof, v, 0.0).max(1)
         # robots: regional
         avail_r = self.robots * self.compute_fill
         vr = self.qr * c.prod_m * wm
@@ -251,7 +275,7 @@ class World:
         return dict(Dk=Dk, Dk_lines=Dk_lines, Dm=Dm, A_units=A_units, R_units=R_units, Hk=Hk, Hm=Hm,
                     empk=empk, empm=empm, fk=np.minimum(fk, 1), fm=np.minimum(fm, 1),
                     agents_dep=dep, robots_dep=depR, agent_marg=marg, cost_a=cost_a,
-                    agent_room=cap_prof, agent_best_v=best_v,
+                    agent_room=room_ratio, agent_best_v=best_v, agent_rev_owner=agent_rev_owner,
                     rob_marg=rob_marg, cost_r=cost_r)
 
     def _clear(self, Q, A, fixed, upkeep):
@@ -451,14 +475,16 @@ class World:
             self.apply_changes(changes)
         pol = self.levers.resolved()
         # 2 technology
-        if not frozen and self.rd_units_last > 0:
-            if self.rd0 is None:
-                self.rd0 = self.rd_units_last
-            ratio = max(self.rd_units_last, 0) / self.rd0
-            for k, t in c.tech["tracks"].items():
+        if not frozen and self.rd_units_last.sum() > 0:
+            if self.rd0 is None:        # the 2026 leader advances at the old world speed
+                lead = int(np.argmax(self.rd_units_last.sum(1)))
+                self.rd0 = self.rd_units_last[lead].copy()
+            spill = 1 - (1 - c.tech["spillover_per_year"]) ** (1 / 52)
+            for j, (k, t) in enumerate(c.tech["tracks"].items()):
                 T = self.T[k]
-                dT = t["rate"] * ratio ** t["alpha"] * T ** t["beta"] * max(0.0, 1 - T / t["t_max"])
-                self.T[k] = T + dT
+                ratio = np.maximum(self.rd_units_last[:, j], 0) / max(self.rd0[j], 1e-12)
+                dT = t["rate"] * ratio ** t["alpha"] * T ** t["beta"] * np.maximum(0.0, 1 - T / t["t_max"])
+                self.T[k] = T + dT + spill * (T.max() - T)
         self._auto_params()
         A = self._coefs()
         pb = self._buyer_prices()
@@ -493,13 +519,12 @@ class World:
             # down as the agent count approaches the work available.
             ga = c.tech["agents"]["growth_max"]
             cost_a = self.ca * self.pg[c.gi["compute"]] + self.ea * self.pg[c.gi["energy"]]
-            m = float(np.clip((self.agent_best_v - cost_a) / max(cost_a, 1e-12), 0.0, 1.0))
-            avail = self.agents.sum() * self.compute_fill
-            room = (self.agent_room - avail) / max(avail, 1e-12)
+            m = np.clip((self.agent_best_v - cost_a) / np.maximum(cost_a, 1e-12), 0.0, 1.0)
+            room = float(self.agent_room)       # unfilled profitable work vs work done, minus idle agents
             if room > 0:
                 g = ga * m * min(1.0, room / 0.10)
             else:
-                g = max(-0.01, 0.1 * room)
+                g = np.full(R, max(-0.01, 0.1 * room))
             self.agents = np.maximum(self.agents * (1 + g), 1e-3)
         # budgets
         hh = P["households"]
@@ -513,7 +538,18 @@ class World:
         invest = hh["owner_investment"] * inc_cap + draw * hh["owner_investment"] / ci
         # investment plan
         ip = P["investment"]
-        rd_cap = invest * ip["rd_share"]
+        # Research follows the bills it could cut (spec 0005): knowledge work -> agent research,
+        # manual work -> robot research, goods inputs -> production research.
+        base = self._rd_base()
+        if self.pub_share0 is not None and self.bill_s is not None:
+            if self.rd_budget0 is None:         # 2026 frame: today's budget and split
+                self.rd_budget0 = invest * ip["rd_share"]
+                self.bill0 = self.bill_s.copy()
+            pull = base[None, :] * self.bill_s / np.maximum(self.bill0, 1e-12)
+            rd_cap = np.clip(self.rd_budget0 * pull.sum(1), ip["rd_min"] * invest, ip["rd_max"] * invest)
+            self.rd_split = pull / np.maximum(pull.sum(1, keepdims=True), 1e-12)
+        else:
+            rd_cap = invest * ip["rd_share"]
         rest = invest - rd_cap
         cp_val = np.zeros((R, c.B))
         rb_val = np.zeros(R)
@@ -548,7 +584,7 @@ class World:
             w /= w.sum()
             spend = rest[r]
             if frozen:   # settle-in: only replace retiring robots, the robot count stays fixed
-                rb_val[r] = min(spend, self.robots[r] * c.tech["robots"]["retire_rate"] * self.body_cost * K * pb[r, grb])
+                rb_val[r] = min(spend, self.robots[r] * c.tech["robots"]["retire_rate"] * self.body_cost[r] * K * pb[r, grb])
                 cp_val[r] = (spend - rb_val[r]) * w[: c.B] / max(w[: c.B].sum(), 1e-12)
                 continue
             cp_val[r] = spend * w[: c.B]
@@ -611,9 +647,7 @@ class World:
         line_rev = (S * SR * ps)[:, nonlab].sum(1)
         line_inputs = ((Din - q_up) * Fin * pb)[:, nonlab].sum(1)
         line_labor = lab["Dk_lines"] * fk * wk + lab["Dm"] * fm * wm
-        agent_rev_total = float((lab["A_units"] * wk).sum())
-        share_owner = self.agents / max(self.agents.sum(), 1e-12)
-        agent_rev = agent_rev_total * share_owner
+        agent_rev = lab["agent_rev_owner"]
         robot_rev = lab["R_units"] * wm
         tax_auto = pol["automation_tax.agents"] * agent_rev + pol["automation_tax.robots"] * robot_rev
         upkeep = (q_up * Fin * pb)[:, nonlab].sum(1)
@@ -663,7 +697,15 @@ class World:
         emp_workers = lab["empk"] / (c.prod_k * K) + lab["empm"] / (c.prod_m * K)
         self.avg_wage = np.where(emp_workers > 0, (gross_k + gross_m) / np.maximum(emp_workers * K, 1e-12), self.avg_wage)
         # R&D units (for next tick's tech progress)
-        self.rd_units_last = float((rdk_units * fk).sum() + q_rd[:, gc].sum() * F[0, gc])
+        rd_units = rdk_units * fk + q_rd[:, gc] * F[:, gc]
+        self.rd_units_last = rd_units[:, None] * self.rd_split
+        # bills research could cut, at planned output (smoothed)
+        bill = np.stack([lab_plan["Dk_lines"] * wk, lab_plan["Dm"] * wm,
+                         ((Din - q_up) * pb)[:, nonlab].sum(1)], 1)
+        if self.bill_s is None:
+            self.bill_s = bill
+        else:
+            self.bill_s = self.bill_s + ip["rd_bill_smoothing"] * (bill - self.bill_s)
         # 5b prices -----------------------------------------------------------
         pr_ = P["prices"]
         Dt, St = D[:, g].sum(0), S[:, g].sum(0)
@@ -880,10 +922,20 @@ class World:
         put("inflation", infl[:R], infl[R])
         put("rd_spending", v["rd_spent"])
         for k in self.T:
-            put(f"tech.{k}", np.full(R, self.T[k]), self.T[k])
-        put("agent_capability", np.full(R, self.phi_a), self.phi_a)
-        put("robot_capability", np.full(R, self.phi_r), self.phi_r)
-        put("agent_cost_per_week", np.full(R, v["lab"]["cost_a"]), v["lab"]["cost_a"])
+            put(f"tech.{k}", self.T[k], self.T[k].max())
+        put("agent_capability", self.phi_a, self.phi_a.max())
+        put("robot_capability", self.phi_r, self.phi_r.max())
+        ca = v["lab"]["cost_a"]
+        put("agent_cost_per_week", ca, (ca * self.agents).sum() / max(self.agents.sum(), 1e-12))
+        inv, rdc = np.maximum(v["invest"], 0), v["rd_cap"]
+        put("research_share", rdc / np.maximum(inv, 1e-12), rdc.sum() / max(inv.sum(), 1e-12))
+        units = self.rd_units_last
+        for j, k in enumerate(self.T):
+            put(f"research_split.{k}", self.rd_split[:, j], units[:, j].sum() / max(units.sum(), 1e-12))
+        b0 = self.bill0 if self.bill0 is not None else self.bill_s
+        for j, k in enumerate(("knowledge", "manual", "inputs")):
+            put(f"research_bill.{k}", self.bill_s[:, j] / np.maximum(b0[:, j], 1e-12),
+                self.bill_s[:, j].sum() / max(b0[:, j].sum(), 1e-12))
         put("agent_output_per_week", self.qa * c.prod_k * wk, self.qa * (c.prod_k * wk * Wk).sum() / Wk.sum())
         for b, name in enumerate(c.buildings):
             put(f"capacity.{name}", self.cap[:, b])

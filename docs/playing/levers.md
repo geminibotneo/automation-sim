@@ -24,7 +24,7 @@ The lowest wage anyone may be paid, as a share of the region's **2026** average 
 A weekly payment to every person in the worker pops, as a share of the region's average wage, times participation (so it is roughly per worker, spread over households). It is paid whether or not people have a job.
 
 ### `rd_funding`
-Government research spending, as a share of tax revenue. It adds to the owners' own R&D and speeds up all three [technology](../world/technology.md) tracks.
+Government research spending, as a share of tax revenue. It adds to the owners' own R&D **in its own region**, is split over the [technology](../world/technology.md) tracks like the owners' research, and reaches other regions only through spillover.
 
 ### `public_spending`
 Public services and health care (60% services, 40% health care), bought from tax revenue and **delivered to everyone per person**, where they count toward people's needs. **1 = the same share of revenue as the region spent in 2026** (83–92%). Transfers and R&D don't reduce it, so a basic income or rising benefits run a deficit instead; debt has no cost yet. See [Government](../world/government.md).

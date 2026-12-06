@@ -22,6 +22,11 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
+## Spec 0005: research follows costs, technology is regional (2026-12-06)
+25. **Research follows the bills it could cut.** Knowledge work, manual work and goods inputs pull agent, robot and production research; the budget grows with those bills (1–30% of investment), calibrated to today's 6% and 40/30/30 in 2026. Before, research was a fixed 6%, split 40/30/30, whatever work was expensive.
+26. **Technology is regional, with spillover of 20% of the gap a year.** With one world level, research paid off equally for those who didn't pay, so owners would have had no reason to choose it.
+27. **Agents carry their owners' technology and work worldwide.** The 2026 leader (the region that bought the most research) advances at the old world speed.
+
 ## Spec 0004: labor shortages send signals (2026-12-06)
 24. **Wages and machine building use planned labor demand**, the work needed for the output goods allow, like open jobs ([decision 13](#build-2-2026-12-06)). Measured on output a shortage had already cut, the need for work always looked covered: wages didn't rise, owners didn't add agents, and poor regions' output fell to 5–10% for a year or more.
 

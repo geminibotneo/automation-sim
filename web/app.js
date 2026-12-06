@@ -31,6 +31,19 @@ function shortage(m) {
   return parts.length ? `<p class="warn">⚠ Work not done: ${parts.join(' and ')} went undone this week for lack of workers, so output is lower.</p>` : '';
 }
 
+// Technology (spec 0005): each region has its own levels; the world shows the frontier.
+function techSection(level, frontier, research, gap) {
+  const names = { agent: 'Agent tech', robot: 'Robot tech', production: 'Production tech' };
+  const tiles = Object.keys(names).map(k => tile(names[k], f2(level[k]),
+    null, null).replace('</div>', frontier ? `<small>leader ${f2(frontier[k])}</small></div>` : (gap ? `<small>furthest behind −${f2(gap[k])}</small></div>` : '</div>'))).join('');
+  const sp = research && research.split ? research.split : null;
+  const cols = { agent: 'var(--agent)', robot: 'var(--robot)', production: '#7fb2ff' };
+  const bar = sp ? hbar('Research goes to', Object.keys(names).map(k => ({ v: sp[k], c: cols[k], t: names[k].replace(' tech', '') + ' ' + pct(sp[k]) })), 1,
+    research.share_of_investment != null ? pct(research.share_of_investment) + ' of investment' : '') : '';
+  const key = sp ? `<div class="keyrow">${Object.keys(names).map(k => `<span><i style="background:${cols[k]}"></i>${names[k].replace(' tech', '').toLowerCase()} ${pct(sp[k])}</span>`).join('')}</div>` : '';
+  return `<div class="tiles">${tiles}</div>${bar}${key}`;
+}
+
 // ---------------------------------------------------------------- map setup
 const REGIONS = {
   north_america: { paths: ['M60,90 L120,60 L200,42 L290,45 L350,60 L372,98 L345,132 L318,150 L300,190 L262,226 L225,248 L192,240 L168,215 L140,178 L110,150 L80,128 Z',
@@ -300,8 +313,9 @@ const TABS = {
           [{ v: r.metrics.automated_share, c: 'linear-gradient(90deg,#6a5bc0,#d2a8ff)' }], maxA, f2(r.metrics.automated_share))).join('')}
         <p class="muted" style="font-size:12px">Agents + robots per human worker. Above 1 means machines outnumber the human workforce.</p>
         <h4>Technology</h4>
+        <p class="muted" style="font-size:12px">The leading region's levels; regions behind close 20% of the gap a year.</p>
+        ${techSection(o.tech, null, o.research, o.tech_gap)}
         <div class="tiles">
-          ${tile('Agent tech', f2(o.tech.agent))}${tile('Robot tech', f2(o.tech.robot))}${tile('Production tech', f2(o.tech.production))}
           ${tile('Agents can do', pct(o.capability.agents) + ' of knowledge work')}${tile('Robots can do', pct(o.capability.robots) + ' of manual work')}
         </div>`;
     }
@@ -337,6 +351,8 @@ const TABS = {
       </div>
       ${shortage(m)}
       ${labor}
+      ${d.technology ? `<h4>Technology</h4>${techSection(d.technology.level, d.technology.frontier, d.technology.research)}
+        <div class="tiles">${tile("This region's agents can do", pct(d.technology.capability.agents))}${tile("Its robots can do", pct(d.technology.capability.robots))}</div>` : ''}
       <h4>Government</h4>
       <div class="tiles">
         ${tile('Revenue / wk', num(g.revenue_week) + ' bn')}${tile('Transfers / wk', num(g.transfers_week) + ' bn')}

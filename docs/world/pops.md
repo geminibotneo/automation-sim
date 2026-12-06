@@ -18,7 +18,7 @@ A **pop** is a group of similar people, or of similar machines, in one region. S
 - Each pop holds **savings**, which it spends down slowly (see [Owners' decisions](owners.md#budgets)).
 
 ## Agents and robots
-- **Agents** are counted where their owners live, even when they work elsewhere. They form one worldwide pool: each week they are deployed region by region where they earn most. Owners add agents while agents pay off (see [Owners' decisions](owners.md)).
+- **Agents** are counted where their owners live, even when they work elsewhere. Each region's agents carry its agent technology and work wherever in the world they earn most. Owners add agents while agents pay off (see [Owners' decisions](owners.md)).
 - **Robots** work in their owners' region. They are built from robot bodies bought with investment (one robot per `body_cost` credits of bodies) and 0.2% of them retire each week.
-- One agent does `q_agent` of a human knowledge worker's work; one robot does `q_robot` of a manual worker's. Both grow with [technology](technology.md).
+- One agent does `q_agent` of a human knowledge worker's work; one robot does `q_robot` of a manual worker's. Both grow with their owners' region's [technology](technology.md).
 - Their earnings (minus the automation tax and their running costs: compute, energy and, for robots, machines) are income for their owners.

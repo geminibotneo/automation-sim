@@ -6,7 +6,7 @@
 Queued [lever](../playing/levers.md) changes take effect and are written to the action log.
 
 ### 2. Technology
-Last week's R&D advances each track. Agent and robot numbers (q, compute, φ, body cost) are recomputed. → [Technology](technology.md)
+Last week's R&D advances each region's tracks, and regions behind the leader catch up by spillover. Agent and robot numbers (q, compute, φ, body cost) are recomputed per region. → [Technology](technology.md)
 
 ### 3. Owners' decisions (per region)
 Utilization, factory mix, agent numbers, budgets, investment and the government's plan, all from last week's prices. → [Owners' decisions](owners.md), [Government](government.md)

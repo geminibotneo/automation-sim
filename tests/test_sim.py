@@ -1,3 +1,5 @@
+import copy
+
 import numpy as np
 import pytest
 
@@ -202,3 +204,48 @@ def test_poor_regions_dont_swing(baseline):
     for r in w.cfg.regions:
         wb = w.series("wellbeing", r)[t0:]
         assert np.abs(wb[52:] - wb[:-52]).max() < 0.25, r
+
+
+# ---------------------------------------------------------------- spec 0005: research
+def test_research_starts_as_today(baseline):
+    """2026: every region spends 6% of its investment on research, split 40/30/30."""
+    w = baseline
+    for r in w.cfg.regions:
+        assert abs(w.series("research_share", r)[0] - 0.06) < 0.002, r
+        for k, share in (("agent", 0.4), ("robot", 0.3), ("production", 0.3)):
+            assert abs(w.series(f"research_split.{k}", r)[0] - share) < 0.01, (r, k)
+
+
+def test_leader_keeps_todays_pace(baseline):
+    """The leading region's agents can do 96% of knowledge work between 2031 and 2036."""
+    cap = baseline.series("agent_capability")       # world value = the frontier
+    year = 2026 + np.argmax(cap > 0.96) / 52
+    assert cap.max() > 0.96 and 2031 <= year <= 2036, year
+
+
+def test_expensive_manual_work_pulls_robot_research(cfg):
+    """A high minimum wage makes manual work expensive, so more of Europe's research goes to robots."""
+    def robot_split(changes):
+        w = World(cfg)
+        w.apply_changes(changes)
+        for _ in range(104):
+            w.step()
+        return w.series("research_split.robot", "europe")[-1]
+    base = robot_split([])
+    high = robot_split([LeverChange("minimum_wage", 0.9, region="europe")])
+    assert high > base + 0.01, (base, high)
+
+
+def test_spillover_closes_a_fifth_of_the_gap_a_year(cfg):
+    """With no research progress anywhere, regions behind the frontier close 20% of the gap a year."""
+    c2 = copy.deepcopy(cfg)
+    for t in c2.tech["tracks"].values():
+        t["rate"] = 0.0
+    w = World(c2)
+    T = np.ones(c2.R)
+    T[c2.ri["north_america"]] = 2.0
+    w.T["agent"] = T.copy()
+    for _ in range(52):
+        w.step()
+    gap = 2.0 - w.T["agent"][c2.ri["africa"]]
+    assert abs(gap - 0.8) < 0.02, gap

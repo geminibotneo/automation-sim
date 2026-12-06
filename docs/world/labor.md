@@ -4,7 +4,7 @@
 Every production line needs knowledge work and manual work (see [Buildings](buildings.md)). Each week:
 
 ### Machines
-- **Agents are one global pool**, deployed region by region where they earn most. An agent earns `q_agent · prod_knowledge[region] · knowledge wage[region]` and costs its compute and energy.
+- **Agents are owned by a region and work worldwide.** Each region's agents carry its [agent technology](technology.md#machines-carry-their-owners-technology), and each goes where it earns most: an agent earns `q_agent[owner] · prod_knowledge[region] · knowledge wage[region]` and costs its compute and energy. In a region where agents from several owners work, agents can do at most the share of the work the most capable of them can do.
 - **Robots** work in their owners' region and cost compute, energy and machines.
 - **Deployment ramp:** machines are fully deployed once they earn 20% more than their running cost, partly between 0 and 20%, and not at all below. So machines don't all switch on or off at once ([decision 11](../design/decisions.md)). The 20% is `deploy_ramp` in `data/tech.yaml`.
 - In each region machines can do at most a share **φ** (their *capability*) of the work demanded. φ grows with [technology](technology.md) and reaches 100%.

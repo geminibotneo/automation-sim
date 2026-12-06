@@ -45,6 +45,19 @@ def r(x, n=4):
     return float(f"{x:.{n}g}")
 
 
+def _at(x, ix, wts=None) -> float:
+    """A per-region value (spec 0005: technology is regional) for one region or several.
+    Several regions: weighted by wts (e.g. machine counts), or the plain average."""
+    x = np.asarray(x, float)
+    if x.ndim == 0:
+        return float(x)
+    ix = np.atleast_1d(ix)
+    wt = np.ones(len(ix)) if wts is None else np.asarray(wts, float)[ix]
+    if wt.sum() <= 0:
+        wt = np.ones(len(ix))
+    return float((x[ix] * wt).sum() / wt.sum())
+
+
 def _idx(w: World, region: str | None) -> int:
     return w.cfg.R if region is None else w.cfg.ri[region]
 
@@ -66,7 +79,14 @@ def overview(w: World, region: str | None = None) -> dict:
         cur = h[key][-1][i]
         prev = h[key][year_ago][i]
         metrics[key] = {"label": label, "value": r(cur), "change_1y": r(cur - prev)}
-    tech = {k: r(v) for k, v in w.T.items()}
+    world = region is None
+    # technology: the region's own level, or the frontier (the highest region) for the world
+    tech = {k: r(v.max() if world else v[i]) for k, v in w.T.items()}
+    frontier = {k: r(v.max()) for k, v in w.T.items()}
+    behind = {k: r(v.max() - v.min()) for k, v in w.T.items()}
+    split = w.rd_split.mean(0) if world else w.rd_split[i]
+    research = {"split": {k: r(split[j]) for j, k in enumerate(w.T)},
+                "share_of_investment": r(h["research_share"][-1][i]) if "research_share" in h else None}
     where = "the world" if region is None else w.cfg.region_names[i]
     m = metrics
     summary = (f"{w.date.isoformat()} in {where}: {m['agents']['value']:.4g}M agents and "
@@ -74,7 +94,9 @@ def overview(w: World, region: str | None = None) -> dict:
                f"unemployment {m['unemployment_rate']['value']:.1%}; GDP {m['gdp']['value']:.4g} bn/week; "
                f"wellbeing {m['wellbeing']['value']:.2f}; owners take {m['owner_income_share']['value']:.0%} of income.")
     return {**clock_info(w), "region": region, "summary": summary, "metrics": metrics, "tech": tech,
-            "capability": {"agents": r(w.phi_a), "robots": r(w.phi_r)}}
+            "capability": {"agents": r(w.phi_a.max() if world else w.phi_a[i]),
+                           "robots": r(w.phi_r.max() if world else w.phi_r[i])},
+            "tech_frontier": frontier, "tech_gap": behind, "research": research}
 
 
 def region_detail(w: World, region: str) -> dict:
@@ -97,8 +119,8 @@ def region_detail(w: World, region: str) -> dict:
         pops.append(row)
 
     automated = {"agents_owned_m": r(w.agents[i]), "robots_m": r(w.robots[i]),
-                 "agent_worker_equivalent": r(w.qa), "robot_worker_equivalent": r(w.qr),
-                 "agent_capability": r(w.phi_a), "robot_capability": r(w.phi_r)}
+                 "agent_worker_equivalent": r(w.qa[i]), "robot_worker_equivalent": r(w.qr[i]),
+                 "agent_capability": r(w.phi_a[i]), "robot_capability": r(w.phi_r[i])}
     labor = {}
     if last:
         lab = last["lab"]
@@ -158,7 +180,10 @@ def region_detail(w: World, region: str) -> dict:
         "lever_overrides": overrides,
     }
     if w.history["gdp"]:
-        out["overview"] = overview(w, region)["metrics"]
+        ov = overview(w, region)
+        out["overview"] = ov["metrics"]
+        out["technology"] = {"level": ov["tech"], "frontier": ov["tech_frontier"], "capability": ov["capability"],
+                             "research": ov["research"]}
     ek = w.emp[i, KW] / max(w.N[i, KW], 1e-12)
     em = w.emp[i, MW] / max(w.N[i, MW], 1e-12)
     out["summary"] = (f"{c.region_names[i]}: {w.N[i, KW]:.0f}M in knowledge-worker households ({ek:.0%} with a job), "
@@ -366,13 +391,13 @@ def pops(w: World, region: str | None = None) -> dict:
         rec = {"pop": name, "label": POP_LABELS[name], "kind": name[:-1], "people_m": r(count), "share": r(count / total),
                "wellbeing": None, "savings_per_person": None}
         if name == "agents":
-            rec["machine"] = {"worker_equivalent": r(w.qa), "capability": r(w.phi_a),
-                              "note": "Agents work wherever knowledge work pays best; they are counted where their owners live."}
-            ups = [("compute", w.ca), ("energy", w.ea)]
+            rec["machine"] = {"worker_equivalent": r(_at(w.qa, ix, w.agents)), "capability": r(_at(w.phi_a, ix, w.agents)),
+                              "note": "Agents carry their owners' technology and work wherever knowledge work pays best; they are counted where their owners live."}
+            ups = [("compute", _at(w.ca, ix, w.agents)), ("energy", w.ea)]
         else:
-            rec["machine"] = {"worker_equivalent": r(w.qr), "capability": r(w.phi_r),
-                              "note": "Robots work in the region where they are built."}
-            ups = [("compute", w.cr), ("energy", w.er), ("machines", w.mr)]
+            rec["machine"] = {"worker_equivalent": r(_at(w.qr, ix, w.robots)), "capability": r(_at(w.phi_r, ix, w.robots)),
+                              "note": "Robots work in the region where they are built, with its robot technology."}
+            ups = [("compute", _at(w.cr, ix, w.robots)), ("energy", w.er), ("machines", w.mr)]
         if has:
             lab = last["lab"]
             here = S(lab["agents_dep" if name == "agents" else "robots_dep"])

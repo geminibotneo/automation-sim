@@ -50,22 +50,22 @@ metrics:
     world: weighted by planned work
   agent_capability:
     group: Machines
-    description: "Capability φ of agents: the most of the knowledge work they could do (the same everywhere)."
+    description: "Capability φ of the region's agents (its agent technology): the most of the knowledge work they could do."
     unit: share
-    world: same as regions
+    world: the frontier (highest region)
   robot_capability:
     group: Machines
-    description: "Capability φ of robots: the most of the manual work they could do (the same everywhere)."
+    description: "Capability φ of the region's robots (its robot technology): the most of the manual work they could do."
     unit: share
-    world: same as regions
+    world: the frontier (highest region)
   agent_cost_per_week:
     group: Machines
-    description: Running cost of one agent (compute and energy) at current prices.
+    description: Running cost of one of the region's agents (compute and energy) at current prices.
     unit: credits / agent / week
-    world: same as regions
+    world: agent-weighted average
   agent_output_per_week:
     group: Machines
-    description: What one agent's work is worth at the region's knowledge wage.
+    description: What one of the region's agents would earn working in the region, at its knowledge wage.
     unit: credits / agent / week
     world: weighted average
 
@@ -277,9 +277,24 @@ metrics:
   # --- technology and capital
   tech.*:
     group: Technology and capital
-    description: Level T of the technology track (starts at 1).
+    description: The region's level T on the technology track (starts at 1). Regions behind the leader close 20% of the gap a year.
     unit: level
-    world: same as regions
+    world: the frontier (highest region)
+  research_share:
+    group: Technology and capital
+    description: Owners' research spending as a share of their investment (6% in 2026; afterwards it follows the bills research could cut, kept between 1% and 30%).
+    unit: share
+    world: total / total
+  research_split.*:
+    group: Technology and capital
+    description: Share of the region's research going to this technology track (agent, robot, production). 40/30/30 in 2026; afterwards it follows the bills each track could cut.
+    unit: share
+    world: total / total
+  research_bill.*:
+    group: Technology and capital
+    description: "A bill research could cut, against 2026 (smoothed): knowledge = all knowledge work needed at the knowledge wage (agent research), manual = the same for manual work (robot research), inputs = producers' spending on goods (production research)."
+    unit: 2026 = 1
+    world: total / total
   capacity.*:
     group: Technology and capital
     description: Output capacity of the building type in the region.

@@ -21,6 +21,7 @@ STATE_ATTRS = [
     "avg_wage", "sell_last", "fill_last", "compute_fill", "agent_marg", "agent_room", "agent_best_v",
     "rob_marg", "wellbeing", "wb_slow", "rd_units_last", "rd0", "mrel0", "mix0", "roi0", "roi_s",
     "wage0_k", "wage0_m", "avg_wage0", "money0", "action_log", "events", "fin_last", "provisional", "prov_pp", "pub_share0",
+    "rd_split", "bill_s", "bill0", "rd_budget0",
 ]
 
 
@@ -64,12 +65,27 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.pub_share0 = None
     for k, v in d["state"].items():
         setattr(w, k, _dec(v))
+    _upgrade_regional_tech(w, cfg)
     w.rng = np.random.default_rng(w.seed)
     w._fired = {tuple(k) for k in d["fired"]}
     w.history = defaultdict(list, {k: [np.array(row) for row in v] for k, v in d["history"].items()})
     w.data_hash_saved = d.get("data_hash")
     w._auto_params()
     return w
+
+
+def _upgrade_regional_tech(w: World, cfg: Config) -> None:
+    """Saves made before spec 0005 have one world technology level: copy it to every region.
+    Research then follows the bills from the week the save is loaded."""
+    if not hasattr(w, "rd_split"):
+        w.rd_split = np.broadcast_to(w._rd_base(), (cfg.R, len(cfg.tech["tracks"]))).copy()
+        w.bill_s = w.bill0 = w.rd_budget0 = None
+    if all(np.ndim(v) == 0 for v in w.T.values()):
+        w.T = {k: np.full(cfg.R, float(v)) for k, v in w.T.items()}
+        w.rd_units_last = np.zeros((cfg.R, len(cfg.tech["tracks"])))
+        w.rd0 = None
+        w.agent_room = 0.0
+        w.agent_best_v = np.zeros(cfg.R)
 
 
 def save(w: World, path: str | Path) -> Path:

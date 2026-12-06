@@ -17,7 +17,7 @@ Indicators exist from the start: before the first week is played, the calibrated
 | **Living standards** | `income_per_person.<pop>`, `wellbeing.<pop>`, wellbeing, discontent | how people live (see [Needs and wellbeing](world/needs.md)) |
 | **Government** | gov_revenue, gov_spending, gov_transfers, gov_balance, gov_debt, debt_to_gdp, public_provision_per_person, public_share_of_needs | whether policy is affordable, and how much people get from public services |
 | **Prices and markets** | cpi, inflation, `price.<good>`, `supply.<good>`, `demand.<good>`, `producer_fill.<good>`, `output.factory.<good>` | what things cost, whether markets clear, and which inputs are bottlenecks |
-| **Technology and capital** | `tech.<track>`, agent and robot capability, agent cost and output, `capacity.<building>`, rd_spending | what drives automation |
+| **Technology and capital** | `tech.<track>` (per region; world = the leader), agent and robot capability, agent cost and output, research share, split and bills, `capacity.<building>`, rd_spending | what drives automation |
 | **Checks** | money_check | should stay at 0 (see [money is conserved](world/units.md#money-is-conserved)) |
 
 ### Charts tab

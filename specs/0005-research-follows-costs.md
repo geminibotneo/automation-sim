@@ -1,6 +1,6 @@
 # 0005: Research follows costs, technology is regional
 
-**Status:** draft
+**Status:** done (approved 2026-12-06 with the proposed answers: retraining left to the gameplay chat, 30% cap kept, owners research only at home, the most capable agents set the limit)
 **Date:** 2026-12-06
 
 ## Why
@@ -97,4 +97,33 @@ Old saves have one world level per track; it is copied to every region on load.
 4. **Capability where agents from several owners work:** the most capable sets the limit (proposed), or a work-weighted average.
 
 ## Outcome
-Filled in after implementation.
+Built as specified. 28 tests pass (4 new); money is conserved to about 1e−11. Saves made before this spec load: their world technology level is copied to every region, and research follows the bills from the week they are loaded.
+
+Differences from the plan:
+- **The 2026 leader is East Asia, not North America.** "The region that spent most" is measured in research units bought, and East Asia's cheaper knowledge work buys the most.
+- **One more parameter:** `investment.rd_bill_smoothing: 0.05`, how fast owners' view of the bills follows the actual bills (about 20 weeks).
+
+**Targets:**
+
+| | result |
+|---|---|
+| 2026 starts as before | ✅ GDP 1,540, real GDP 1,546, unemployment 7.7%, prices 0.99, wages unchanged; research 6.0% of investment, split 40/30/30 in every region |
+| The leader keeps today's pace (agents 96% between 2031 and 2036) | ✅ late 2035 (before: around 2033) |
+| A minimum wage of 0.9 in Europe moves its research towards robots | ✅ (test) |
+| A region without research progress closes 20% of its gap a year | ✅ (test) |
+| Spec 0004's checks (no hidden shortages, wellbeing swings under 0.25 a year) | ✅ largest swing after 2040: 0.19 |
+
+**What changed in the baseline** ([table](../design/baseline.md)):
+
+| | spec 0004 | now |
+|---|---|---|
+| Agents can do 96% of knowledge work (leader) | ~2033 | ~2036 |
+| Research, share of owners' investment, 2050 | 6% | 1.9% |
+| Robot research, share of all research, late 2030s | 30% | 47% |
+| World unemployment 2050 | 12% | 23% |
+| World wellbeing 2050 | 0.80 | 0.80 |
+| Real GDP 2050 (2026 prices) | 3,658 | 3,203 |
+
+- **Research follows the bills as intended:** when manual work is the big cost (the late 2030s) robot research rises to 47%; agent research shrinks once agents make office work cheap; production research takes over in the 2040s.
+- **But total research shrinks.** The knowledge bill falls by 70%, so research falls from 6% to about 2% of investment while owners' income share rises to 84%. Technology still reaches its ceilings, a few years later. Recorded as a [known issue](../design/known-issues.md) for review: should research also grow with owners' profits?
+- **The regions differ.** Poorer regions are two to three years behind the leader. Robots never pay in South Asia and Africa, where wages stay below robots' running cost, so they keep their human manual workers; rich regions end with 34–65% unemployment.

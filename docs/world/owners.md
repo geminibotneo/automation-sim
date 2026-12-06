@@ -17,14 +17,14 @@ The mix moves 3% of the way each week.
 The second term (`production.shortage_weight`) pulls factories towards outputs that **other producers are short of**, such as the `machines` good most industries need. Without it, a rise in consumer demand made factories switch from machines to consumer goods, and output fell everywhere before the price of machines could correct it ([decision 18](../design/decisions.md)). The score is capped at ±5.
 
 ## Agents
-Owners add agents (up to 2% more a week) while agents earn more than they cost and there is knowledge work they could do. That work is counted at the **planned** output, before a labor shortage cuts it, so a shortage of agents leads to more agents ([decision 24](../design/decisions.md)). The value robots could earn, which drives investment in robots, is counted the same way. Growth slows as the agent count nears that amount; idle agents are slowly shut down. Agent growth is smoothed, because without smoothing it flipped every week ([decision 6](../design/decisions.md)).
+Owners add agents (up to 2% more a week) while their agents earn more than they cost and there is knowledge work nobody does that agents could. Each region's owners grow their fleet by their own margin. That work is counted at the **planned** output, before a labor shortage cuts it, so a shortage of agents leads to more agents ([decision 24](../design/decisions.md)). The value robots could earn, which drives investment in robots, is counted the same way. Growth slows as the agent count nears that amount; idle agents are slowly shut down. Agent growth is smoothed, because without smoothing it flipped every week ([decision 6](../design/decisions.md)).
 
 ## Budgets
 - **Workers** spend `(1 − savings rate) × smoothed income + 2% of savings` a week. Savings rates: knowledge workers 8%, manual workers 4%.
 - **Owners** consume 30% and invest 65% of their smoothed net income, plus 2% of their cash a week split the same way. Spending some of their cash fixed a leak that drained demand ([decision 7](../design/decisions.md)).
 
 ## Investment
-- 6% of investment goes to **R&D** (70% knowledge work, 30% compute).
+- **R&D** follows the costs research could cut: 6% of investment in 2026, then growing with the region's knowledge-work, manual-work and goods-input bills, kept between 1% and 30% of investment, and split over the technology tracks the same way (see [Technology](technology.md#who-pays-for-research)). R&D buys 70% knowledge work and 30% compute.
 - The rest goes to building types and robots **in proportion to their existing capital**, tilted by `exp((smoothed ROI − normal ROI) / 0.03)`, capped at e^±4 ([decision 5](../design/decisions.md)).
 - Building money buys **construction points**, robot money buys **robot bodies**.
 
