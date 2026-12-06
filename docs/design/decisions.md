@@ -22,6 +22,9 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
+## Spec 0006: research grows with profits (2026-12-06)
+28. **Research is at least 6% of owners' investment.** Following only the bills, research fell to 2% of investment while owners took 84% of income. Of the rules tried, the floor gave earlier technology and 7% more output with the same wellbeing; growing research with the square root of bills and investment gave bigger swings and lower wellbeing.
+
 ## Spec 0005: research follows costs, technology is regional (2026-12-06)
 25. **Research follows the bills it could cut.** Knowledge work, manual work and goods inputs pull agent, robot and production research; the budget grows with those bills (1–30% of investment), calibrated to today's 6% and 40/30/30 in 2026. Before, research was a fixed 6%, split 40/30/30, whatever work was expensive.
 26. **Technology is regional, with spillover of 20% of the gap a year.** With one world level, research paid off equally for those who didn't pay, so owners would have had no reason to choose it.

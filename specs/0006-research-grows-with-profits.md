@@ -1,6 +1,6 @@
 # 0006: Research also grows with owners' profits
 
-**Status:** draft
+**Status:** done (approved 2026-12-06 with rule A and the proposed answers)
 **Date:** 2026-12-06
 
 ## Why
@@ -56,4 +56,14 @@ No change: `research_share` shows the result.
 3. **The wellbeing swing of 0.24** is close to the 0.25 limit. Proposed: keep the limit and watch it; if a later change breaks it, look at the swings rather than raise the limit.
 
 ## Outcome
-Filled in after implementation.
+Built as specified (rule A). 29 tests pass (1 new); money is conserved. Saves load unchanged.
+
+| | result |
+|---|---|
+| 2026 starts as before | ✅ GDP 1,540, real GDP 1,546, unemployment 7.7%, prices 0.99, research 6% split 40/30/30 |
+| Research never below 6% of investment | ✅ (test); above it only in Africa (up to 8.9%) and Latin America (up to 6.3%) for a while |
+| Leader's agents reach 96% between 2031 and 2036 | ✅ late 2034 (spec 0005: late 2035) |
+| Minimum wage 0.9 in Europe pulls its research towards robots | ✅ |
+| Wellbeing swings after 2040 under 0.25 a year | ✅ 0.24 (close to the limit, as expected) |
+
+**Baseline** ([table](../design/baseline.md)), 2050 against spec 0005: robots can do 95% of manual work in the leading region in mid-2037 (was 2039), real GDP 3,407 (was 3,203), unemployment 23% (same), wellbeing 0.79 (was 0.80). Europe ends with 2% unemployment instead of 42%, with robots doing 34% of its manual work; North America and East Asia automate further (85% and 73%) and end at 67% and 37%. Why Europe diverges this much from one small rule change hasn't been traced yet; the regional results are sensitive.

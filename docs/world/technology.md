@@ -22,10 +22,10 @@ Owners spend on research according to the costs it could cut ([decision 25](../d
 | producers' spending on goods inputs | production |
 
 ```
-research budget = 2026 budget × Σ_track  base share × (bill / 2026 bill)
+research budget = max( 2026 budget × Σ_track  base share × (bill / 2026 bill),   6% × investment )
 ```
 
-The base shares are 40/30/30, so in 2026 every region spends 6% of its investment on research, split 40/30/30. Afterwards research grows with the bills, not with owners' income, and is kept between 1% and 30% of investment. Each track gets `base share × bill / 2026 bill`, normalized: when manual work gets expensive, research moves towards robots.
+The base shares are 40/30/30, so in 2026 every region spends 6% of its investment on research, split 40/30/30. Afterwards owners always spend at least that 6%, so research grows with their profits ([spec 0006](../specs/0006-research-grows-with-profits.md)); when the bills grow faster than their investment, research grows faster too. It is kept below 30% of investment. In the baseline the 6% floor almost always decides; only Africa (up to 9%) and Latin America go above it for a while. Each track gets `base share × bill / 2026 bill`, normalized: when manual work gets expensive, research moves towards robots.
 
 ## Machines carry their owners' technology
 - A region's **agents** have its agent technology (output per agent, compute per agent, capability) and still work wherever in the world they earn most ([Labor](labor.md#machines)).
@@ -49,7 +49,7 @@ Both reach **100%**: there is no permanent "humans only" share ([decision 10](..
 ## When machines catch up (baseline run)
 In the leading region (East Asia):
 
-- **Agent capability passes 96% around 2036** (North America and Europe a few months later, the poorer regions around 2038). By 2050 one agent does the work of 6–7 knowledge workers.
-- **Robot capability passes 95% around 2039** (the poorer regions 2041–2042). By 2050 one robot does about 1.7 manual workers' work.
+- **Agent capability passes 96% in late 2034** (North America and Europe a few months later, the poorer regions in 2036–2037). By 2050 one agent does the work of 7–8 knowledge workers.
+- **Robot capability passes 95% in mid-2037** (the poorer regions 2039–2040). By 2050 one robot does about 1.8 manual workers' work.
 
 These dates come from the baseline run and move with policy, because research follows the economy.

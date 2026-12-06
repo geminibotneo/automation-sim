@@ -249,3 +249,11 @@ def test_spillover_closes_a_fifth_of_the_gap_a_year(cfg):
         w.step()
     gap = 2.0 - w.T["agent"][c2.ri["africa"]]
     assert abs(gap - 0.8) < 0.02, gap
+
+
+def test_research_grows_with_profits(baseline):
+    """Spec 0006: owners never put less than the 2026 share (6%) of their investment into research."""
+    w = baseline
+    for r in w.cfg.regions + [None]:
+        share = w.series("research_share", r)
+        assert share.min() > 0.06 - 1e-6, r

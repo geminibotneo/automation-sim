@@ -24,7 +24,7 @@ Owners add agents (up to 2% more a week) while their agents earn more than they 
 - **Owners** consume 30% and invest 65% of their smoothed net income, plus 2% of their cash a week split the same way. Spending some of their cash fixed a leak that drained demand ([decision 7](../design/decisions.md)).
 
 ## Investment
-- **R&D** follows the costs research could cut: 6% of investment in 2026, then growing with the region's knowledge-work, manual-work and goods-input bills, kept between 1% and 30% of investment, and split over the technology tracks the same way (see [Technology](technology.md#who-pays-for-research)). R&D buys 70% knowledge work and 30% compute.
+- **R&D:** 6% of investment in 2026 and at least that afterwards; more when the region's knowledge-work, manual-work and goods-input bills grow faster than investment (at most 30%). It is split over the technology tracks by those bills (see [Technology](technology.md#who-pays-for-research)). R&D buys 70% knowledge work and 30% compute.
 - The rest goes to building types and robots **in proportion to their existing capital**, tilted by `exp((smoothed ROI − normal ROI) / 0.03)`, capped at e^±4 ([decision 5](../design/decisions.md)).
 - Building money buys **construction points**, robot money buys **robot bodies**.
 

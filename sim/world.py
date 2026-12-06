@@ -546,7 +546,9 @@ class World:
                 self.rd_budget0 = invest * ip["rd_share"]
                 self.bill0 = self.bill_s.copy()
             pull = base[None, :] * self.bill_s / np.maximum(self.bill0, 1e-12)
-            rd_cap = np.clip(self.rd_budget0 * pull.sum(1), ip["rd_min"] * invest, ip["rd_max"] * invest)
+            # ... and at least the 2026 share of investment, so it also grows with profits (spec 0006)
+            rd_cap = np.maximum(self.rd_budget0 * pull.sum(1), ip["rd_share"] * invest)
+            rd_cap = np.clip(rd_cap, ip["rd_min"] * invest, ip["rd_max"] * invest)
             self.rd_split = pull / np.maximum(pull.sum(1, keepdims=True), 1e-12)
         else:
             rd_cap = invest * ip["rd_share"]

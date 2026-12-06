@@ -282,7 +282,7 @@ metrics:
     world: the frontier (highest region)
   research_share:
     group: Technology and capital
-    description: Owners' research spending as a share of their investment (6% in 2026; afterwards it follows the bills research could cut, kept between 1% and 30%).
+    description: Owners' research spending as a share of their investment (6% in 2026; afterwards at least 6%, more when the bills research could cut grow faster than investment; at most 30%).
     unit: share
     world: total / total
   research_split.*:
