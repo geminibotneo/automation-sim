@@ -8,7 +8,7 @@
 
 ## What to expect if you change nothing
 
-Without any policy change, AI agents take over most knowledge work in the early 2030s and robots take over manual work from the late 2030s. In rich regions unemployment approaches 100% by 2050 and wages sink to the minimum wage. Real output keeps growing, but most of it goes to the owners, while people live on benefits. See the [baseline run](../design/baseline.md) for the numbers.
+Without any policy change, AI agents take over most knowledge work in the early 2030s; office workers retrain for manual jobs. Robots take over manual work in the 2040s. North America's unemployment reaches about 95% in the late 2040s, and wages sink to the minimum wage. Real output keeps growing, but most of it goes to the owners. See the [baseline run](../design/baseline.md) for the numbers.
 
 ## Things to try
 

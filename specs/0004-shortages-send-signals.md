@@ -1,6 +1,6 @@
 # 0004: Labor shortages send signals
 
-**Status:** draft
+**Status:** done (approved 2026-12-06 with the proposed answers: leave unpaid "employed" workers and R&D priority as known issues, keep the wage speed)
 **Date:** 2026-12-06
 
 ## Why
@@ -60,4 +60,27 @@ These targets are based on a test of the change in a scratch copy, which gave th
 3. **Wage pressure from the shortage:** wages still change at most 0.6% a week (`eta` 0.02 × `clip` 0.3). Proposed: keep it.
 
 ## Outcome
-Filled in after implementation.
+Built as specified. 24 tests pass (2 new); money is conserved to about 1e−11 of a week's flows. Saves load unchanged: the change is in how the game decides, not in what it stores.
+
+**Targets:**
+
+| | result |
+|---|---|
+| 2026 starts as before | ✅ GDP 1,540 (was 1,541), real GDP 1,546 (was 1,547), unemployment 7.7% (was 7.6%), prices 0.99 |
+| No region below half its planned work for more than 26 weeks | ✅ the lowest week anywhere after 2030 is Africa's manual work at 0.41, and it doesn't last |
+| After 2040, no region's wellbeing changes by more than 0.25 within a year | ✅ |
+| Basic income tests from specs 0002 and 0003 | ✅ still pass |
+
+**The baseline changed a lot** ([table](../design/baseline.md)):
+
+| 2050 | before | after |
+|---|---|---|
+| World wellbeing | 0.35 | 0.80 |
+| World unemployment | 38% | 12% |
+| Real GDP (2026 prices) | about 2,220 | 3,658 |
+| Real household consumption | 787 | 996 |
+| Owners' share of income | 90% | 84% |
+
+- The poorer regions no longer collapse: in 2050 South Asia, Latin America and Africa have wellbeing 0.90–0.92.
+- North America still automates furthest: unemployment peaks at about 95% in 2046–2048, then falls to 69% by 2050 as output grows and minimum-wage humans are hired alongside robots.
+- New things seen: energy prices nearly double around 2033 (agents) and 2046 (robots) because power plants are slow to build. Recorded as a [known issue](../design/known-issues.md), with open questions 1 and 2.

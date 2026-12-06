@@ -680,8 +680,9 @@ class World:
         excess = np.maximum(U - c.unemployed_share[:, None] * lf, 0) * wp["unemployed_pressure"]
         sk = lab["Hk"] + lab["A_units"] + excess[:, KW] * c.prod_k * K
         sm = lab["Hm"] + lab["R_units"] + excess[:, MW] * c.prod_m * K
-        exk = np.clip((lab["Dk"] - sk) / np.maximum(sk, 1e-9), -wp["clip"], wp["clip"])
-        exm = np.clip((lab["Dm"] - sm) / np.maximum(sm, 1e-9), -wp["clip"], wp["clip"])
+        # demand is the planned work, so a shortage that cut output still raises wages (spec 0004)
+        exk = np.clip((lab_plan["Dk"] - sk) / np.maximum(sk, 1e-9), -wp["clip"], wp["clip"])
+        exm = np.clip((lab_plan["Dm"] - sm) / np.maximum(sm, 1e-9), -wp["clip"], wp["clip"])
         self.preg[:, c.KWG] = np.maximum(wk * (1 + wp["eta"] * exk), pr_["min_price"])
         self.preg[:, c.MWG] = np.maximum(wm * (1 + wp["eta"] * exm), pr_["min_price"])
         if hasattr(self, "avg_wage0"):   # minimum wage (not during the settle-in before 2026)
@@ -704,9 +705,11 @@ class World:
         got = q_pub * F
         self.prov_pp = self._provision_pp(got[:, gs], got[:, gh])
         self.agent_marg = lab["agent_marg"]
-        self.agent_room = lab["agent_room"]
-        self.agent_best_v = lab["agent_best_v"]
-        self.rob_marg = lab["rob_marg"]
+        # Machine building follows the work owners planned, not the work a shortage let them
+        # do (otherwise a shortage looks like no need for more machines; spec 0004).
+        self.agent_room = lab_plan["agent_room"]
+        self.agent_best_v = lab_plan["agent_best_v"]
+        self.rob_marg = lab_plan["rob_marg"]
         # 8 pops adapt ----------------------------------------------------------
         lp = P["labor"]
         sub = pol["retraining_subsidy"]
@@ -749,7 +752,7 @@ class World:
             new_rob = (rb_val / pb[:, grb] * F[:, grb]) / (self.body_cost * K)
             self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
         # 10 indicators and events -------------------------------------------
-        self.last = {k: v for k, v in locals().items() if k in ("lab", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rdk_units", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "op",
+        self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rdk_units", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "op",
                                                                      "qc", "qprov", "tiers", "fill_basic", "fill_every", "pb", "net", "gross_k", "gross_m", "tax_k", "tax_m", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
         if self.tick >= 0:
             self._record(locals())
@@ -784,6 +787,12 @@ class World:
         put("human_workforce", humans_w)
         put("agent_work_share", lab["A_units"] / np.maximum(lab["Dk"], 1e-12), lab["A_units"].sum() / max(lab["Dk"].sum(), 1e-12))
         put("robot_work_share", lab["R_units"] / np.maximum(lab["Dm"], 1e-12), lab["R_units"].sum() / max(lab["Dm"].sum(), 1e-12))
+        # share of the planned work that got done (below 1: a labor shortage limits output)
+        plan = v["lab_plan"]
+        for kind, done, want in (("knowledge", lab["A_units"] + lab["empk"], plan["Dk"]),
+                                 ("manual", lab["R_units"] + lab["empm"], plan["Dm"])):
+            put(f"labor_fill.{kind}", np.where(want > 0, np.minimum(done / np.maximum(want, 1e-12), 1), 1.0),
+                min(done.sum() / max(want.sum(), 1e-12), 1.0))
         auto = self.agents + self.robots
         put("automated_share", auto / humans_w, auto.sum() / humans_w.sum())
         lf = self.N[:, KW] + self.N[:, MW]

@@ -19,7 +19,7 @@ The tabs show the world, or the selected region.
 
 | Tab | Shows |
 |---|---|
-| **Overview** | headline numbers (including real GDP and inflation), how the work is split between machines and humans, wages, government |
+| **Overview** | headline numbers (including real GDP and inflation), how the work is split between machines and humans, wages, government; a **"work not done"** warning when a labor shortage leaves more than 5% of the planned work undone |
 | **Pops** | a treemap of every pop, humans and machines, grouped into *Humans* and *Machines* (small pops get a minimum tile size so they stay visible); a clickable list with shares; and a page per pop |
 | **Industry** | a card per building type: capacity, output, utilization |
 | **Charts** | people and machines, employment rate, wages, GDP with real GDP and real consumption, income shares, wellbeing, the share of work done by machines, prices per good (log scale), inflation |

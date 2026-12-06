@@ -17,7 +17,7 @@ The mix moves 3% of the way each week.
 The second term (`production.shortage_weight`) pulls factories towards outputs that **other producers are short of**, such as the `machines` good most industries need. Without it, a rise in consumer demand made factories switch from machines to consumer goods, and output fell everywhere before the price of machines could correct it ([decision 18](../design/decisions.md)). The score is capped at ±5.
 
 ## Agents
-Owners add agents (up to 2% more a week) while agents earn more than they cost and there is knowledge work they could do. Growth slows as the agent count nears that amount; idle agents are slowly shut down. Agent growth is smoothed, because without smoothing it flipped every week ([decision 6](../design/decisions.md)).
+Owners add agents (up to 2% more a week) while agents earn more than they cost and there is knowledge work they could do. That work is counted at the **planned** output, before a labor shortage cuts it, so a shortage of agents leads to more agents ([decision 24](../design/decisions.md)). The value robots could earn, which drives investment in robots, is counted the same way. Growth slows as the agent count nears that amount; idle agents are slowly shut down. Agent growth is smoothed, because without smoothing it flipped every week ([decision 6](../design/decisions.md)).
 
 ## Budgets
 - **Workers** spend `(1 − savings rate) × smoothed income + 2% of savings` a week. Savings rates: knowledge workers 8%, manual workers 4%.

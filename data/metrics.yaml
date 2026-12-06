@@ -35,14 +35,19 @@ metrics:
     world: total machines / total human workers
   agent_work_share:
     group: Machines
-    description: Share of the knowledge work demanded that agents do.
+    description: Share of the knowledge work actually done that agents did. Measured against the work done, so it can't show a shortage; see labor_fill.*.
     unit: share
     world: weighted average
   robot_work_share:
     group: Machines
-    description: Share of the manual work demanded that robots do.
+    description: Share of the manual work actually done that robots did. Measured against the work done, so it can't show a shortage; see labor_fill.*.
     unit: share
     world: weighted average
+  labor_fill.*:
+    group: Machines
+    description: Share of the planned work of this kind (knowledge or manual) that got done this week, by humans and machines. Below 1, a labor shortage is limiting output.
+    unit: share
+    world: weighted by planned work
   agent_capability:
     group: Machines
     description: "Capability φ of agents: the most of the knowledge work they could do (the same everywhere)."

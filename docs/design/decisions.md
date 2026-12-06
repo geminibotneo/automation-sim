@@ -22,6 +22,9 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
+## Spec 0004: labor shortages send signals (2026-12-06)
+24. **Wages and machine building use planned labor demand**, the work needed for the output goods allow, like open jobs ([decision 13](#build-2-2026-12-06)). Measured on output a shortage had already cut, the need for work always looked covered: wages didn't rise, owners didn't add agents, and poor regions' output fell to 5–10% for a year or more.
+
 ## Spec 0003: public services (2026-12-06)
 22. **Public spending is a share of all revenue**, 1 = each region's 2026 share. As a share of what was left after transfers, a basic income cut public services one for one.
 23. **Public services and health care are delivered to people**, equally per person, and count toward their needs before they shop. Before, nobody received what the government bought; with the new budget rule that made the government buy ever more services nobody used, and people ended up poorer.

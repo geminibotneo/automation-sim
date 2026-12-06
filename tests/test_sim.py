@@ -178,3 +178,27 @@ def test_minimum_wage_is_a_floor(cfg):
     floor = 0.9 * w.avg_wage0[i]
     assert w.preg[i, cfg.KWG] * cfg.prod_k[i] >= floor * (1 - 1e-9)
     assert w.preg[i, cfg.MWG] * cfg.prod_m[i] >= floor * (1 - 1e-9)
+
+
+def test_no_hidden_labor_shortage(baseline):
+    """Spec 0004: a labor shortage raises wages and brings more machines, so it doesn't last.
+    No region does less than half its planned work for more than half a year in a row."""
+    w = baseline
+    for r in w.cfg.regions:
+        for kind in ("knowledge", "manual"):
+            short = w.series(f"labor_fill.{kind}", r) < 0.5
+            run_len = longest = 0
+            for s in short:
+                run_len = run_len + 1 if s else 0
+                longest = max(longest, run_len)
+            assert longest <= 26, f"{r} {kind}: {longest} weeks below half its planned work"
+
+
+def test_poor_regions_dont_swing(baseline):
+    """Spec 0004: after 2040 no region's wellbeing moves by more than 0.25 within a year
+    (before the fix, hidden shortages made poor regions swing by up to 0.65)."""
+    w = baseline
+    t0 = 14 * 52
+    for r in w.cfg.regions:
+        wb = w.series("wellbeing", r)[t0:]
+        assert np.abs(wb[52:] - wb[:-52]).max() < 0.25, r

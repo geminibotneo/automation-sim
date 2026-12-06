@@ -23,6 +23,14 @@ function people(m) {  // millions -> readable
 }
 const pretty = s => s.replace(/_/g, ' ');
 
+// Warning when a labor shortage limits output (spec 0004): planned work that went undone.
+function shortage(m) {
+  const parts = [['labor_fill.knowledge', 'knowledge'], ['labor_fill.manual', 'manual']]
+    .filter(([k]) => m[k] && m[k].value != null && m[k].value < 0.95)
+    .map(([k, n]) => `${pct(1 - m[k].value)} of the planned ${n} work`);
+  return parts.length ? `<p class="warn">⚠ Work not done: ${parts.join(' and ')} went undone this week for lack of workers, so output is lower.</p>` : '';
+}
+
 // ---------------------------------------------------------------- map setup
 const REGIONS = {
   north_america: { paths: ['M60,90 L120,60 L200,42 L290,45 L350,60 L372,98 L345,132 L318,150 L300,190 L262,226 L225,248 L192,240 L168,215 L140,178 L110,150 L80,128 Z',
@@ -286,6 +294,7 @@ const TABS = {
           ${tile('Public services / person', num(m.public_provision_per_person.value) + ' /wk', m.public_provision_per_person.change_1y, true)}
           ${tile('Debt / GDP', pct(m.debt_to_gdp.value), m.debt_to_gdp.change_1y, false)}
         </div>
+        ${shortage(m)}
         <h4>Automation race</h4>
         ${regs.map(r => hbar(`<a href="#" data-sel="${r.region}" style="display:inline">${esc(r.name.replace(' & North Africa', ''))}</a>`,
           [{ v: r.metrics.automated_share, c: 'linear-gradient(90deg,#6a5bc0,#d2a8ff)' }], maxA, f2(r.metrics.automated_share))).join('')}
@@ -326,6 +335,7 @@ const TABS = {
         ${tile('Wellbeing', val('wellbeing', f2), chg('wellbeing'), true)}
         ${tile('Discontent', val('discontent', f2), chg('discontent'), false)}
       </div>
+      ${shortage(m)}
       ${labor}
       <h4>Government</h4>
       <div class="tiles">

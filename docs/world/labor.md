@@ -11,7 +11,7 @@ Every production line needs knowledge work and manual work (see [Buildings](buil
 
 ### Humans
 - **Employed humans fill the rest**, up to what the people currently employed can do. Hiring and layoffs happen at the end of the week (below), so employment follows demand with a lag.
-- If labor is short, output falls to what the available labor allows ([Buildings](buildings.md#how-much-gets-produced)).
+- If labor is short, output falls to what the available labor allows ([Buildings](buildings.md#how-much-gets-produced)). The `labor_fill.knowledge` and `labor_fill.manual` indicators show the share of the planned work that got done; the dashboard warns when it drops below 95%.
 
 ## Wages
 Each region has a knowledge wage and a manual wage. They move like prices:
@@ -20,7 +20,7 @@ Each region has a knowledge wage and a manual wage. They move like prices:
 w ← w · (1 + 0.02 · clip((D − supply) / supply, −0.3, +0.3))
 ```
 
-where **supply = employed humans + machine labor + jobless workers above the region's 2026 unemployment rate**. Counting the extra jobless is **wage competition**: people who lost their job compete for the remaining ones and push wages down ([decision 9](../design/decisions.md)). The weight of the jobless is `wages.unemployed_pressure` in `data/params.yaml`.
+where **D is the planned labor demand**: the work needed for the output that goods allow, before any labor shortage cuts it (the same figure that sets open jobs, below). So a shortage raises wages instead of hiding itself: measured on the cut-back output, the work needed always looked covered ([spec 0004](../specs/0004-shortages-send-signals.md), [decision 24](../design/decisions.md)). **Supply = employed humans + machine labor + jobless workers above the region's 2026 unemployment rate**. Counting the extra jobless is **wage competition**: people who lost their job compete for the remaining ones and push wages down ([decision 9](../design/decisions.md)). The weight of the jobless is `wages.unemployed_pressure` in `data/params.yaml`.
 
 The wage indices (`knowledge_wage_index`, `manual_wage_index`) compare wages with 2026.
 
