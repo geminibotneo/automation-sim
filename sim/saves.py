@@ -22,20 +22,31 @@ STATE_ATTRS = [
     "rob_marg", "wellbeing", "wb_slow", "rd_units_last", "rd0", "mrel0", "mix0", "roi0", "roi_s",
     "wage0_k", "wage0_m", "avg_wage0", "money0", "action_log", "events", "fin_last", "provisional", "prov_pp", "pub_share0",
     "rd_split", "bill_s", "bill0", "rd_budget0", "dep_prev", "inc_pp_s", "spread",
+    "age", "lfp", "part", "demo", "pop_peak",
 ]
 
 
 def _enc(v):
+    """State value -> JSON-able. Looks inside dicts and lists (technology levels and the
+    demography rates are dicts of arrays)."""
     if isinstance(v, np.ndarray):
         return {"__nd__": v.tolist(), "dtype": str(v.dtype)}
     if isinstance(v, (np.floating, np.integer)):
         return v.item()
+    if isinstance(v, dict):
+        return {k: _enc(x) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [_enc(x) for x in v]
     return copy.deepcopy(v)
 
 
 def _dec(v):
     if isinstance(v, dict) and "__nd__" in v:
         return np.array(v["__nd__"], dtype=v["dtype"])
+    if isinstance(v, dict):
+        return {k: _dec(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_dec(x) for x in v]
     return copy.deepcopy(v)
 
 
@@ -67,6 +78,7 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     for k, v in d["state"].items():
         setattr(w, k, _dec(v))
     _upgrade_regional_tech(w, cfg)
+    _upgrade_people(w, cfg)
     _upgrade_households(w, cfg)
     w.rng = np.random.default_rng(w.seed)
     w._fired = {tuple(k) for k in d["fired"]}
@@ -90,6 +102,18 @@ def _upgrade_regional_tech(w: World, cfg: Config) -> None:
         w.agent_best_v = np.zeros(cfg.R)
 
 
+def _upgrade_people(w: World, cfg: Config) -> None:
+    """Saves made before spec 0010 have no age groups: split people by the 2026 age shares;
+    births and deaths start from the week the save is loaded."""
+    if hasattr(w, "age"):
+        return
+    w.age = w.N[:, :, None] * cfg.age_shares[:, None, :]
+    w.lfp = cfg.participation / cfg.age_shares[:, 1]
+    w.part = np.broadcast_to(cfg.participation[:, None], w.N.shape).copy()
+    w.demo = None
+    w.pop_peak = w.N.sum(1).copy()
+
+
 def _upgrade_households(w: World, cfg: Config) -> None:
     """Saves made before spec 0009 have no households with and without a job: take the income
     spread from a freshly calibrated 2026, and split each pop's smoothed income by benefits."""
@@ -97,12 +121,12 @@ def _upgrade_households(w: World, cfg: Config) -> None:
         return
     from .config import CAP, KW, MW, NP, K
     w.spread = World(cfg, warmup=False).spread
-    ben = w.levers.resolved()["unemployment_benefit"] * w.avg_wage * cfg.participation     # per person
+    ben = w.levers.resolved()["unemployment_benefit"][:, None] * w.avg_wage[:, None] * w.part   # per person
     jobless = np.maximum(w.N - w.emp, 0)
     w.inc_pp_s = np.zeros((cfg.R, NP, 2))
     for k in (KW, MW):
-        w.inc_pp_s[:, k, 1] = ben
-        rest = np.maximum(w.inc_s[:, k] - ben * jobless[:, k] * K, 0)
+        w.inc_pp_s[:, k, 1] = ben[:, k]
+        rest = np.maximum(w.inc_s[:, k] - ben[:, k] * jobless[:, k] * K, 0)
         w.inc_pp_s[:, k, 0] = rest / np.maximum(w.emp[:, k] * K, 1e-300)
     w.inc_pp_s[:, CAP, 0] = w.inc_s[:, CAP] / np.maximum(w.N[:, CAP] * K, 1e-300)
 

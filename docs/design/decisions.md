@@ -22,6 +22,14 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
+## Spec 0010: people are born, age and die (2026-12-06)
+34. **Three age groups per pop, and the workforce follows them.** The fixed `participation` became working-age share × labor force share, so aging regions have more mouths per wage.
+35. **Death rates are set so 2026's deaths match the data with today's hunger included;** only hardship beyond today's adds deaths. Otherwise Africa and South Asia, where 15–20% go without today, would lose people from the first week.
+36. **Deadliness depends on how badly people go without** (decided in review): × 1.5 for those who can't afford all their basic needs, a famine of 8% a year for those who get less than half. The milder rates (× 1.3, 4%) were tried; less than half of basic needs for years is a famine.
+37. **Only a famine cuts births;** birth rates otherwise stay at 2026 levels. Hardship may make families matter more, but that change is slower than 25 years.
+38. **Life expectancy is reported as today's figure plus the change since 2026.** Worked out from only three age groups, it started 5–6 years too high in rich regions.
+39. **Indicators newer than a save start empty** (no value) in the weeks before it was loaded, so old saves keep a history of equal length.
+
 ## Spec 0009: who goes short (2026-12-06)
 30. **Households with and without a job, with incomes spread within each.** A pop was one average household: in 2045 every North American got 56% of their basic needs, when in fact most had almost nothing (the jobless) and a few managed. Splitting the budget and spreading incomes says what *share* of people go without, which deaths will follow in the next spec.
 31. **The spread is set from today's undernourishment.** Basic needs are scaled to each region's 2026 income, so without a spread nobody would go short in 2026, not even in Africa.

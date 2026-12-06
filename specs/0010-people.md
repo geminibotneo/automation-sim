@@ -1,6 +1,6 @@
 # 0010: People are born, age and die
 
-**Status:** draft
+**Status:** done (approved 2026-12-07 with the proposed answers: the stronger rates, birth rates fixed, owners have children, pensions later)
 **Date:** 2026-12-07
 
 ## Why
@@ -94,3 +94,30 @@ A projection outside the model: births, aging and deaths as above, applied to th
 2. **Birth rates stay at today's levels.** Real birth rates keep falling as countries get richer. Proposed: keep them fixed for now; a fall with income can come later.
 3. **Owners have children too:** the owner class grows with its births. Proposed: yes, like everyone else.
 4. **Pensions:** retired people live off their household. Proposed: leave pensions for later, with the other government reactions; until then, aging makes households poorer.
+
+## Outcome
+Built as specified. 50 tests pass (7 new); money is conserved to about 2e−11; people are counted exactly (age groups add up to the pops, and the population changes only by births and deaths); saves made before this spec load.
+
+| | result |
+|---|---|
+| 2026 starts as before | ✅ GDP 1,541, unemployment 7.7%, prices 0.99 |
+| 2026 births and deaths match the data | ✅ exactly; life expectancy at the data values |
+| Without hardship, populations follow the data | ✅ Africa +60–85%, Europe and East Asia shrink, life expectancy within a year (test) |
+| Going without costs lives; a famine cuts births | ✅ (test) |
+| More health care raises life expectancy | ✅ in the model's rule (test); **not** through `public_spending` in a full game, see below |
+| Specs 0004–0009 checks | ✅ all tests pass |
+
+Differences from the plan:
+
+- **Raising `public_spending` doesn't raise life expectancy in a full game.** Doubling it runs deficits that triple prices within three years. Then 43% of people can't afford their basic needs (13% normally), and health care hardly grows because its supply is limited. So life expectancy *falls*: 65 against 72 in 2029. The test checks the health care rule directly instead. This comes from the existing budget rules (debt has no cost, wages don't follow prices) and is now a [known issue](../design/known-issues.md).
+- **Life expectancy is reported as today's figure plus the change since 2026.** Worked out from only three age groups, it started 5–6 years too high in rich regions (North America 84.7 instead of 79).
+- **Africa loses more people than the projection** in this spec: 132 million deaths from hardship against 39 million. Its working-age population grows faster than its jobs, so its share going without rises from 20% to 27% within three years. The projection had no such feedback.
+- **Saving a game to a file had been broken since spec 0005** ("not JSON serializable": the regional technology levels). The in-memory saves the dashboard uses worked. Fixed, with a test that saves to a real file.
+- **Old saves:** the new indicators have no values for the weeks before the save was loaded.
+- **The run report** writes its history tables without padding around the `|` bars, which keeps the yearly report under 300 KB with the ten new indicators.
+
+**Baseline** ([table](../design/baseline.md)), against spec 0009:
+
+- **About 415 million deaths from hardship** from 2026 to 2050 (the projection said 451 million). Most are in East Asia (143 million) and Africa (132 million). North America's life expectancy falls to 37 in early 2046 and East Asia's to 44 in 2047.
+- **Population 2050:** 7,955 million at the start of the year (8,446 million without hardship deaths in the projection). Africa +56%, South Asia +11%, Middle East +34%; East Asia −17%, Europe and North America −10%.
+- **The economy:** real GDP 3,450 at the start of 2050 (was 3,170), unemployment 17% (was 32%) and wellbeing 0.79 (was 0.73), largely because fewer people are left in the regions hit hardest. 38% of people go without (was 48%).

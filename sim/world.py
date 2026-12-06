@@ -94,6 +94,14 @@ class World:
         self.N[:, MW] = rest * (1 - c.knowledge_share)
         self.emp = self.N * (1 - c.unemployed_share[:, None])
         self.emp[:, CAP] = self.N[:, CAP]
+        # People by age (spec 0010): (region, pop, [children 0-19, working age 20-64, retired 65+]).
+        # Workers per person = working-age share x the share of them in the labor force (lfp),
+        # set so 2026 has today's workforce (`participation`).
+        self.age = self.N[:, :, None] * c.age_shares[:, None, :]
+        self.lfp = c.participation / c.age_shares[:, 1]
+        self.part = np.broadcast_to(c.participation[:, None], (R, NP)).copy()
+        self.demo = None                # birth and death rates, set from the first played week
+        self.pop_peak = self.N.sum(1).copy()
         self.agents = c.agents0.copy()
         self.robots = c.robots0.copy()
         # one technology level per region and track (spec 0005)
@@ -188,12 +196,11 @@ class World:
 
     def workers(self):
         """Employed workers (millions) in knowledge and manual work."""
-        p = self.cfg.participation
-        return self.emp[:, KW] * p, self.emp[:, MW] * p
+        return self.emp[:, KW] * self.part[:, KW], self.emp[:, MW] * self.part[:, MW]
 
     def unemployed_workers(self):
         """Working-age people without a job, per pop (R, NP); zero for owners."""
-        return (self.N - self.emp) * self.cfg.participation[:, None]
+        return (self.N - self.emp) * self.part
 
     # ------------------------------------------------------------ consumption
     def _hh_split(self, budget):
@@ -282,6 +289,75 @@ class World:
         t2 = d1 - c1 * (1 - 0.5 / fb)
         severe = _share_below(m, np.maximum(t2, 0), sig)
         return without, severe
+
+    def _demography(self, without, severe, health_pp):
+        """Births, aging and deaths for one week (spec 0010). without / severe: (R,NP,2) shares of
+        people going without their basic needs / with less than half, in households with and
+        without a job. health_pp: health care received per person (R,).
+        Returns births, deaths, deaths from hardship (millions a year) and life expectancy."""
+        c = self.cfg
+        pp = c.params["people"]
+        wk = 7 / 365.25
+        age, N = self.age, self.N
+        fe = np.where(N > 0, self.emp / np.maximum(N, 1e-300), 0.0)
+        fe[:, CAP] = 1.0
+        share = np.stack([fe, 1 - fe], -1)                         # households with / without a job
+        mild = np.clip(without - severe, 0, 1)
+        mult_g = 1 + (pp["hardship_mortality"] - 1) * mild           # (R,NP,2)
+        fam_g = pp["famine_deaths_per_year"] * severe
+        mult = (share * mult_g).sum(-1)
+        fam = (share * fam_g).sum(-1)
+        sev = (share * severe).sum(-1)
+        if self.demo is None:
+            # 2026: death rates by age from life expectancy, scaled so the deaths match today's
+            # death rate with today's hardship included; births match today's birth rate.
+            sh, le = c.age_shares, c.life_expectancy
+            d_old = 1 / np.maximum(0.375 * le - 10.6, 8.0)
+            young = np.maximum(c.death_rate - sh[:, 2] * d_old, 2e-4)
+            d_work = young / (0.5 * sh[:, 0] + sh[:, 1])
+            base = np.stack([0.5 * d_work, d_work, d_old], 1)
+            hard = (age * base[:, None, :] * mult[:, :, None]).sum((1, 2))
+            famine = (age * fam[:, :, None]).sum((1, 2))
+            target = c.death_rate * N.sum(1)
+            scale = np.maximum(target - famine, 0.1 * target) / np.maximum(hard, 1e-300)
+            rates = base * scale[:, None]
+            plain = (age * rates[:, None, :]).sum((1, 2))
+            self.demo = dict(rates=rates, hard0=(scale * hard + famine) / np.maximum(plain, 1e-300),
+                             births=c.birth_rate * N.sum(1) / np.maximum((age[:, :, 1] * (1 - pp["famine_birth_cut"] * sev)).sum(1), 1e-300),
+                             health0=np.maximum(health_pp, 1e-300))
+        d = self.demo
+        hm = np.clip((np.maximum(health_pp, 1e-300) / d["health0"]) ** -pp["health_care_effect"], 0.5, 2.0)
+        rate = d["rates"][:, None, :] * hm[:, None, None] * mult[:, :, None] + fam[:, :, None]   # per year
+        dead = age * rate * wk
+        expected = (age * d["rates"][:, None, :]).sum((1, 2)) * hm * d["hard0"] * wk          # at 2026's hardship
+        hard_deaths = np.maximum(dead.sum((1, 2)) - expected, 0)
+        births = d["births"][:, None] * age[:, :, 1] * (1 - pp["famine_birth_cut"] * sev) * wk
+        to_w = age[:, :, 0] / pp["years_as_child"] * wk
+        to_o = age[:, :, 1] / pp["years_working"] * wk
+        # working-age people in households with a job: they die at their group's rate and retire;
+        # new adults join without a job
+        We = age[:, :, 1] * fe
+        rate_we = d["rates"][:, None, 1] * hm[:, None] * mult_g[..., 0] + fam_g[..., 0]
+        We = np.maximum(We * (1 - rate_we * wk - wk / pp["years_working"]), 0)
+        self.age = np.maximum(age + np.stack([births - to_w, to_w - to_o, to_o], -1) - dead, 0)
+        self.N = self.age.sum(-1)
+        W = self.age[:, :, 1]
+        self.emp = np.where(W > 0, self.N * np.minimum(We / np.maximum(W, 1e-300), 1), 0.0)
+        self.emp[:, CAP] = self.N[:, CAP]
+        self.part = np.where(self.N > 0, self.lfp[:, None] * W / np.maximum(self.N, 1e-300), self.part)
+        self.pop_peak = np.maximum(self.pop_peak, self.N.sum(1))
+        # life expectancy from this week's death rates by age (region averages)
+        ra = (age * rate).sum(1) / np.maximum(age.sum(1), 1e-300)
+        dc, dw, do = (np.maximum(ra[:, i], 1e-9) for i in range(3))
+        s20 = np.exp(-20 * dc)
+        s65 = s20 * np.exp(-45 * dw)
+        le = (1 - s20) / dc + s20 * (1 - np.exp(-45 * dw)) / dw + s65 / do
+        # three age groups give only a rough life expectancy: report today's figure plus the
+        # change since the first week
+        if "le0" not in d:
+            d["le0"] = le.copy()
+        le = c.life_expectancy + le - d["le0"]
+        return dict(births=births.sum(1) / wk, deaths=dead.sum((1, 2)) / wk, hardship=hard_deaths / wk, life_expectancy=le)
 
     def _calibrate_spread(self, budget, pb, prov):
         """Set each region's income spread so the share of people going without their basic needs
@@ -789,12 +865,11 @@ class World:
         gross_m = lab["empm"] * wm
         tax_k = pol["income_tax.knowledge_workers"] * gross_k
         tax_m = pol["income_tax.manual_workers"] * gross_m
-        part = c.participation
+        part = self.part
         # benefits go to working-age people without a job; they stay in their pop
         ben_p = pol["unemployment_benefit"][:, None] * self.avg_wage[:, None] * self.unemployed_workers() * K
         ben = ben_p.sum(1)
-        ubi_pp = pol["basic_income"] * self.avg_wage * part * K
-        ubi = ubi_pp[:, None] * self.N[:, [KW, MW]]
+        ubi = (pol["basic_income"] * self.avg_wage * K)[:, None] * part[:, [KW, MW]] * self.N[:, [KW, MW]]
         net = np.zeros((R, NP))
         net[:, CAP] = net_cap
         net[:, KW] = gross_k - tax_k + ben_p[:, KW] + ubi[:, 0]
@@ -845,7 +920,7 @@ class World:
         # Wage competition: jobless workers above the region's normal (2026) unemployment
         # rate also offer their labor, so mass unemployment pushes wages down.
         U = self.unemployed_workers()
-        lf = self.N * part[:, None]
+        lf = self.N * part
         excess = np.maximum(U - c.unemployed_share[:, None] * lf, 0) * wp["unemployed_pressure"]
         sk = lab["Hk"] + lab["A_units"] + excess[:, KW] * c.prod_k * K
         sm = lab["Hm"] + lab["R_units"] + excess[:, MW] * c.prod_m * K
@@ -884,12 +959,12 @@ class World:
         sub = pol["retraining_subsidy"]
         boost = 1 + lp["retrain_subsidy_boost"] * sub
         # employment adjusts towards the jobs left for humans; people keep their pop
-        emp_k_p = lab["empk"] / (c.prod_k * K * part)
-        emp_m_p = lab["empm"] / (c.prod_m * K * part)
+        emp_k_p = lab["empk"] / (c.prod_k * K * part[:, KW])
+        emp_m_p = lab["empm"] / (c.prod_m * K * part[:, MW])
         lay_k = lp["layoff_rate"] * np.maximum(self.emp[:, KW] - emp_k_p, 0)
         lay_m = lp["layoff_rate"] * np.maximum(self.emp[:, MW] - emp_m_p, 0)
-        vac_k = np.maximum((lab_plan["Dk"] - lab_plan["A_units"]) / (c.prod_k * K * part) - self.emp[:, KW], 0)
-        vac_m = np.maximum((lab_plan["Dm"] - lab_plan["R_units"]) / (c.prod_m * K * part) - self.emp[:, MW], 0)
+        vac_k = np.maximum((lab_plan["Dk"] - lab_plan["A_units"]) / (c.prod_k * K * part[:, KW]) - self.emp[:, KW], 0)
+        vac_m = np.maximum((lab_plan["Dm"] - lab_plan["R_units"]) / (c.prod_m * K * part[:, MW]) - self.emp[:, MW], 0)
         un_k = np.maximum(self.N[:, KW] - self.emp[:, KW], 0)
         un_m = np.maximum(self.N[:, MW] - self.emp[:, MW], 0)
         hire_k = lp["rehire_rate"] * np.minimum(vac_k, un_k)
@@ -901,6 +976,11 @@ class World:
         mv_m = np.where(self.N[:, KW] > 0, rt_m / np.maximum(self.N[:, KW], 1e-12), 0) * self.M_pop[:, KW]
         self.M_pop[:, KW] += mv_k - mv_m
         self.M_pop[:, MW] += mv_m - mv_k
+        # retrained households take their pop's age mix with them (spec 0010)
+        sh_k = self.age[:, KW] / np.maximum(self.N[:, KW], 1e-300)[:, None]
+        sh_m = self.age[:, MW] / np.maximum(self.N[:, MW], 1e-300)[:, None]
+        self.age[:, KW] += rt_k[:, None] * sh_m - rt_m[:, None] * sh_k
+        self.age[:, MW] += rt_m[:, None] * sh_k - rt_k[:, None] * sh_m
         self.N[:, KW] += rt_k - rt_m
         self.N[:, MW] += rt_m - rt_k
         self.emp[:, KW] += hire_k + rt_k - lay_k
@@ -914,6 +994,10 @@ class World:
                 + wb["luxury"] * tiers[:, :, 2])
         self.wellbeing += hh["wellbeing_smoothing"] * (wb_t - self.wellbeing)
         hh_without, hh_severe = self._hardship(hh_groups, fill_basic)
+        # people are born, age and die (spec 0010); not during the settle-in
+        gh_ = c.gi["health_care"]
+        health_pp = ((qc[:, :, gh_] * F[:, gh_][:, None]).sum(1) + qprov[:, :, gh_].sum(1)) / np.maximum(self.N.sum(1), 1e-300)
+        demo_out = self._demography(hh_without, hh_severe, health_pp) if not frozen else None
         # 9 construction, robots, depreciation --------------------------------
         cp_got = cp_val / pb[:, [gcp]] * F[:, [gcp]]
         self.cap += cp_got / c.build_cost[None, :]
@@ -923,7 +1007,7 @@ class World:
             self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
         # 10 indicators and events -------------------------------------------
         self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rdk_units", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "op",
-                                                                     "qc", "qprov", "tiers", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross_k", "gross_m", "tax_k", "tax_m", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
+                                                                     "qc", "qprov", "tiers", "demo_out", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross_k", "gross_m", "tax_k", "tax_m", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
         if self.tick >= 0:
             self._record(locals())
         elif self.tick == -1:
@@ -939,16 +1023,18 @@ class World:
             for series in h.values():
                 series.pop()
         self.provisional = provisional
+        weeks = len(h["money_check"])
 
         def put(name, arr_r, world=None):
             arr_r = np.asarray(arr_r, float)
             if world is None:
                 world = arr_r.sum()
+            if len(h[name]) < weeks:      # an indicator newer than the save: no values before it
+                h[name][:0] = [np.full(R + 1, np.nan)] * (weeks - len(h[name]))
             h[name].append(np.append(arr_r, world))
 
         pop = self.N.sum(1)
-        part = c.participation
-        humans_w = (self.N[:, KW] + self.N[:, MW]) * part
+        humans_w = self.N[:, KW] * self.part[:, KW] + self.N[:, MW] * self.part[:, MW]
         lab = v["lab"]
         put("agents", self.agents)
         put("robots", self.robots)
@@ -1022,6 +1108,21 @@ class World:
         for k, name in enumerate(POP_TYPES):
             put(f"income_per_person.{name}", pc[:, k] / K, (netp[:, k].sum() / max(self.N[:, k].sum(), 1e-9)) / K)
             put(f"wellbeing.{name}", self.wellbeing[:, k], (self.wellbeing[:, k] * self.N[:, k]).sum() / self.N[:, k].sum())
+        # people (spec 0010)
+        put("population", pop)
+        put("children", self.age[:, :, 0].sum(1))
+        put("working_age", self.age[:, :, 1].sum(1))
+        put("retired", self.age[:, :, 2].sum(1))
+        dep = self.age[:, :, [0, 2]].sum((1, 2))
+        put("dependency_ratio", dep / np.maximum(self.age[:, :, 1].sum(1), 1e-300), dep.sum() / max(self.age[:, :, 1].sum(), 1e-300))
+        put("population_vs_peak", pop / np.maximum(self.pop_peak, 1e-300), pop.sum() / max(self.pop_peak.sum(), 1e-300))
+        do = v.get("demo_out")
+        z = np.zeros(R)
+        put("births", do["births"] if do else z)
+        put("deaths", do["deaths"] if do else z)
+        put("deaths_from_hardship", do["hardship"] if do else z)
+        le = do["life_expectancy"] if do else self.cfg.life_expectancy
+        put("life_expectancy", le, (le * pop).sum() / pop.sum())
         # who goes short (spec 0009): people going without their basic needs
         ppl = v["hh_groups"]["people"]
         for name, sh in (("going_without", v["hh_without"]), ("going_without_severe", v["hh_severe"])):
@@ -1110,7 +1211,7 @@ class World:
             return
         for ev in self.cfg.events:
             series = h.get(ev["metric"])
-            if series is None:
+            if series is None or len(series) < 2:     # e.g. a new indicator in an old save
                 continue
             cur, prev = series[-1], series[-2]
             targets = []

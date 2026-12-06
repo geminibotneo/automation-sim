@@ -44,6 +44,11 @@ class Config:
         self.R = len(self.regions)
         self.ri = {r: i for i, r in enumerate(self.regions)}
         self.population = np.array([r["population"] for r in raw["regions"]["regions"]], float)
+        rr = raw["regions"]["regions"]
+        self.age_shares = np.array([r["age_shares"] for r in rr], float)        # 0-19 / 20-64 / 65+ (spec 0010)
+        self.birth_rate = np.array([r["birth_rate"] for r in rr], float) / 1000  # per person a year
+        self.death_rate = np.array([r["death_rate"] for r in rr], float) / 1000
+        self.life_expectancy = np.array([r["life_expectancy"] for r in rr], float)
         self.dist = np.array(raw["regions"]["distance"], float)
         assert self.dist.shape == (self.R, self.R)
 

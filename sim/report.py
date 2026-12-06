@@ -354,9 +354,10 @@ def to_markdown(rep: dict) -> str:
         if len(cells) == 1:                     # the same value everywhere: one line instead of a table
             L += [f"The same in every region and every row: {cells.pop()}.", ""]
             continue
-        L += ["| Date | " + " | ".join(cols) + " |", "|---" * (len(cols) + 1) + "|"]
+        # compact rows (no padding around the bars) keep the yearly report under 300 KB
+        L += ["|Date|" + "|".join(cols) + "|", "|---" * (len(cols) + 1) + "|"]
         for k, date in enumerate(labels):
-            L.append(f"| {date} | " + " | ".join(_fmt(s[cname][k]) for cname in cols) + " |")
+            L.append(f"|{date}|" + "|".join(_fmt(s[cname][k]) for cname in cols) + "|")
         L.append("")
     L += ["## How the model works", "", "The model's rules, as the game describes them (`GET /api/rules`):", "", "```text",
           rep["rules"].rstrip(), "```", ""]

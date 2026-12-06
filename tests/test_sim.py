@@ -40,7 +40,7 @@ def test_no_nan_or_negative(baseline):
     assert (w.agents > 0).all() and (w.robots >= 0).all()
     assert (w.pg > 0).all() and (w.preg > 0).all()
     assert (w.cap >= 0).all()
-    assert np.allclose(w.N.sum(1), w.cfg.population, rtol=1e-9)  # human population is fixed
+    assert np.allclose(w.N.sum(1), np.array(w.history["population"][-1][:w.cfg.R]), rtol=1e-9)
 
 
 def test_start_is_calm(baseline):
@@ -359,3 +359,106 @@ def test_saves_before_households_load(cfg):
     for _ in range(5):
         b.step()
     assert 0 <= b.series("going_without", "africa")[-1] <= 1
+
+
+# ---------------------------------------------------------------- spec 0010: people
+def test_2026_births_and_deaths_match_data(cfg, baseline):
+    """Spec 0010: the first week's births and deaths match today's rates within 5%."""
+    pop = np.array(baseline.history["population"][0][:cfg.R])
+    births = np.array(baseline.history["births"][0][:cfg.R])
+    deaths = np.array(baseline.history["deaths"][0][:cfg.R])
+    assert np.allclose(births, cfg.birth_rate * pop, rtol=0.05)
+    assert np.allclose(deaths, cfg.death_rate * pop, rtol=0.05)
+    assert np.allclose(baseline.history["life_expectancy"][0][:cfg.R], cfg.life_expectancy, atol=0.5)
+
+
+def test_without_hardship_populations_follow_data():
+    """Spec 0010: with hardship and health care effects off, populations follow today's trends."""
+    c = Config()
+    c.params["people"].update(hardship_mortality=1.0, famine_deaths_per_year=0.0, famine_birth_cut=0.0,
+                              health_care_effect=0.0)
+    w = run(2050, cfg=c)
+    growth = lambda r: w.series("population", r)[-1] / w.series("population", r)[0]
+    assert 1.60 <= growth("africa") <= 1.85
+    assert growth("europe") < 1 and growth("east_asia") < 1
+    assert np.abs(np.array(w.history["life_expectancy"][-1][:c.R]) - c.life_expectancy).max() < 1.0
+    assert np.abs(w.series("deaths_from_hardship")).max() < 1e-6
+
+
+def test_going_without_costs_lives_and_famine_cuts_births(baseline):
+    """Spec 0010: more people going without means more deaths from hardship; a famine cuts births."""
+    w = copy.deepcopy(baseline)
+    R, NP = w.cfg.R, w.N.shape[1]
+    health = np.ones(R) * 1e3
+    w.demo["health0"] = health.copy()
+
+    def run_week(without, severe):
+        v = copy.deepcopy(w)
+        return v._demography(np.full((R, NP, 2), without), np.full((R, NP, 2), severe), health)
+
+    calm, short, famine = run_week(0.0, 0.0), run_week(0.5, 0.0), run_week(0.5, 0.3)
+    assert (short["deaths"] > calm["deaths"]).all()
+    assert (famine["deaths"] > short["deaths"]).all()
+    assert (famine["births"] < short["births"]).all()
+    assert np.allclose(short["births"], calm["births"])
+    assert (famine["life_expectancy"] < short["life_expectancy"]).all()
+    assert (short["life_expectancy"] < calm["life_expectancy"]).all()
+
+
+def test_more_health_care_raises_life_expectancy(baseline):
+    """Spec 0010: more health care per person lowers death rates and raises life expectancy.
+    (Raising public_spending in a full game doesn't show this yet: the deficit raises prices,
+    so more people go without; see the spec's outcome.)"""
+    w = copy.deepcopy(baseline)
+    R, NP = w.cfg.R, w.N.shape[1]
+    w.demo["health0"] = np.ones(R)
+    zero = np.zeros((R, NP, 2))
+    same = copy.deepcopy(w)._demography(zero, zero, np.ones(R))
+    more = copy.deepcopy(w)._demography(zero, zero, np.full(R, 2.0))
+    gain = more["life_expectancy"] - same["life_expectancy"]
+    assert (more["deaths"] < same["deaths"]).all()
+    assert ((gain > 0.5) & (gain < 6)).all()
+
+
+def test_people_are_counted_exactly(baseline):
+    """Spec 0010: people only change by births and deaths; age groups add up to the pops."""
+    w = baseline
+    assert np.allclose(w.age.sum(2), w.N)
+    pop = w.series("population")
+    flow = (w.series("births") - w.series("deaths")) * 7 / 365.25
+    assert np.allclose(np.diff(pop), flow[1:], rtol=1e-9, atol=1e-6)
+    assert (w.series("population", "africa")[-1] > 1.4 * w.series("population", "africa")[0])
+
+
+def test_saves_before_people_load(cfg):
+    """Spec 0010: a save without age groups loads, splits people by today's shares and plays on."""
+    from sim.report import build
+    a = World(cfg)
+    for _ in range(10):
+        a.step()
+    d = to_dict(a)
+    for k in ("age", "lfp", "part", "demo", "pop_peak"):
+        del d["state"][k]
+    for k in [k for k in d["history"] if k in ("population", "children", "working_age", "retired", "dependency_ratio",
+                                                 "population_vs_peak", "births", "deaths", "deaths_from_hardship",
+                                                 "life_expectancy")]:
+        del d["history"][k]
+    b = from_dict(d, cfg)
+    assert np.allclose(b.age.sum(2), b.N)
+    for _ in range(5):
+        b.step()
+    assert b.series("population")[-1] > 0
+    build(b)
+
+
+def test_save_to_file_roundtrip(cfg, tmp_path):
+    """Saving to a file and loading it back gives the same game (broken since spec 0005, fixed with 0010)."""
+    from sim.saves import load, save
+    a = World(cfg)
+    for _ in range(5):
+        a.step()
+    b = load(save(a, tmp_path / "game.json.gz"), cfg)
+    a.step([])
+    b.step([])
+    for k in a.history:
+        assert np.array_equal(np.array(a.history[k]), np.array(b.history[k])), k

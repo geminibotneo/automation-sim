@@ -1,28 +1,60 @@
 # World regions. Order matters: it is the index order used everywhere.
 # Napkin numbers (2025-2026 orders of magnitude), rounded.
 #   population: millions of people (UN WPP 2024, rounded)
+#   age_shares: share of people aged 0-19 / 20-64 / 65+ (rough 2024)
+#   birth_rate, death_rate: per 1,000 people a year (rough 2024)
+#   life_expectancy: years at birth (rough 2024)
+#   (spec 0010: people are born, age and die)
 regions:
   - id: north_america
     name: North America
     population: 380
+    age_shares: [0.24, 0.58, 0.18]
+    birth_rate: 11
+    death_rate: 9
+    life_expectancy: 79
   - id: europe
     name: Europe
     population: 600
+    age_shares: [0.20, 0.59, 0.21]
+    birth_rate: 9
+    death_rate: 11
+    life_expectancy: 81
   - id: east_asia
     name: East Asia
     population: 1700
+    age_shares: [0.21, 0.63, 0.16]
+    birth_rate: 7.5
+    death_rate: 8.5
+    life_expectancy: 78
   - id: south_asia
     name: South Asia
     population: 2050
+    age_shares: [0.34, 0.60, 0.06]
+    birth_rate: 17
+    death_rate: 7
+    life_expectancy: 70
   - id: latin_america
     name: Latin America
     population: 660
+    age_shares: [0.30, 0.61, 0.09]
+    birth_rate: 14
+    death_rate: 6.5
+    life_expectancy: 75
   - id: africa
     name: Africa
     population: 1250
+    age_shares: [0.50, 0.47, 0.03]
+    birth_rate: 34
+    death_rate: 8
+    life_expectancy: 63
   - id: middle_east
     name: Middle East & North Africa
     population: 560
+    age_shares: [0.38, 0.56, 0.06]
+    birth_rate: 22
+    death_rate: 5
+    life_expectancy: 74
 
 # Relative trade distance between regions (0 = same region).
 # Used for the import surcharge: price * (1 + tau * import_share * avg_distance).

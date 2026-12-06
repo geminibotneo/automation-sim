@@ -19,10 +19,10 @@ The tabs show the world, or the selected region.
 
 | Tab | Shows |
 |---|---|
-| **Overview** | headline numbers (including real GDP and inflation), how the work is split between machines and humans, wages, government; a **"work not done"** warning when a labor shortage leaves more than 5% of the planned work undone; **going without basics**: the share of people who can't afford all their basic needs, and how many get less than half, with a warning when that is more than a point above 2026; technology levels (a region's own against the leader; for the world, the leader and how far the furthest region is behind) and how research is split |
+| **Overview** | headline numbers (including real GDP and inflation), how the work is split between machines and humans, wages, government; a **"work not done"** warning when a labor shortage leaves more than 5% of the planned work undone; **going without basics**: the share of people who can't afford all their basic needs, and how many get less than half, with a warning when that is more than a point above 2026, which becomes a **famine** warning (with deaths from hardship) when more than 1% get less than half; **population** (with its change over a year), **life expectancy** and **deaths from hardship** a year; technology levels (a region's own against the leader; for the world, the leader and how far the furthest region is behind) and how research is split |
 | **Pops** | a treemap of every pop, humans and machines, grouped into *Humans* and *Machines* (small pops get a minimum tile size so they stay visible); a clickable list with shares; and a page per pop |
 | **Industry** | a card per building type: capacity, output, utilization |
-| **Charts** | people and machines, employment rate, wages, GDP with real GDP and real consumption, income shares, wellbeing, who can't afford all basic needs (everyone, households with and without a job, less than half), income per person with and without a job, the share of work done by machines, prices per good (log scale), inflation |
+| **Charts** | people and machines, employment rate, wages, GDP with real GDP and real consumption, income shares, wellbeing, who can't afford all basic needs (everyone, households with and without a job, less than half), income per person with and without a job, population by age group, births and deaths (and deaths from hardship), life expectancy, the share of work done by machines, prices per good (log scale), inflation |
 | **Markets** | price, supply and demand per good |
 | **Policy** | the [levers](levers.md), with per-region overrides |
 | **Events** | the event log (see [Indicators and events](../indicators.md#events)) |
@@ -30,7 +30,7 @@ The tabs show the world, or the selected region.
 ### A pop's page
 Click a pop in the Pops tab to open its page:
 
-- size, employment rate, people with and without a job, and the share going without basic needs;
+- size, employment rate, people with and without a job, children / working age / retired, and the share going without basic needs;
 - for office and manual workers, **households with and without a job** side by side: people (with dependents), income per person, the share who can't afford all their basic needs, and the share who get less than half;
 - **income sources** per person: wages, unemployment benefit, basic income, minus income tax (owners: their profit sources and investment), and the public services they receive (in kind);
 - **needs met**: basic, everyday and luxury (see [Needs and wellbeing](../world/needs.md));

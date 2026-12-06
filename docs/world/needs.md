@@ -24,6 +24,8 @@ Two indicators follow from this:
 - **`going_without`:** the share of people who can't afford all their basic needs after public services. Per group: `going_without.employed` and `going_without.jobless`.
 - **`going_without_severe`:** the share who get less than half of them. A shortage in the shops (usually a few percent) cuts everyone's basic needs by that share; it counts here, not in `going_without`, so a 3% shortage doesn't count everyone as going without.
 
+**Going without costs lives** ([spec 0010](../specs/0010-people.md)): people who can't afford all their basic needs die at 1.5× the usual rates, and in a famine (less than half of basic needs) 8% of them die a year on top. See [People](people.md#what-changes-death-rates).
+
 ## Wellbeing
 
 ```

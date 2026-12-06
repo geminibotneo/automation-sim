@@ -44,6 +44,15 @@ households:
   income_smoothing: 0.15
   wellbeing_smoothing: 0.05
 
+# People are born, age and die (spec 0010). Rates per year.
+people:
+  years_as_child: 20          # children reach working age after this many years
+  years_working: 45           # working-age people retire after this many years
+  hardship_mortality: 1.5     # death rates x this for people who can't afford all basic needs
+  famine_deaths_per_year: 0.08  # extra deaths among people with less than half of their basic needs
+  famine_birth_cut: 0.5       # people with less than half of their basic needs have this much fewer children
+  health_care_effect: 0.3     # death rates x (health care per person / 2026) ^ -this
+
 labor:
   layoff_rate: 0.04        # share of surplus workers who become unemployed per week
   rehire_rate: 0.08        # share of matching vacancies filled from the unemployed per week

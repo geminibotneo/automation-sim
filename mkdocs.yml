@@ -46,6 +46,7 @@ nav:
       - Buildings and production: world/buildings.md
       - Pops: world/pops.md
       - Needs and wellbeing: world/needs.md
+      - 'People: births, aging and deaths': world/people.md
       - Labor, wages and jobs: world/labor.md
       - Technology: world/technology.md
       - Owners' decisions: world/owners.md

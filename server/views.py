@@ -29,6 +29,12 @@ OVERVIEW_METRICS = [
     ("wellbeing", "Average wellbeing (0-1)"),
     ("going_without", "Share of people who can't afford all their basic needs"),
     ("going_without_severe", "Share of people with less than half of their basic needs"),
+    ("population", "Population (millions)"),
+    ("life_expectancy", "Life expectancy (years)"),
+    ("births", "Births (millions a year)"),
+    ("deaths", "Deaths (millions a year)"),
+    ("deaths_from_hardship", "Deaths from hardship (millions a year)"),
+    ("dependency_ratio", "Children and retired per working-age person"),
     ("discontent", "Discontent (0-1)"),
     ("gov_balance", "Government balance (bn/week)"),
     ("public_provision_per_person", "Public services per person (credits/week)"),
@@ -106,14 +112,14 @@ def region_detail(w: World, region: str) -> dict:
     c = w.cfg
     i = c.ri[region]
     last = getattr(w, "last", None)
-    part = c.participation[i]
+    part = w.part[i]
     pop_total = w.N[i].sum()
     pops = []
     for k, name in enumerate(POP_TYPES):
         row = {"pop": name, "people_m": r(w.N[i, k]), "share": r(w.N[i, k] / pop_total),
-               "workers_m": r(w.N[i, k] * part) if k != CAP else None,
+               "workers_m": r(w.N[i, k] * part[k]) if k != CAP else None,
                "employment_rate": r(w.emp[i, k] / max(w.N[i, k], 1e-12)) if k != CAP else None,
-               "unemployed_workers_m": r((w.N[i, k] - w.emp[i, k]) * part) if k != CAP else None,
+               "unemployed_workers_m": r((w.N[i, k] - w.emp[i, k]) * part[k]) if k != CAP else None,
                "wellbeing": r(w.wellbeing[i, k]),
                "savings_per_person": r(w.M_cap[i] / w.N[i, k] * 1e3 if k == CAP else w.M_pop[i, k] / max(w.N[i, k], 1e-9) * 1e3)}
         if w.history["gdp"]:
@@ -132,11 +138,11 @@ def region_detail(w: World, region: str) -> dict:
         automated["robots_working_here_m"] = r(lab["robots_dep"][i])
         labor = {
             "knowledge": {"demand_jobs_m": r(lab["Dk"][i] / kq), "agents_jobs_m": r(lab["A_units"][i] / kq),
-                          "humans_employed_m": r(lab["empk"][i] / kq), "humans_available_m": r(w.N[i, KW] * part),
+                          "humans_employed_m": r(lab["empk"][i] / kq), "humans_available_m": r(w.N[i, KW] * part[KW]),
                           "wage_per_week": r(w.preg[i, c.KWG] * c.prod_k[i]),
                           "wage_index": r(w.preg[i, c.KWG] / w.wage0_k[i])},
             "manual": {"demand_jobs_m": r(lab["Dm"][i] / mq), "robots_jobs_m": r(lab["R_units"][i] / mq),
-                       "humans_employed_m": r(lab["empm"][i] / mq), "humans_available_m": r(w.N[i, MW] * part),
+                       "humans_employed_m": r(lab["empm"][i] / mq), "humans_available_m": r(w.N[i, MW] * part[MW]),
                        "wage_per_week": r(w.preg[i, c.MWG] * c.prod_m[i]),
                        "wage_index": r(w.preg[i, c.MWG] / w.wage0_m[i])},
         }
@@ -338,11 +344,13 @@ def pops(w: World, region: str | None = None) -> dict:
         rec = {"pop": name, "label": POP_LABELS[name], "kind": "human", "people_m": r(n), "share": r(n / total),
                "wellbeing": r(float((w.wellbeing[ix, k] * w.N[ix, k]).sum() / max(n, 1e-12))),
                "savings_per_person": _pp(S(w.M_cap) if k == CAP else S(w.M_pop[:, k]), n)}
+        ag = w.age[ix, k].sum(0)        # spec 0010
+        rec["age_groups"] = {"children_m": r(float(ag[0])), "working_age_m": r(float(ag[1])), "retired_m": r(float(ag[2]))}
         if k != CAP:
-            rec["of_working_age_m"] = r(float((w.N[ix, k] * c.participation[ix]).sum()))
+            rec["of_working_age_m"] = r(float((w.N[ix, k] * w.part[ix, k]).sum()))
             rec["employment_rate"] = r(S(w.emp[:, k]) / max(n, 1e-12))
-            rec["with_job_m"] = r(S(w.emp[:, k] * c.participation))
-            rec["without_job_m"] = r(S((w.N[:, k] - w.emp[:, k]) * c.participation))
+            rec["with_job_m"] = r(S(w.emp[:, k] * w.part[:, k]))
+            rec["without_job_m"] = r(S((w.N[:, k] - w.emp[:, k]) * w.part[:, k]))
         if has:
             L = last
             if k == CAP:

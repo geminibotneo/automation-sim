@@ -32,11 +32,24 @@ function shortage(m) {
 }
 
 // Warning when more people get less than half of their basic needs than in 2026 (spec 0009).
+// Above 1% it is a famine (spec 0010), which costs lives.
 function hardship(m) {
   const s = m.going_without_severe;
-  if (!s || s.value == null || s.value <= (s.start || 0) + 0.01) return '';
+  if (!s || s.value == null) return '';
+  if (s.value > 0.01) {
+    const d = m.deaths_from_hardship;
+    return `<p class="warn">⚠ Famine: ${pct(s.value)} of people get less than half of their basic needs (${pct(s.start || 0)} in 2026)`
+      + (d && d.value != null ? `; deaths from hardship: ${people(d.value)} a year` : '') + '.</p>';
+  }
+  if (s.value <= (s.start || 0) + 0.01) return '';
   return `<p class="warn">⚠ Going without: ${pct(s.value)} of people get less than half of their basic needs (food, housing, energy, health care); ${pct(s.start || 0)} did in 2026.</p>`;
 }
+// Population tiles (spec 0010)
+const peopleTiles = m => m.population ? [
+  tile('Population', people(m.population.value), m.population.change_1y, null),
+  tile('Life expectancy', m.life_expectancy.value.toFixed(1) + ' yrs', m.life_expectancy.change_1y, true),
+  tile('Deaths from hardship', people(m.deaths_from_hardship.value) + ' <small>a year</small>', m.deaths_from_hardship.change_1y, false),
+].join('') : '';
 const withoutTile = (m, wo, sv) => wo && wo.value != null
   ? tile('Going without basics', pct(wo.value) + (sv && sv.value != null ? ` <small>${pct(sv.value)} severely</small>` : ''), wo.change_1y, false) : '';
 
@@ -310,6 +323,7 @@ const TABS = {
           ${tile('Real GDP (2026 prices)', num(m.real_gdp.value) + ' bn', m.real_gdp.change_1y, true)}
           ${tile('Wellbeing', f2(m.wellbeing.value), m.wellbeing.change_1y, true)}
           ${withoutTile(m, m.going_without, m.going_without_severe)}
+          ${peopleTiles(m)}
           ${tile('Wage share', pct(m.wage_share.value), m.wage_share.change_1y, true)}
           ${tile("Owners' share", pct(m.owner_income_share.value), m.owner_income_share.change_1y, false)}
           ${tile('Prices (2026=1)', f2(m.cpi.value), m.cpi.change_1y, null)}
@@ -352,12 +366,13 @@ const TABS = {
     const chg = k => m[k] ? m[k].change_1y : null;
     return `<p class="summary">${esc(d.summary)}</p>
       <div class="tiles">
-        ${tile('Population', people(d.population_m))}
+        ${m.population ? '' : tile('Population', people(d.population_m))}
         ${tile('Unemployment', val('unemployment_rate', pct), chg('unemployment_rate'), false)}
         ${tile('Automation / worker', val('automated_share', f2), chg('automated_share'), null)}
         ${tile('GDP / person / wk', val('gdp_per_capita', num), chg('gdp_per_capita'), true)}
         ${tile('Wellbeing', val('wellbeing', f2), chg('wellbeing'), true)}
         ${withoutTile(m, m.going_without, m.going_without_severe)}
+        ${peopleTiles(m)}
         ${tile('Discontent', val('discontent', f2), chg('discontent'), false)}
       </div>
       ${shortage(m)}${hardship(m)}
@@ -505,6 +520,11 @@ const CHARTS = [
     { m: 'going_without_severe', n: 'less than half of them (everyone)', c: '#ffc14d' }] },
   { title: 'Income per person: with and without a job (credits / week)', fmt: num, series: [
     { m: 'income_per_person.employed', n: 'with a job', c: '#5fd08a' }, { m: 'income_per_person.jobless', n: 'without a job', c: '#ff7a66' }] },
+  { title: 'Population by age (log scale)', log: true, fmt: people, series: [{ m: 'population', n: 'everyone', c: '#ffffff' },
+    { m: 'children', n: 'children (0–19)', c: '#5fd08a' }, { m: 'working_age', n: 'working age (20–64)', c: '#6fb3ff' }, { m: 'retired', n: 'retired (65+)', c: '#e083c6' }] },
+  { title: 'Births and deaths (millions a year)', fmt: people, series: [{ m: 'births', n: 'births', c: '#5fd08a' },
+    { m: 'deaths', n: 'deaths', c: '#ffffff' }, { m: 'deaths_from_hardship', n: 'of which from hardship', c: '#ff7a66' }] },
+  { title: 'Life expectancy (years)', fmt: f2, series: [{ m: 'life_expectancy', n: 'life expectancy', c: '#ffc14d' }] },
   { title: 'Share of work done by machines', fmt: pct, series: [{ m: 'agent_work_share', n: 'knowledge work by agents', c: '#b98cff' },
     { m: 'robot_work_share', n: 'manual work by robots', c: '#ffc14d' }] },
   { title: 'Prices (2026 = 1, log scale)', log: true, fmt: f2, series: [{ m: 'cpi', n: 'consumer prices', c: '#ffffff' },
@@ -746,6 +766,7 @@ function popDetail(p, d) {
     p.investment_per_person_week != null ? tile(`Invests / ${per} / wk`, num(p.investment_per_person_week)) : '',
     p.employment_rate != null ? tile('Have a job', pct(p.employment_rate)) : '',
     p.with_job_m != null ? tile('Workers with / without job', people(p.with_job_m) + ' / ' + people(p.without_job_m)) : '',
+    p.age_groups ? tile('Children / working age / retired', [p.age_groups.children_m, p.age_groups.working_age_m, p.age_groups.retired_m].map(people).join(' / ')) : '',
     p.going_without != null ? tile('Going without basics', pct(p.going_without) + ` <small>${pct(p.going_without_severe)} severely</small>`) : '',
   ] : [
     tile(`Earns / ${per} / wk`, num(p.income_per_person_week)), tile(`Running cost / wk`, num(p.spending_per_person_week)),

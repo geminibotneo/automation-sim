@@ -173,6 +173,57 @@ metrics:
     unit: 0–1
     world: computed over all regions' pops together
 
+  # --- people (spec 0010)
+  population:
+    group: People
+    description: Number of people, all pops and ages. Changes with births and deaths (no migration).
+    unit: million people
+    world: sum
+  children:
+    group: People
+    description: People aged 0–19.
+    unit: million people
+    world: sum
+  working_age:
+    group: People
+    description: People aged 20–64. A share of them (the labor force participation, set from 2026) are workers.
+    unit: million people
+    world: sum
+  retired:
+    group: People
+    description: People aged 65 and over. They live off their household (no pensions yet).
+    unit: million people
+    world: sum
+  dependency_ratio:
+    group: People
+    description: Children and retired people per working-age person.
+    unit: ratio
+    world: total / total
+  population_vs_peak:
+    group: People
+    description: Population as a share of its highest level so far in the game.
+    unit: share
+    world: world total against its own peak
+  births:
+    group: People
+    description: Births a year, at this week's rate. Birth rates per working-age person are fixed at 2026 levels; a famine halves them for the people in it.
+    unit: million people / year
+    world: sum
+  deaths:
+    group: People
+    description: Deaths a year, at this week's rate, from all causes.
+    unit: million people / year
+    world: sum
+  deaths_from_hardship:
+    group: People
+    description: Deaths a year above what 2026's conditions would give, from people going without their basic needs (death rates × 1.5) and from famine (8% a year of those getting less than half).
+    unit: million people / year
+    world: sum
+  life_expectancy:
+    group: People
+    description: Life expectancy at birth from this week's death rates by age group (health care, going without and famine included).
+    unit: years
+    world: people-weighted average
   # --- living standards
   income_per_person.*:
     group: Living standards

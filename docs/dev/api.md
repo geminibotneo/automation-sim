@@ -14,7 +14,7 @@ The dashboard and the AI agent use the same HTTP + WebSocket API on port 8080. F
 | `GET /api/state/map` | per-region summary for the map |
 | `GET /api/state/regions` | region ids and names |
 | `GET /api/state/regions/{region}` | pops, automation, labor, industries, prices, government, levers |
-| `GET /api/state/pops?region=` | every pop (humans, agents, robots) in one record format; human pops have `going_without` and `going_without_severe`, and worker pops a `households` field with `employed` and `jobless` (people, income per person, going without) |
+| `GET /api/state/pops?region=` | every pop (humans, agents, robots) in one record format; human pops have `age_groups` (`children_m`, `working_age_m`, `retired_m`), `going_without` and `going_without_severe`, and worker pops a `households` field with `employed` and `jobless` (people, income per person, going without) |
 | `GET /api/state/markets` | prices, supply, demand |
 
 ## History and events
