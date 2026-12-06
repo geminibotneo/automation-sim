@@ -26,6 +26,8 @@ Markets clear (producers first), output is limited by the scarcest input, unsold
 ### 7. Prices and wages
 Prices and wages move towards balancing their markets; wages respect the minimum wage; import surcharges are updated. → [Goods](goods.md#prices), [Labor](labor.md#wages)
 
+Public services the government received this week are shared out per person for next week. → [Government](government.md#public-services-reach-people)
+
 ### 8. Employment and pops adapt
 Layoffs, hiring, retraining; wellbeing is updated. → [Labor](labor.md#hiring-layoffs-and-retraining), [Needs and wellbeing](needs.md)
 

@@ -36,7 +36,7 @@ p · (1 + 0.03 · import share · average distance)
 where the import share is how much of the region's demand it doesn't produce itself, and the distance comes from `data/regions.yaml`. The surcharge is income for the importing region's owners (logistics), so no money disappears ([decision 7](../design/decisions.md)).
 
 ## Consumer prices and inflation
-`cpi` is the price of the basic and everyday basket against 2026 (1.0 = 2026 prices). `inflation` compares it with 52 weeks earlier. Machines make most goods cheaper over time, so the baseline shows **deflation**.
+`cpi` is the price of the basic and everyday basket against 2026 (1.0 = 2026 prices). `inflation` compares it with 52 weeks earlier. Machines make goods cheaper to produce, but prices also depend on demand: in the baseline they fall to about 0.6–0.8 of 2026 in the 2040s and swing from year to year.
 
 ## Real output
-Because one unit of every good is worth 1 credit at 2026 prices, counting the final goods actually delivered gives **GDP at 2026 prices**: `real_gdp`, and `real_consumption` for households' part. When prices fall, `gdp` falls with them even if as much is made; `real_gdp` doesn't. See the [baseline](../design/baseline.md#more-gets-made-but-people-dont-get-more).
+Because one unit of every good is worth 1 credit at 2026 prices, counting the final goods actually delivered gives **GDP at 2026 prices**: `real_gdp`, and `real_consumption` for households' part. When prices fall, `gdp` falls with them even if as much is made; `real_gdp` doesn't. See the [baseline](../design/baseline.md#the-story).

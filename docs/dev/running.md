@@ -18,7 +18,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest
 ```
 
-- `tests/test_sim.py`: a full run, exact money conservation, no NaN or negative values, a calm start, automation takes off (agents do over 90% of knowledge work by 2050), determinism, save/load gives identical results, lever validation, regional overrides, basic income keeps the machines supply up and helps manual workers over two years, the start is recorded before the first week, real output grows while prices fall, mass unemployment pushes wages down, the minimum wage is a floor.
+- `tests/test_sim.py`: a full run, exact money conservation, no NaN or negative values, a calm start, automation takes off (agents do over 90% of knowledge work by 2050), determinism, save/load gives identical results, lever validation, regional overrides, basic income keeps the machines supply, public services and jobs up, public services reach people, the start is recorded before the first week, real output is measured at 2026 prices, mass unemployment pushes wages down, the minimum wage is a floor.
 - `tests/test_docs.py`: every lever is explained on the [Levers](../playing/levers.md) page, every indicator has a description in `data/metrics.yaml` (and every description still matches an indicator), every API route is on the [API](api.md) page, every spec is in the wiki navigation, and the wiki builds with `mkdocs build --strict` (no broken links).
 
 ## Batch runs

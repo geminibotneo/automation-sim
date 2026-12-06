@@ -8,7 +8,9 @@ Each person has weekly needs for the reference living standard (North America), 
 2. **Everyday:** clothing, household_goods, electronics, services, compute.
 3. **Luxury:** whatever money is left after tier 2, spent by fixed weights (mostly services and housing).
 
-Pops buy **tier by tier** until their budget runs out: first all of the basic tier, then the everyday tier, then luxury.
+**Public services** (health care and services bought by the [government](government.md#public-services-reach-people)) count first: each person's share is taken off their needs before they shop.
+
+Pops then buy **tier by tier** until their budget runs out: first the rest of the basic tier, then the everyday tier, then luxury.
 
 ## Wellbeing
 

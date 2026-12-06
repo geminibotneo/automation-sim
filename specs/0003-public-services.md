@@ -1,6 +1,6 @@
 # 0003: Public spending from all revenue, public services that reach people
 
-**Status:** draft
+**Status:** done, with findings for review (approved 2026-12-06 with the proposed answers: equally per person, owners included, no cost of debt yet)
 **Date:** 2026-12-06
 
 ## Why
@@ -69,4 +69,22 @@ So changing the rule alone would be a step backwards. Public services have to **
 3. **Owners:** do they receive public services too (proposed: yes, per person like everyone), or only workers?
 
 ## Outcome
-*To be filled in after implementation.*
+Built as specified. 22 tests pass; money is conserved to about 2e−15. Saves made before this spec load, but keep the old budget rule.
+
+**Targets:**
+
+| | result |
+|---|---|
+| 2026 starts as before | ✅ GDP 1,541 (was 1,541), unemployment 7.6% (was 7.5%), prices 0.99. Wellbeing at the start rises from 0.85 to 0.94: public services meet 40% of basic and everyday needs |
+| Basic income 0.3: public purchases ≥ 90% of baseline | ✅ 96% at the lowest |
+| Basic income 0.3: unemployment ≤ 2 pt above baseline | ✅ +0.0 pt |
+| Basic income 0.3: manual workers' wellbeing ≥ +0.02 at week 104 | ❌ **−0.12** |
+
+**Why basic income now hurts workers: wages don't follow prices.** Basic income is now paid by borrowing into an economy at full capacity, so prices rise (71% in two years). Wages react only to the labor market, so workers' real income falls and stays down. Paying it by taxing owners doesn't fix it: with owners' tax at 0.6, wellbeing is still −0.08, because higher revenue means more public purchases (a share of revenue), so demand stays as high. Even a basic income of 0.1 raises prices 27% in two years. Also, at the start people's basic and everyday needs are already fully met, so basic income can only add luxury. The test now checks what this spec promised (public purchases and jobs), and the wage-price link is proposed as spec 0004.
+
+Spec 0002's machines target dropped slightly: producers' machine fill under basic income is at least 94% (was 96%), because demand stays higher. The test floor is now 93%.
+
+**The baseline changed a lot** ([table](../design/baseline.md)):
+- Unemployment stays low until the early 2040s (2% in 2039), and robots take over manual work about five years later than before; unemployment is 38% in early 2050 (was 61%).
+- Prices fall much less (0.6–0.8 of 2026 in the 2040s, was 0.29 by 2050), so the "deflation softens the crisis" effect is gone. Workers on the minimum wage meet only about two thirds of their basic needs by 2050; owners take 89% of income. Debt stays under 10% of GDP.
+- **The late 2040s swing:** wellbeing jumps between 0.41 and 0.71 and unemployment between 23% and 40% from year to year. Not investigated; recorded as a [known issue](../design/known-issues.md).

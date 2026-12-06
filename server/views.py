@@ -27,6 +27,8 @@ OVERVIEW_METRICS = [
     ("wellbeing", "Average wellbeing (0-1)"),
     ("discontent", "Discontent (0-1)"),
     ("gov_balance", "Government balance (bn/week)"),
+    ("public_provision_per_person", "Public services per person (credits/week)"),
+    ("public_share_of_needs", "Share of needs met by public services"),
     ("debt_to_gdp", "Government debt / annual GDP"),
     ("cpi", "Consumer prices (2026 = 1)"),
     ("inflation", "Inflation (price change over the last year)"),
@@ -142,7 +144,9 @@ def region_detail(w: World, region: str) -> dict:
     pb = w._buyer_prices()[i]
     prices = {g: r(pb[gi]) for gi, g in enumerate(c.goods) if not c.is_labor[gi]}
     gov = {"balance_cash": r(w.M_gov[i]), "debt": r(max(0.0, -w.M_gov[i])), "revenue_week": r(w.gov_rev_s[i]),
-           "transfers_week": r(w.transfers_s[i])}
+           "transfers_week": r(w.transfers_s[i]),
+           "public_services_per_person_week": r(w.latest("public_provision_per_person", region)) if w.history["public_provision_per_person"] else None,
+           "public_share_of_needs": r(w.latest("public_share_of_needs", region)) if w.history["public_share_of_needs"] else None}
     overrides = w.levers.overrides.get(region, {})
     out = {
         **clock_info(w), "region": region, "name": c.region_names[i], "population_m": r(pop_total),
@@ -323,18 +327,23 @@ def pops(w: World, region: str | None = None) -> dict:
             else:
                 inc = [("Wages", L["gross_m"]), ("Unemployment benefit", L["ben_p"][:, MW]), ("Basic income", L["ubi"][:, 1]),
                        ("Income tax", -L["tax_m"])]
+            in_kind = (L["qprov"][ix, k] * L["pb"][ix]).sum(1) if "qprov" in L else np.zeros(len(ix))
             rec["income"] = [{"source": s, "per_person_week": _pp(S(v), n)} for s, v in inc if abs(S(v)) > 1e-12]
+            if in_kind.sum() > 1e-12:     # public services received, not money (spec 0003)
+                rec["income"].append({"source": "Public services (in kind)", "per_person_week": _pp(float(in_kind.sum()), n), "in_kind": True})
             rec["income_per_person_week"] = _pp(S(L["net"][:, k]), n)
             got = L["qc"][ix, k] * L["F"][ix]                       # (r, G) units actually received
             spend = got * L["pb"][ix]
             need = (c.need_basic + c.need_everyday)[None, :] * c.living_standard[ix, None] * c.class_mult[k] * w.N[ix, k][:, None] * 1e-3
             wanted = L["qc"][ix, k]
+            prov = L["qprov"][ix, k] if "qprov" in L else np.zeros_like(wanted)
             goods = []
             for g in nonlab:
                 if wanted[:, g].sum() <= 0 and need[:, g].sum() <= 0:
                     continue
                 goods.append({"good": c.goods[g], "tier": tier_of[g],
                               "bought_per_person": _pp(got[:, g].sum(), n),
+                              "provided_per_person": _pp(prov[:, g].sum(), n),
                               "need_per_person": _pp(need[:, g].sum(), n),
                               "spend_per_person": _pp(spend[:, g].sum(), n),
                               "price": r(float((L["pb"][ix, g] * got[:, g]).sum() / max(got[:, g].sum(), 1e-12))),
@@ -370,7 +379,7 @@ def pops(w: World, region: str | None = None) -> dict:
             earn = S(last["agent_rev"] if name == "agents" else last["robot_rev"])
             tax = S(last["tax_auto"]) * (earn / max(S(last["agent_rev"]) + S(last["robot_rev"]), 1e-12))
             pbx = last["pb"][ix].mean(0)
-            Fx = last["F"][ix].mean(0)
+            Fx = last["Fin"][ix].mean(0) if "Fin" in last else last["F"][ix].mean(0)   # upkeep is served with producers
             cost = sum(q * pbx[c.gi[g]] for g, q in ups)
             rec["income"] = [{"source": "Earnings for its owner", "per_person_week": _pp(earn, count)},
                              {"source": "Automation tax", "per_person_week": _pp(-tax, count)}]

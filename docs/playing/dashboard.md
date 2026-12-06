@@ -31,9 +31,9 @@ The tabs show the world, or the selected region.
 Click a pop in the Pops tab to open its page:
 
 - size, employment rate, people with and without a job;
-- **income sources** per person: wages, unemployment benefit, basic income, minus income tax (owners: their profit sources and investment);
+- **income sources** per person: wages, unemployment benefit, basic income, minus income tax (owners: their profit sources and investment), and the public services they receive (in kind);
 - **needs met**: basic, everyday and luxury (see [Needs and wellbeing](../world/needs.md));
-- **goods bought** per person against what they need, with price and shortage;
+- **goods bought** per person against what they need, with price and shortage; public services received show as a lighter part of the bar;
 - charts of the pop's income and wellbeing.
 
 Agents and robots have the same kind of page: their earnings, running costs, and whether their running needs (compute, energy, machines) are met.

@@ -283,6 +283,8 @@ const TABS = {
           ${tile("Owners' share", pct(m.owner_income_share.value), m.owner_income_share.change_1y, false)}
           ${tile('Prices (2026=1)', f2(m.cpi.value), m.cpi.change_1y, null)}
           ${tile('Inflation / yr', (m.inflation.value >= 0 ? '+' : '') + pct(m.inflation.value), null, null)}
+          ${tile('Public services / person', num(m.public_provision_per_person.value) + ' /wk', m.public_provision_per_person.change_1y, true)}
+          ${tile('Debt / GDP', pct(m.debt_to_gdp.value), m.debt_to_gdp.change_1y, false)}
         </div>
         <h4>Automation race</h4>
         ${regs.map(r => hbar(`<a href="#" data-sel="${r.region}" style="display:inline">${esc(r.name.replace(' & North Africa', ''))}</a>`,
@@ -328,6 +330,8 @@ const TABS = {
       <h4>Government</h4>
       <div class="tiles">
         ${tile('Revenue / wk', num(g.revenue_week) + ' bn')}${tile('Transfers / wk', num(g.transfers_week) + ' bn')}
+        ${g.public_services_per_person_week != null ? tile('Public services / person', num(g.public_services_per_person_week) + ' /wk') : ''}
+        ${g.public_share_of_needs != null ? tile('Needs met publicly', pct(g.public_share_of_needs)) : ''}
         ${tile(g.balance_cash >= 0 ? 'Cash' : 'Debt', num(Math.abs(g.balance_cash)) + ' bn')}
       </div>`;
   },
@@ -720,11 +724,11 @@ function popDetail(p, d) {
     if (human) h += `<p class="muted" style="font-size:12px">Basic: food, housing, health care, energy. Everyday: clothing, household goods, electronics, services, compute. Luxury: whatever is left over, spent mostly on services and housing.</p>`;
   }
   if (p.goods) {
-    const mx = Math.max(...p.goods.map(g => Math.max(g.bought_per_person || 0, g.need_per_person || 0)), 1e-9);
+    const mx = Math.max(...p.goods.map(g => Math.max((g.bought_per_person || 0) + (g.provided_per_person || 0), g.need_per_person || 0)), 1e-9);
     h += `<h4>${human ? 'What they buy' : 'What it uses'} (units per ${per} / week)</h4>
-      <div class="goodRow muted" style="font-size:11px"><span>Good</span><span>bought · <span style="color:#fff">|</span> ${human ? 'basic + everyday need' : 'full need'}</span><span>Spent</span><span>Short</span></div>
+      <div class="goodRow muted" style="font-size:11px"><span>Good</span><span>bought${human ? ' · <span style="color:#9fb3c8">public</span>' : ''} · <span style="color:#fff">|</span> ${human ? 'basic + everyday need' : 'full need'}</span><span>Spent</span><span>Short</span></div>
       ${p.goods.map(g => `<div class="goodRow"><span>${pretty(g.good)}<span class="tag">${g.tier}</span></span>
-        <div class="gb"><span style="width:${100 * (g.bought_per_person || 0) / mx}%;background:${POP_COLORS[p.pop]}"></span>${g.need_per_person ? `<em style="left:${100 * g.need_per_person / mx}%"></em>` : ''}</div>
+        <div class="gb"><span style="width:${100 * (g.bought_per_person || 0) / mx}%;background:${POP_COLORS[p.pop]}"></span>${g.provided_per_person ? `<span class="prov" style="left:${100 * (g.bought_per_person || 0) / mx}%;width:${100 * g.provided_per_person / mx}%" title="public services"></span>` : ''}${g.need_per_person ? `<em style="left:${100 * g.need_per_person / mx}%"></em>` : ''}</div>
         <span>${num(g.spend_per_person)}</span><span class="${g.shortage > 0.005 ? 'down' : 'muted'}">${g.shortage > 0.005 ? pct(g.shortage) : '–'}</span></div>`).join('')}`;
   }
   if (m.note) h += `<p class="muted" style="font-size:12px">${esc(m.note)}</p>`;

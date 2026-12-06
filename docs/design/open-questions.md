@@ -7,4 +7,6 @@ Mostly gameplay questions, decided in the gameplay discussion.
 3. How is R&D split across technology tracks: fixed shares (current) or a lever?
 4. Should benefits be tied to the 2026 wage or a fixed basket rather than the current average wage?
 5. Agent pops with their own decisions and factions: not modelled yet. The pop record format (`/api/state/pops`) is shared by humans and machines to make this easier.
-6. **How should public spending be set?** Now: a share of the revenue left after transfers, so new transfers (basic income) cut public services one for one ([known issue](known-issues.md)). Alternatives: a share of all revenue (transfers then run a deficit), or a fixed amount per person at 2026 prices.
+6. ~~How should public spending be set?~~ **Answered by spec [0003](../specs/0003-public-services.md):** a share of all revenue (1 = each region's 2026 share), delivered to people per person.
+7. **Should debt cost something** (interest, a limit), now that governments can run deficits (spec 0003)?
+8. **Who should receive public services:** everyone equally per person (current), or more to people with less income?

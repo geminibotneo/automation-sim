@@ -40,10 +40,10 @@ levers:
     unit: share of revenue
     default: 0.02
   public_spending:
-    description: Government purchases of services and health care, as a share of the tax revenue left after transfers and research (1 = balanced budget, above 1 = deficit spending).
+    description: Public services and health care, delivered to everyone per person, paid from tax revenue. 1 = the same share of revenue as the region spent in 2026; transfers no longer cut it, so they can run a deficit.
     min: 0.0
     max: 3.0
-    unit: share of remaining revenue
+    unit: × 2026 share of revenue
     default: 1.0
   retraining_subsidy:
     description: Speeds up retraining of jobless workers into the other kind of work (0 = normal speed, 1 = four times as fast).

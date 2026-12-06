@@ -211,6 +211,16 @@ metrics:
     description: Revenue minus spending (negative = deficit).
     unit: bn credits / week
     world: sum
+  public_provision_per_person:
+    group: Government
+    description: Public services and health care each person received this week (counted toward their needs), at current prices.
+    unit: credits / person / week
+    world: total / people
+  public_share_of_needs:
+    group: Government
+    description: Share of people's basic and everyday needs met by public services instead of their own shopping.
+    unit: share
+    world: total / total
   gov_debt:
     group: Government
     description: Government debt (negative cash); zero while the government has savings.

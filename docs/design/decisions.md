@@ -22,6 +22,10 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
+## Spec 0003: public services (2026-12-06)
+22. **Public spending is a share of all revenue**, 1 = each region's 2026 share. As a share of what was left after transfers, a basic income cut public services one for one.
+23. **Public services and health care are delivered to people**, equally per person, and count toward their needs before they shop. Before, nobody received what the government bought; with the new budget rule that made the government buy ever more services nobody used, and people ended up poorer.
+
 ## Spec 0002: machines bottleneck, real output (2026-12-06)
 18. **Factories react to shortages of what they make.** The factory mix gets a pull towards outputs other producers are short of (`shortage_weight`). When consumer demand rose, factories moved away from the `machines` good, which 11 of 14 production lines need, and the machine price rose too slowly to correct it; output fell everywhere.
 19. **Machine upkeep is served with producers.** Households buy compute too, and under basic income they left agents and robots with 68% of the compute they needed.

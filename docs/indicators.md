@@ -15,7 +15,7 @@ Indicators exist from the start: before the first week is played, the calibrated
 | **People and jobs** | knowledge_workers, manual_workers, unemployed, `employment_rate.<pop>`, unemployment_rate, human_workforce | who still has a job |
 | **Output and income** | gdp, real_gdp, real_consumption, gdp_per_capita, wages and wage indices, labor / capital / automation income, wage_share, owner_income_share, gini | who earns what |
 | **Living standards** | `income_per_person.<pop>`, `wellbeing.<pop>`, wellbeing, discontent | how people live (see [Needs and wellbeing](world/needs.md)) |
-| **Government** | gov_revenue, gov_spending, gov_transfers, gov_balance, gov_debt, debt_to_gdp | whether policy is affordable |
+| **Government** | gov_revenue, gov_spending, gov_transfers, gov_balance, gov_debt, debt_to_gdp, public_provision_per_person, public_share_of_needs | whether policy is affordable, and how much people get from public services |
 | **Prices and markets** | cpi, inflation, `price.<good>`, `supply.<good>`, `demand.<good>`, `producer_fill.<good>`, `output.factory.<good>` | what things cost, whether markets clear, and which inputs are bottlenecks |
 | **Technology and capital** | `tech.<track>`, agent and robot capability, agent cost and output, `capacity.<building>`, rd_spending | what drives automation |
 | **Checks** | money_check | should stay at 0 (see [money is conserved](world/units.md#money-is-conserved)) |

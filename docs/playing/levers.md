@@ -27,10 +27,10 @@ A weekly payment to every person in the worker pops, as a share of the region's 
 Government research spending, as a share of tax revenue. It adds to the owners' own R&D and speeds up all three [technology](../world/technology.md) tracks.
 
 ### `public_spending`
-Government purchases of services (60%) and health care (40%), as a share of the revenue left after transfers and R&D. **1 means a balanced budget**; above 1 the government runs a deficit and builds up debt; below 1 it saves. Because it is a share of what is *left*, new transfers such as a basic income cut public spending ([known issue](../design/known-issues.md)).
+Public services and health care (60% services, 40% health care), bought from tax revenue and **delivered to everyone per person**, where they count toward people's needs. **1 = the same share of revenue as the region spent in 2026** (83–92%). Transfers and R&D don't reduce it, so a basic income or rising benefits run a deficit instead; debt has no cost yet. See [Government](../world/government.md).
 
 ### `retraining_subsidy`
 Speeds up retraining: jobless workers switching between knowledge and manual work when the other kind has open jobs (0 = normal speed, 1 = four times as fast; the factor is `1 + retrain_subsidy_boost × lever`, with the boost in `data/params.yaml`). See [retraining](../world/labor.md#hiring-layoffs-and-retraining).
 
 ## How the budget fits together
-Revenue (income tax + automation tax) pays, in this order, for transfers (benefits and basic income), R&D funding, then public spending. Whatever is left changes the government's cash; negative cash is debt. See [Government](../world/government.md).
+Revenue (income tax + automation tax) pays for transfers (benefits and basic income), R&D funding and public services. Public services are a fixed share of revenue, so when transfers grow the government runs a deficit; negative cash is debt. See [Government](../world/government.md).

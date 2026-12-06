@@ -87,6 +87,8 @@ class World:
         self.sell_last = np.ones((R, G))
         self.fill_last = np.ones((R, G))
         self.fin_last = np.ones((R, G))     # share of producers' input needs met last week
+        self.prov_pp = np.zeros((R, G))     # public services per person (units / week), spec 0003
+        self.pub_share0 = None              # 2026 share of revenue for public purchases, set at the start
         self.compute_fill = 1.0
         self.agent_marg = 0.0
         self.agent_room = 0.0
@@ -151,11 +153,14 @@ class World:
         return (self.N - self.emp) * self.cfg.participation[:, None]
 
     # ------------------------------------------------------------ consumption
-    def _consume(self, budget: np.ndarray, pb: np.ndarray):
-        """Tiered purchases. budget (R,4) bn. Returns quantities (R,4,G) and tier info."""
+    def _consume(self, budget: np.ndarray, pb: np.ndarray, prov: np.ndarray | None = None):
+        """Tiered purchases. budget (R,NP) bn. prov (R,G): public services each person receives
+        (units per person per week); they count toward needs before people shop (spec 0003).
+        Returns purchases (R,NP,G), tier fulfilment (R,NP,3) and the provision used (R,NP,G)."""
         c = self.cfg
         R = c.R
         q = np.zeros((R, NP, c.G))
+        used = np.zeros((R, NP, c.G))
         tiers = np.zeros((R, NP, 3))  # fulfilment of basic, everyday, luxury ratio
         for r in range(R):
             scale = c.living_standard[r]
@@ -168,21 +173,30 @@ class World:
                 c2 = float(n2 @ pb[r])
                 if c1 <= 0:
                     continue
-                if B <= c1:
-                    q[r, k] = n1 * (B / c1)
-                    tiers[r, k] = (B / c1, 0, 0)
+                # public provision covers needs first (basic tier, then everyday); any excess is lost
+                p = prov[r] * persons * K if prov is not None else np.zeros(c.G)
+                p1 = np.minimum(p, n1)
+                p2 = np.minimum(p - p1, n2)
+                used[r, k] = p1 + p2
+                m1, m2 = n1 - p1, n2 - p2              # what is left to buy
+                d1, d2 = float(m1 @ pb[r]), float(m2 @ pb[r])
+                if B <= d1:
+                    f1 = B / d1 if d1 > 0 else 1.0
+                    q[r, k] = m1 * f1
+                    tiers[r, k] = ((c1 - d1 + f1 * d1) / c1, (c2 - d2) / c2 if c2 > 0 else 0, 0)
                     continue
-                q[r, k] = n1
-                B -= c1
-                if B <= c2:
-                    q[r, k] += n2 * (B / c2)
-                    tiers[r, k] = (1, B / c2, 0)
+                q[r, k] = m1
+                B -= d1
+                if B <= d2:
+                    f2 = B / d2 if d2 > 0 else 1.0
+                    q[r, k] += m2 * f2
+                    tiers[r, k] = (1, (c2 - d2 + f2 * d2) / c2 if c2 > 0 else 1, 0)
                     continue
-                q[r, k] += n2
-                B -= c2
+                q[r, k] += m2
+                B -= d2
                 q[r, k] += c.luxury * B / pb[r]
                 tiers[r, k] = (1, 1, min(1.0, B / (c1 + c2)))
-        return q, tiers
+        return q, tiers, used
 
     # ---------------------------------------------------------------- markets
     def _labor(self, Q, A, rdk_units, pb):
@@ -310,11 +324,12 @@ class World:
             budget = net.copy()
             budget[:, CAP] = np.maximum(net[:, CAP], 0) * hh["owner_consumption"] / ci
             invest = np.maximum(net[:, CAP], 0) * hh["owner_investment"] / ci
-            q, _ = self._consume(budget, pb)
-            f = q.sum(1)
-            # government
+            # government (before households: its services are delivered to people)
             rd_g = pol["rd_funding"] * rev
             pub = pol["public_spending"] * np.maximum(rev - ben - rd_g, 0)
+            prov = self._provision_pp(0.6 * pub, 0.4 * pub)
+            q, _, _ = self._consume(budget, pb, prov)
+            f = q.sum(1)
             f[:, c.gi["services"]] += 0.6 * pub
             f[:, c.gi["health_care"]] += 0.4 * pub
             rd = invest * P["investment"]["rd_share"] + pol["rd_funding"] * rev
@@ -393,7 +408,17 @@ class World:
         self.transfers_s = ben.copy()
         self.avg_wage = aw.copy()
         self.calib_profit = profit
+        self.prov_pp = prov
         self.rob_marg = self.qr * c.prod_m * 1.0
+
+    def _provision_pp(self, services, health_care):
+        """Public services and health care delivered (bn units / week, per region) -> units per person."""
+        c = self.cfg
+        prov = np.zeros((c.R, c.G))
+        per = 1 / np.maximum(self.N.sum(1) * K, 1e-12)
+        prov[:, c.gi["services"]] = services * per
+        prov[:, c.gi["health_care"]] = health_care * per
+        return prov
 
     def _mark_start(self):
         c = self.cfg
@@ -401,6 +426,9 @@ class World:
         self.wage0_m = self.preg[:, c.MWG].copy()
         self.avg_wage0 = self.avg_wage.copy()      # credits per worker per week in 2026
         self.money0 = self.total_money()
+        # Public spending from 2026 on: a share of all revenue, 1 = each region's 2026 share (spec 0003)
+        rd = self.levers.resolved()["rd_funding"] * self.gov_rev_s
+        self.pub_share0 = np.maximum(self.gov_rev_s - self.transfers_s - rd, 0) / np.maximum(self.gov_rev_s, 1e-12)
 
     def total_money(self) -> float:
         return float(self.M_pop.sum() + self.M_cap.sum() + self.M_gov.sum() + self.transport_loss)
@@ -527,12 +555,15 @@ class World:
             rb_val[r] = spend * w[c.B]
         # government plan
         rd_gov = pol["rd_funding"] * np.maximum(self.gov_rev_s, 0)
-        pub = pol["public_spending"] * np.maximum(self.gov_rev_s - self.transfers_s - rd_gov, 0)
+        if self.pub_share0 is None:     # settle-in: balanced budget after transfers
+            pub = pol["public_spending"] * np.maximum(self.gov_rev_s - self.transfers_s - rd_gov, 0)
+        else:                           # from 2026: a share of all revenue (spec 0003)
+            pub = pol["public_spending"] * self.pub_share0 * np.maximum(self.gov_rev_s, 0)
         rd_val = rd_cap + rd_gov
         kshare = ip["rd_knowledge_share"]
         rdk_units = rd_val * kshare / self.preg[:, c.KWG]
         # fixed (non-production) demand
-        qc, tiers = self._consume(budget, pb)
+        qc, tiers, qprov = self._consume(budget, pb, self.prov_pp)
         fixed = qc.sum(1)
         gs, gh = c.gi["services"], c.gi["health_care"]
         gc, ge, gm = c.gi["compute"], c.gi["energy"], c.gi["machines"]
@@ -670,6 +701,8 @@ class World:
         self.fill_last = F
         self.compute_fill = float(Fin[0, gc])
         self.fin_last = Fin
+        got = q_pub * F
+        self.prov_pp = self._provision_pp(got[:, gs], got[:, gh])
         self.agent_marg = lab["agent_marg"]
         self.agent_room = lab["agent_room"]
         self.agent_best_v = lab["agent_best_v"]
@@ -717,7 +750,7 @@ class World:
             self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
         # 10 indicators and events -------------------------------------------
         self.last = {k: v for k, v in locals().items() if k in ("lab", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rdk_units", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "op",
-                                                                     "qc", "tiers", "fill_basic", "fill_every", "pb", "net", "gross_k", "gross_m", "tax_k", "tax_m", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
+                                                                     "qc", "qprov", "tiers", "fill_basic", "fill_every", "pb", "net", "gross_k", "gross_m", "tax_k", "tax_m", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
         if self.tick >= 0:
             self._record(locals())
         elif self.tick == -1:
@@ -819,6 +852,13 @@ class World:
         put("gov_spending", v["gov_spend"])
         put("gov_transfers", v["transfers"])
         put("gov_balance", v["gov_rev"] - v["gov_spend"])
+        # public services people received (spec 0003), and their share of basic + everyday needs
+        prov_val = (v["qprov"] * v["pb"][:, None, :]).sum((1, 2))
+        need = (c.need_basic + c.need_everyday)[None, None, :] * self.N[:, :, None] * c.living_standard[:, None, None] \
+            * c.class_mult[None, :, None] * K
+        need_val = (need * v["pb"][:, None, :]).sum((1, 2))
+        put("public_provision_per_person", prov_val / (pop * K), prov_val.sum() / (pop.sum() * K))
+        put("public_share_of_needs", prov_val / np.maximum(need_val, 1e-12), prov_val.sum() / max(need_val.sum(), 1e-12))
         debt = np.maximum(-self.M_gov, 0)
         put("gov_debt", debt)
         put("debt_to_gdp", debt / np.maximum(gdp * 52, 1e-9), debt.sum() / max(gdp.sum() * 52, 1e-9))

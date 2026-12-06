@@ -20,7 +20,7 @@ STATE_ATTRS = [
     "sigma_k", "sigma_m", "M_pop", "M_cap", "M_gov", "transport_loss", "inc_s", "gov_rev_s", "transfers_s",
     "avg_wage", "sell_last", "fill_last", "compute_fill", "agent_marg", "agent_room", "agent_best_v",
     "rob_marg", "wellbeing", "wb_slow", "rd_units_last", "rd0", "mrel0", "mix0", "roi0", "roi_s",
-    "wage0_k", "wage0_m", "avg_wage0", "money0", "action_log", "events", "fin_last", "provisional",
+    "wage0_k", "wage0_m", "avg_wage0", "money0", "action_log", "events", "fin_last", "provisional", "prov_pp", "pub_share0",
 ]
 
 
@@ -60,6 +60,8 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.levers.load_dict(d["levers"])
     w.fin_last = np.ones((cfg.R, cfg.G))   # defaults for saves made before spec 0002
     w.provisional = False
+    w.prov_pp = np.zeros((cfg.R, cfg.G))   # saves made before spec 0003 keep the old budget rule
+    w.pub_share0 = None
     for k, v in d["state"].items():
         setattr(w, k, _dec(v))
     w.rng = np.random.default_rng(w.seed)
