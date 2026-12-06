@@ -66,6 +66,7 @@ nav:
       - Decision log: design/decisions.md
   - Specs:
       - specs/index.md
+      - "0009 Who goes short": specs/0009-who-goes-short.md
       - "0008 Agents stay where they work": specs/0008-agents-stay-put.md
       - "0007 Run report": specs/0007-run-report.md
       - "0006 Research grows with profits": specs/0006-research-grows-with-profits.md
