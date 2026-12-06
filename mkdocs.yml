@@ -67,6 +67,7 @@ nav:
       - Decision log: design/decisions.md
   - Specs:
       - specs/index.md
+      - "0011 Industry and trade treemaps": specs/0011-industry-and-trade-treemaps.md
       - "0010 People are born, age and die": specs/0010-people.md
       - "0009 Who goes short": specs/0009-who-goes-short.md
       - "0008 Agents stay where they work": specs/0008-agents-stay-put.md
