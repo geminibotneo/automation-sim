@@ -1,0 +1,51 @@
+# Technology tracks. Each tick:
+#   dT = rate * (RD / RD0)^alpha * T^beta * (1 - T / t_max)
+# RD = R&D units bought this tick (knowledge work + compute) for this track,
+# RD0 = the same at the start of 2026.
+tracks:
+  agent:      {start: 1.0, t_max: 30.0, rate: 0.0045, alpha: 0.5, beta: 0.9, rd_share: 0.4}
+  robot:      {start: 1.0, t_max: 30.0, rate: 0.0030, alpha: 0.5, beta: 0.9, rd_share: 0.3}
+  production: {start: 1.0, t_max: 2.5,  rate: 0.0004, alpha: 0.5, beta: 0.5, rd_share: 0.3}
+
+# Agents: knowledge-work pops. One agent pop unit is one running AI agent
+# instance. q = worker-equivalents per agent (one agent does q of the work
+# of a human knowledge worker in the region it is deployed in); in 2026 an
+# agent is a narrow helper (0.05), so it takes many agents to replace a job.
+# compute/energy: units per agent per week.
+# phi: share of knowledge work agents are capable of (logistic in log T).
+# Tuned so that around 2035 (T ~ 7) agents can do all knowledge work and one
+# agent does the work of one human knowledge worker; q keeps growing after that.
+agents:
+  q0: 0.05
+  q_exp: 1.51
+  compute0: 50
+  compute_exp: -0.7
+  energy: 3.5
+  phi_max: 1.0
+  phi_half: 2.94
+  phi_k: 3.82
+  growth_max: 0.02        # max relative growth of the agent count per week
+
+# Robots: manual-work pops. Built from robot_bodies (body_cost credits each).
+# Tuned to lag agents by a few years: around 2037 (T ~ 10) one robot does the
+# work of one manual worker and robots can do ~90% of manual work, ~100% by ~2040.
+robots:
+  q0: 0.3
+  q_exp: 0.53
+  compute0: 40
+  compute_exp: -0.5
+  energy: 30
+  machines: 15
+  body_cost0: 100000
+  body_cost_exp: -0.6
+  retire_rate: 0.002
+  phi_max: 1.0
+  phi_half: 3.88
+  phi_k: 2.70
+
+# Agents and robots are fully deployed once their output is worth this much more
+# than their running cost (0.2 = 20%); between 0 and that, only part of them work.
+deploy_ramp: 0.2
+
+# Production tech scales every non-labor input coefficient by T^exp.
+production_input_exp: -0.3

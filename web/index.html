@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automation Sim</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand">AUTOMATION<span>SIM</span></div>
+  <div id="date" class="date">–</div>
+  <div class="controls">
+    <button id="play" class="primary" title="Play / pause (space)">▶</button>
+    <div class="speeds" id="speeds"></div>
+    <button id="step" title="Advance one week">+1w</button>
+    <button id="step52" title="Advance one year">+1y</button>
+  </div>
+  <div id="kpis" class="kpis"></div>
+  <button id="menuBtn" class="ghost">☰ Menu</button>
+</header>
+
+<main id="layout">
+  <section id="mapPane" class="card">
+    <div class="mapHead">
+      <div>
+        <div class="eyebrow">World map</div>
+        <div id="mapTitle" class="mapTitle">Unemployment rate</div>
+      </div>
+      <div id="metricChips" class="chips"></div>
+    </div>
+    <div id="mapWrap">
+      <svg id="map" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet"></svg>
+      <div id="tooltip" class="tooltip hidden"></div>
+    </div>
+    <div class="mapFoot">
+      <div id="legend" class="legend"></div>
+      <div class="legend pieLegend">
+        <span><i style="background:var(--human)"></i>employed humans</span>
+        <span><i style="background:var(--unemp)"></i>unemployed</span>
+        <span><i style="background:var(--agent)"></i>agents</span>
+        <span><i style="background:var(--robot)"></i>robots</span>
+      </div>
+    </div>
+  </section>
+
+  <section id="side" class="card">
+    <div class="sideHead">
+      <div>
+        <div class="eyebrow" id="sideEyebrow">Selected</div>
+        <div class="sideTitle" id="sideTitle">World</div>
+      </div>
+      <button id="worldBtn" class="ghost small hidden">← World</button>
+    </div>
+    <nav id="tabs" class="tabs">
+      <button data-tab="overview" class="on">Overview</button>
+      <button data-tab="pops">Pops</button>
+      <button data-tab="industry">Industry</button>
+      <button data-tab="charts">Charts</button>
+      <button data-tab="markets">Markets</button>
+      <button data-tab="policy">Policy</button>
+      <button data-tab="events">Events</button>
+    </nav>
+    <div id="tabBody" class="tabBody"></div>
+  </section>
+</main>
+
+<div id="modal" class="modal hidden">
+  <div class="modalCard">
+    <div class="modalHead"><h2>Menu</h2><button id="closeModal" class="ghost small">✕</button></div>
+    <div class="menuGrid">
+      <div class="menuBox">
+        <h3>New game</h3>
+        <p class="muted">Starts again from 1 January 2026. The current game is lost unless you save it.</p>
+        <label>Seed <input id="seed" type="number" value="1" min="0"></label>
+        <button id="newGame" class="danger">Restart simulation</button>
+      </div>
+      <div class="menuBox">
+        <h3>Save</h3>
+        <input id="saveName" placeholder="save name, e.g. ubi-test" maxlength="64">
+        <button id="saveBtn">Save game</button>
+        <h3 style="margin-top:14px">Load</h3>
+        <div id="saveList" class="saveList"></div>
+      </div>
+      <div class="menuBox">
+        <h3>For agents &amp; tinkerers</h3>
+        <p class="muted">Everything on screen is available through the same API.</p>
+        <a href="/docs" target="_blank">API documentation ↗</a>
+        <a href="/api/rules" target="_blank">Model rules ↗</a>
+        <a href="/api/briefing" target="_blank">Briefing (JSON) ↗</a>
+      </div>
+    </div>
+    <div id="menuMsg" class="muted"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

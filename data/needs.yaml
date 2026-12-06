@@ -1,0 +1,33 @@
+# Weekly needs per person (credits at 2026 prices) for the reference
+# living standard (North America, prod_manual = 850). Other regions scale
+# these by prod_manual / 850. Pops buy tier by tier; whatever budget is
+# left after tier 2 is spent on luxury with the given value weights.
+tiers:
+  basic:
+    food: 35
+    housing: 80
+    health_care: 60
+    energy: 25
+  everyday:
+    clothing: 12
+    household_goods: 25
+    electronics: 12
+    services: 95
+    compute: 6
+luxury:
+  services: 0.40
+  housing: 0.15
+  health_care: 0.10
+  electronics: 0.10
+  clothing: 0.08
+  household_goods: 0.12
+  compute: 0.05
+
+# Multiplier on the tier quantities per pop type.
+class_multiplier:
+  capitalists: 3.0
+  knowledge_workers: 1.0
+  manual_workers: 1.0
+
+# Wellbeing weights for tier fulfilment.
+wellbeing_weights: {basic: 0.6, everyday: 0.3, luxury: 0.1}

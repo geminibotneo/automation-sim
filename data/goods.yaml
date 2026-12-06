@@ -1,0 +1,66 @@
+# Goods. All quantities are measured in "units" worth 1 credit at the
+# calibration prices of 2026, so recipe coefficients are cost shares.
+#   scope: global  -> one world market (with a distance surcharge for importers)
+#          regional -> one market per region
+#   initial_production_share: where the world's output of a global good
+#     is produced at the start (NA, EU, EA, SA, LA, AF, ME). Rough guesses
+#     from FAO / IEA / SIA / UNIDO / IFR orders of magnitude.
+goods:
+  - id: food
+    kind: consumer
+    scope: global
+    initial_production_share: [0.12, 0.12, 0.25, 0.20, 0.14, 0.12, 0.05]
+  - id: energy
+    kind: consumer
+    scope: global
+    initial_production_share: [0.18, 0.12, 0.30, 0.10, 0.07, 0.06, 0.17]
+  - id: raw_materials
+    kind: input
+    scope: global
+    initial_production_share: [0.12, 0.06, 0.25, 0.08, 0.15, 0.14, 0.20]
+  - id: chips
+    kind: input
+    scope: global
+    initial_production_share: [0.10, 0.08, 0.75, 0.03, 0.01, 0.00, 0.03]
+  - id: compute
+    kind: input
+    scope: global
+    initial_production_share: [0.45, 0.18, 0.27, 0.03, 0.02, 0.01, 0.04]
+  - id: clothing
+    kind: consumer
+    scope: global
+    initial_production_share: [0.03, 0.06, 0.50, 0.25, 0.06, 0.06, 0.04]
+  - id: electronics
+    kind: consumer
+    scope: global
+    initial_production_share: [0.07, 0.07, 0.70, 0.08, 0.04, 0.01, 0.03]
+  - id: household_goods
+    kind: consumer
+    scope: global
+    initial_production_share: [0.12, 0.15, 0.45, 0.10, 0.08, 0.05, 0.05]
+  - id: machines
+    kind: capital
+    scope: global
+    initial_production_share: [0.15, 0.25, 0.45, 0.05, 0.04, 0.02, 0.04]
+  - id: robot_bodies
+    kind: capital
+    scope: global
+    initial_production_share: [0.10, 0.20, 0.60, 0.03, 0.02, 0.00, 0.05]
+  - id: services
+    kind: consumer
+    scope: regional
+  - id: health_care
+    kind: consumer
+    scope: regional
+  - id: housing
+    kind: consumer
+    scope: regional
+  - id: construction_points
+    kind: capital
+    scope: regional
+  - id: knowledge_work
+    kind: labor
+    scope: regional
+  - id: manual_work
+    kind: labor
+    scope: regional

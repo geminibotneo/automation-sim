@@ -1,0 +1,14 @@
+[Unit]
+Description=Automation Sim game server (web UI + API on port 8080)
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/automation-sim
+ExecStart=%h/automation-sim/.venv/bin/uvicorn server.app:app --host 0.0.0.0 --port 8080 --timeout-graceful-shutdown 3
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=10
+
+[Install]
+WantedBy=default.target

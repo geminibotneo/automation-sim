@@ -1,0 +1,386 @@
+"""Read-only views of a World, shared by the REST API and (later) the MCP server.
+
+Every view returns plain JSON-able data with rounded numbers and a short
+`summary` string, so it reads well for humans and agents alike.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from sim.config import CAP, KW, MW, POP_TYPES
+from sim.world import World
+
+OVERVIEW_METRICS = [
+    ("automated_share", "Agents + robots per human worker"),
+    ("agents", "Agents (millions)"),
+    ("robots", "Robots (millions)"),
+    ("unemployment_rate", "Unemployment rate"),
+    ("gdp", "GDP (bn credits/week)"),
+    ("gdp_per_capita", "GDP per person (credits/week)"),
+    ("wage_knowledge", "Knowledge-work wage (credits/week)"),
+    ("wage_manual", "Manual-work wage (credits/week)"),
+    ("wage_share", "Wage share of income"),
+    ("owner_income_share", "Owners' share of income"),
+    ("gini", "Inequality (Gini)"),
+    ("wellbeing", "Average wellbeing (0-1)"),
+    ("discontent", "Discontent (0-1)"),
+    ("gov_balance", "Government balance (bn/week)"),
+    ("debt_to_gdp", "Government debt / annual GDP"),
+    ("cpi", "Consumer prices (2026 = 1)"),
+    ("inflation", "Inflation (price change over the last year)"),
+]
+
+
+def r(x, n=4):
+    """Round to n significant digits."""
+    x = float(x)
+    if x == 0 or not np.isfinite(x):
+        return x if np.isfinite(x) else None
+    return float(f"{x:.{n}g}")
+
+
+def _idx(w: World, region: str | None) -> int:
+    return w.cfg.R if region is None else w.cfg.ri[region]
+
+
+def clock_info(w: World) -> dict:
+    return {"tick": w.tick, "date": w.date.isoformat(), "end_date": w.cfg.end_date.isoformat(),
+            "finished": w.finished}
+
+
+def overview(w: World, region: str | None = None) -> dict:
+    if not w.history["gdp"]:
+        return {**clock_info(w), "summary": "The game has not started yet (no week simulated).", "metrics": {}}
+    i = _idx(w, region)
+    h = w.history
+    n = len(h["gdp"])
+    year_ago = max(0, n - 1 - 52)
+    metrics = {}
+    for key, label in OVERVIEW_METRICS:
+        cur = h[key][-1][i]
+        prev = h[key][year_ago][i]
+        metrics[key] = {"label": label, "value": r(cur), "change_1y": r(cur - prev)}
+    tech = {k: r(v) for k, v in w.T.items()}
+    where = "the world" if region is None else w.cfg.region_names[i]
+    m = metrics
+    summary = (f"{w.date.isoformat()} in {where}: {m['agents']['value']:.4g}M agents and "
+               f"{m['robots']['value']:.4g}M robots ({m['automated_share']['value']:.2f} per human worker); "
+               f"unemployment {m['unemployment_rate']['value']:.1%}; GDP {m['gdp']['value']:.4g} bn/week; "
+               f"wellbeing {m['wellbeing']['value']:.2f}; owners take {m['owner_income_share']['value']:.0%} of income.")
+    return {**clock_info(w), "region": region, "summary": summary, "metrics": metrics, "tech": tech,
+            "capability": {"agents": r(w.phi_a), "robots": r(w.phi_r)}}
+
+
+def region_detail(w: World, region: str) -> dict:
+    """Everything about one region: pops, automation, labor, industries, prices, levers."""
+    c = w.cfg
+    i = c.ri[region]
+    last = getattr(w, "last", None)
+    part = c.participation[i]
+    pop_total = w.N[i].sum()
+    pops = []
+    for k, name in enumerate(POP_TYPES):
+        row = {"pop": name, "people_m": r(w.N[i, k]), "share": r(w.N[i, k] / pop_total),
+               "workers_m": r(w.N[i, k] * part) if k != CAP else None,
+               "employment_rate": r(w.emp[i, k] / max(w.N[i, k], 1e-12)) if k != CAP else None,
+               "unemployed_workers_m": r((w.N[i, k] - w.emp[i, k]) * part) if k != CAP else None,
+               "wellbeing": r(w.wellbeing[i, k]),
+               "savings_per_person": r(w.M_cap[i] / w.N[i, k] * 1e3 if k == CAP else w.M_pop[i, k] / max(w.N[i, k], 1e-9) * 1e3)}
+        if w.history["gdp"]:
+            row["income_per_person_week"] = r(w.history[f"income_per_person.{name}"][-1][i])
+        pops.append(row)
+
+    automated = {"agents_owned_m": r(w.agents[i]), "robots_m": r(w.robots[i]),
+                 "agent_worker_equivalent": r(w.qa), "robot_worker_equivalent": r(w.qr),
+                 "agent_capability": r(w.phi_a), "robot_capability": r(w.phi_r)}
+    labor = {}
+    if last:
+        lab = last["lab"]
+        kq = c.prod_k[i] * 1e-3
+        mq = c.prod_m[i] * 1e-3
+        automated["agents_working_here_m"] = r(lab["agents_dep"][i])
+        automated["robots_working_here_m"] = r(lab["robots_dep"][i])
+        labor = {
+            "knowledge": {"demand_jobs_m": r(lab["Dk"][i] / kq), "agents_jobs_m": r(lab["A_units"][i] / kq),
+                          "humans_employed_m": r(lab["empk"][i] / kq), "humans_available_m": r(w.N[i, KW] * part),
+                          "wage_per_week": r(w.preg[i, c.KWG] * c.prod_k[i]),
+                          "wage_index": r(w.preg[i, c.KWG] / w.wage0_k[i])},
+            "manual": {"demand_jobs_m": r(lab["Dm"][i] / mq), "robots_jobs_m": r(lab["R_units"][i] / mq),
+                       "humans_employed_m": r(lab["empm"][i] / mq), "humans_available_m": r(w.N[i, MW] * part),
+                       "wage_per_week": r(w.preg[i, c.MWG] * c.prod_m[i]),
+                       "wage_index": r(w.preg[i, c.MWG] / w.wage0_m[i])},
+        }
+
+    A = w._coefs()[i]
+    industries = []
+    for b, bname in enumerate(c.buildings):
+        ls = [l for l in range(c.L) if c.line_building[l] == b]
+        cap = w.cap[i, b]
+        ind = {"building": bname, "capacity": r(cap), "outputs": []}
+        out_total = 0.0
+        kjobs = mjobs = 0.0
+        for l in ls:
+            q = float(last["Q"][i, l]) if last else float(cap * w.util[i, l] * w.mix[i, l])
+            out_total += q
+            kjobs += q * A[l, c.KWG] / (c.prod_k[i] * 1e-3)
+            mjobs += q * A[l, c.MWG] / (c.prod_m[i] * 1e-3)
+            o = {"good": c.goods[c.line_output[l]], "output": r(q), "mix": r(w.mix[i, l])}
+            if last is not None and w.mrel0 is not None:
+                o["margin"] = r(last["mrel"][i, l])
+                o["normal_margin"] = r(w.mrel0[i, l])
+            ind["outputs"].append(o)
+        ind["output"] = r(out_total)
+        ind["utilization"] = r(out_total / cap) if cap > 0 else 0.0
+        ind["knowledge_jobs_m"] = r(kjobs)
+        ind["manual_jobs_m"] = r(mjobs)
+        if w.history.get(f"capacity.{bname}") and len(w.history[f"capacity.{bname}"]) > 52:
+            ind["capacity_change_1y"] = r(cap / w.history[f"capacity.{bname}"][-53][i] - 1)
+        industries.append(ind)
+
+    pb = w._buyer_prices()[i]
+    prices = {g: r(pb[gi]) for gi, g in enumerate(c.goods) if not c.is_labor[gi]}
+    gov = {"balance_cash": r(w.M_gov[i]), "debt": r(max(0.0, -w.M_gov[i])), "revenue_week": r(w.gov_rev_s[i]),
+           "transfers_week": r(w.transfers_s[i])}
+    overrides = w.levers.overrides.get(region, {})
+    out = {
+        **clock_info(w), "region": region, "name": c.region_names[i], "population_m": r(pop_total),
+        "pops": pops, "automated": automated, "labor": labor, "industries": industries,
+        "prices": prices, "government": gov,
+        "levers": {k: r(v[i]) for k, v in w.levers.resolved().items()},
+        "lever_overrides": overrides,
+    }
+    if w.history["gdp"]:
+        out["overview"] = overview(w, region)["metrics"]
+    ek = w.emp[i, KW] / max(w.N[i, KW], 1e-12)
+    em = w.emp[i, MW] / max(w.N[i, MW], 1e-12)
+    out["summary"] = (f"{c.region_names[i]}: {w.N[i, KW]:.0f}M in knowledge-worker households ({ek:.0%} with a job), "
+                      f"{w.N[i, MW]:.0f}M in manual-worker households ({em:.0%} with a job); "
+                      f"owners hold {w.agents[i]:.4g}M agents and {w.robots[i]:.4g}M robots.")
+    return out
+
+
+MAP_METRICS = ["unemployment_rate", "automated_share", "gdp_per_capita", "wellbeing", "wage_share",
+               "owner_income_share", "discontent", "gini", "debt_to_gdp", "agents", "robots", "gdp"]
+
+
+def regions_summary(w: World) -> dict:
+    """Key numbers for every region at once (for the map)."""
+    c = w.cfg
+    rows = []
+    for i, reg in enumerate(c.regions):
+        row = {"region": reg, "name": c.region_names[i], "population_m": r(w.N[i].sum()),
+               "people": {name: r(w.N[i, k]) for k, name in enumerate(POP_TYPES)},
+               "employed_m": r(float(w.emp[i, KW] + w.emp[i, MW])),
+               "unemployed_m": r(float(w.N[i, KW] + w.N[i, MW] - w.emp[i, KW] - w.emp[i, MW])),
+               "agents_m": r(w.agents[i]), "robots_m": r(w.robots[i]),
+               "capacity": {b: r(w.cap[i, j]) for j, b in enumerate(c.buildings)}}
+        if w.history["gdp"]:
+            row["metrics"] = {m: r(w.history[m][-1][i]) for m in MAP_METRICS}
+        rows.append(row)
+    world = {m: r(w.history[m][-1][-1]) for m in MAP_METRICS} if w.history["gdp"] else {}
+    return {**clock_info(w), "regions": rows, "world": world, "map_metrics": MAP_METRICS}
+
+
+def history_multi(w: World, metrics: list[str], region: str | None = None, points: int = 200) -> dict:
+    out = {}
+    dates = []
+    for m in metrics:
+        h = history(w, m, region, 0, None, points)
+        out[m] = h["values"]
+        dates = h["dates"]
+    return {"region": region, "dates": dates, "series": out}
+
+
+def markets(w: World) -> dict:
+    c = w.cfg
+    goods = []
+    last = getattr(w, "last", None)
+    for gi, g in enumerate(c.goods):
+        if c.is_labor[gi]:
+            continue
+        row = {"good": g, "kind": c.good_kind[gi], "scope": "global" if c.is_global[gi] else "regional"}
+        if c.is_global[gi]:
+            row["price"] = r(w.pg[gi])
+        else:
+            row["price_by_region"] = {reg: r(w.preg[j, gi]) for j, reg in enumerate(c.regions)}
+        if last:
+            row["supply"] = r(last["S"][:, gi].sum())
+            row["demand"] = r(last["D"][:, gi].sum())
+        goods.append(row)
+    labor = {reg: {"knowledge_wage_index": r(w.preg[j, c.KWG] / w.wage0_k[j]),
+                   "manual_wage_index": r(w.preg[j, c.MWG] / w.wage0_m[j])} for j, reg in enumerate(c.regions)}
+    short = [x["good"] for x in goods if "demand" in x and x["supply"] and x["demand"] > 1.02 * x["supply"]]
+    glut = [x["good"] for x in goods if "demand" in x and x["supply"] and x["demand"] < 0.95 * x["supply"]]
+    summary = "Markets: " + (f"short of {', '.join(short)}; " if short else "no shortages; ") + \
+              (f"oversupply of {', '.join(glut)}." if glut else "no large oversupply.")
+    return {**clock_info(w), "summary": summary, "goods": goods, "labor": labor}
+
+
+def history(w: World, metric: str, region: str | None = None, start: int = 0, end: int | None = None,
+            points: int = 200) -> dict:
+    if metric not in w.history:
+        raise KeyError(metric)
+    i = _idx(w, region)
+    arr = np.array([row[i] for row in w.history[metric]])
+    end = len(arr) if end is None else min(end, len(arr))
+    start = max(0, start)
+    seg = arr[start:end]
+    ticks = np.arange(start, end)
+    if len(seg) > points:  # downsample: average over equal chunks, label each by its last week
+        chunks = np.array_split(np.arange(len(seg)), points)
+        seg = np.array([seg[ch].mean() for ch in chunks])
+        ticks = np.array([ticks[ch[-1]] for ch in chunks])
+    return {"metric": metric, "region": region, "ticks": ticks.tolist(),
+            "dates": [w.cfg.date_of(int(t)).isoformat() for t in ticks], "values": [r(v) for v in seg]}
+
+
+def metric_list(w: World) -> list[str]:
+    return sorted(w.history)
+
+
+def events(w: World, since: int = 0, limit: int = 100) -> list[dict]:
+    ev = [e for e in w.events if e["tick"] >= since]
+    return ev[-limit:]
+
+
+def briefing(w: World, since_tick: int | None = None) -> dict:
+    """What changed since a given week: for an agent that wakes up with no memory."""
+    if not w.history["gdp"]:
+        return {**clock_info(w), "summary": "No week simulated yet."}
+    n = len(w.history["gdp"])
+    since = 0 if since_tick is None else max(0, min(since_tick, n - 1))
+    changes = {}
+    for key, label in OVERVIEW_METRICS:
+        a, b = w.history[key][since][-1], w.history[key][-1][-1]
+        changes[key] = {"label": label, "then": r(a), "now": r(b)}
+    ev = events(w, since)
+    lines = [f"Week {since} ({w.cfg.date_of(since).isoformat()}) -> week {w.tick - 1} ({w.cfg.date_of(n - 1).isoformat()}):"]
+    for key in ["agents", "robots", "unemployment_rate", "gdp", "wellbeing", "owner_income_share"]:
+        ch = changes[key]
+        lines.append(f"- {ch['label']}: {ch['then']} -> {ch['now']}")
+    lines.append(f"- {len(ev)} events" + (": " + "; ".join(e["message"] for e in ev[-5:]) if ev else ""))
+    return {**clock_info(w), "since_tick": since, "summary": "\n".join(lines), "changes": changes, "events": ev}
+
+
+def tick_report(w: World) -> dict:
+    """Compact per-tick push for the WebSocket."""
+    ov = overview(w)
+    return {"type": "tick", **clock_info(w),
+            "metrics": {k: v["value"] for k, v in ov.get("metrics", {}).items()},
+            "new_events": [e for e in w.events if e["tick"] == w.tick - 1]}
+
+
+# ---------------------------------------------------------------------- pops
+POP_LABELS = {"capitalists": "Owners", "knowledge_workers": "Knowledge workers", "manual_workers": "Manual workers",
+              "agents": "Agents", "robots": "Robots"}
+
+
+def _pp(total_bn, people_m):
+    """bn credits / millions of people -> credits per person."""
+    return r(total_bn / people_m * 1e3) if people_m > 1e-12 else None
+
+
+def pops(w: World, region: str | None = None) -> dict:
+    """All pops of a region (or the world) in one record format: humans, agents and robots alike.
+
+    Money: per person (or per machine) in credits per week. Quantities: units per person per week
+    (one unit = 1 credit at 2026 prices). Fields that do not apply to a pop type are null.
+    """
+    c = w.cfg
+    ix = np.arange(c.R) if region is None else np.array([c.ri[region]])
+    last = getattr(w, "last", None) or {}
+    has = "qc" in last
+    S = lambda a: float(np.asarray(a)[ix].sum())
+    N = w.N[ix].sum(0)
+    agents, robots = S(w.agents), S(w.robots)
+    total = float(N.sum()) + agents + robots
+    nonlab = [g for g in range(c.G) if not c.is_labor[g]]
+    tier_of = {g: ("basic" if c.need_basic[g] else "everyday" if c.need_everyday[g] else "luxury") for g in nonlab}
+    out = []
+
+    for k, name in enumerate(POP_TYPES):
+        n = float(N[k])
+        rec = {"pop": name, "label": POP_LABELS[name], "kind": "human", "people_m": r(n), "share": r(n / total),
+               "wellbeing": r(float((w.wellbeing[ix, k] * w.N[ix, k]).sum() / max(n, 1e-12))),
+               "savings_per_person": _pp(S(w.M_cap) if k == CAP else S(w.M_pop[:, k]), n)}
+        if k != CAP:
+            rec["of_working_age_m"] = r(float((w.N[ix, k] * c.participation[ix]).sum()))
+            rec["employment_rate"] = r(S(w.emp[:, k]) / max(n, 1e-12))
+            rec["with_job_m"] = r(S(w.emp[:, k] * c.participation))
+            rec["without_job_m"] = r(S((w.N[:, k] - w.emp[:, k]) * c.participation))
+        if has:
+            L = last
+            if k == CAP:
+                inc = [("Production profits", L["line_rev"] - L["line_inputs"] - L["line_labor"]),
+                       ("Agents' earnings", L["agent_rev"]), ("Robots' earnings", L["robot_rev"]),
+                       ("Trade (logistics)", L["logistics"]), ("Machine running costs", -L["upkeep"]),
+                       ("Automation tax", -L["tax_auto"]), ("Income tax", -L["tax_cap"])]
+            elif k == KW:
+                inc = [("Wages", L["gross_k"]), ("Unemployment benefit", L["ben_p"][:, KW]), ("Basic income", L["ubi"][:, 0]),
+                       ("Income tax", -L["tax_k"])]
+            else:
+                inc = [("Wages", L["gross_m"]), ("Unemployment benefit", L["ben_p"][:, MW]), ("Basic income", L["ubi"][:, 1]),
+                       ("Income tax", -L["tax_m"])]
+            rec["income"] = [{"source": s, "per_person_week": _pp(S(v), n)} for s, v in inc if abs(S(v)) > 1e-12]
+            rec["income_per_person_week"] = _pp(S(L["net"][:, k]), n)
+            got = L["qc"][ix, k] * L["F"][ix]                       # (r, G) units actually received
+            spend = got * L["pb"][ix]
+            need = (c.need_basic + c.need_everyday)[None, :] * c.living_standard[ix, None] * c.class_mult[k] * w.N[ix, k][:, None] * 1e-3
+            wanted = L["qc"][ix, k]
+            goods = []
+            for g in nonlab:
+                if wanted[:, g].sum() <= 0 and need[:, g].sum() <= 0:
+                    continue
+                goods.append({"good": c.goods[g], "tier": tier_of[g],
+                              "bought_per_person": _pp(got[:, g].sum(), n),
+                              "need_per_person": _pp(need[:, g].sum(), n),
+                              "spend_per_person": _pp(spend[:, g].sum(), n),
+                              "price": r(float((L["pb"][ix, g] * got[:, g]).sum() / max(got[:, g].sum(), 1e-12))),
+                              "shortage": r(1 - float(got[:, g].sum() / wanted[:, g].sum())) if wanted[:, g].sum() > 1e-12 else 0.0})
+            rec["goods"] = sorted(goods, key=lambda x: -(x["spend_per_person"] or 0))
+            rec["spending_per_person_week"] = _pp(spend.sum(), n)
+            if k == CAP:
+                rec["investment_per_person_week"] = _pp(S(last["invest"]), n)
+            wts = w.N[ix, k] / max(n, 1e-12)
+            t = L["tiers"][ix, k]
+            rec["needs"] = {"basic": r(float((t[:, 0] * L["fill_basic"][ix] * wts).sum())),
+                            "everyday": r(float((t[:, 1] * L["fill_every"][ix] * wts).sum())),
+                            "luxury": r(float((t[:, 2] * wts).sum()))}
+        out.append(rec)
+
+    # machines: same record, with running costs in place of needs
+    for name, count in (("agents", agents), ("robots", robots)):
+        rec = {"pop": name, "label": POP_LABELS[name], "kind": name[:-1], "people_m": r(count), "share": r(count / total),
+               "wellbeing": None, "savings_per_person": None}
+        if name == "agents":
+            rec["machine"] = {"worker_equivalent": r(w.qa), "capability": r(w.phi_a),
+                              "note": "Agents work wherever knowledge work pays best; they are counted where their owners live."}
+            ups = [("compute", w.ca), ("energy", w.ea)]
+        else:
+            rec["machine"] = {"worker_equivalent": r(w.qr), "capability": r(w.phi_r),
+                              "note": "Robots work in the region where they are built."}
+            ups = [("compute", w.cr), ("energy", w.er), ("machines", w.mr)]
+        if has:
+            lab = last["lab"]
+            here = S(lab["agents_dep" if name == "agents" else "robots_dep"])
+            rec["machine"]["working_here_m"] = r(here)
+            rec["machine"]["working_share"] = r(min(1.0, here / count)) if region is None and count > 0 else None
+            earn = S(last["agent_rev"] if name == "agents" else last["robot_rev"])
+            tax = S(last["tax_auto"]) * (earn / max(S(last["agent_rev"]) + S(last["robot_rev"]), 1e-12))
+            pbx = last["pb"][ix].mean(0)
+            Fx = last["F"][ix].mean(0)
+            cost = sum(q * pbx[c.gi[g]] for g, q in ups)
+            rec["income"] = [{"source": "Earnings for its owner", "per_person_week": _pp(earn, count)},
+                             {"source": "Automation tax", "per_person_week": _pp(-tax, count)}]
+            rec["income_per_person_week"] = _pp(earn - tax, count)
+            rec["goods"] = [{"good": g, "tier": "upkeep", "bought_per_person": r(q * Fx[c.gi[g]]), "need_per_person": r(q),
+                             "spend_per_person": r(q * Fx[c.gi[g]] * pbx[c.gi[g]]), "price": r(pbx[c.gi[g]]),
+                             "shortage": r(1 - Fx[c.gi[g]])} for g, q in ups]
+            rec["spending_per_person_week"] = r(cost)
+            rec["needs"] = {"running": r(float(w.compute_fill))}
+        out.append(rec)
+
+    return {**clock_info(w), "region": region, "name": "World" if region is None else c.region_names[ix[0]],
+            "population_m": r(total), "humans_m": r(float(N.sum())), "pops": out,
+            "units": "money per person (or machine) in credits/week; goods in units per person per week (1 unit = 1 credit at 2026 prices)",
+            "details_available": has}

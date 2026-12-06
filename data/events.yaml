@@ -1,0 +1,40 @@
+# Threshold events. Fire once per (event, region, threshold) when the
+# metric crosses the threshold in the given direction.
+# scope: global | region | both
+events:
+  - id: automation_share
+    metric: automated_share
+    scope: both
+    direction: up
+    thresholds: [0.01, 0.1, 0.5, 1.0, 2.0, 5.0]
+    message: "Agents and robots reached {value:.0%} of the human workforce{where}."
+  - id: unemployment_high
+    metric: unemployment_rate
+    scope: both
+    direction: up
+    thresholds: [0.10, 0.20, 0.30, 0.50]
+    message: "Unemployment passed {threshold:.0%}{where}."
+  - id: wellbeing_low
+    metric: wellbeing
+    scope: region
+    direction: down
+    thresholds: [0.6, 0.45, 0.3]
+    message: "Average wellbeing fell below {threshold:.2f}{where}."
+  - id: debt_high
+    metric: debt_to_gdp
+    scope: region
+    direction: up
+    thresholds: [1.0, 2.0, 4.0]
+    message: "Government debt passed {threshold:.0%} of annual GDP{where}."
+  - id: wage_collapse
+    metric: knowledge_wage_index
+    scope: region
+    direction: down
+    thresholds: [0.5, 0.25, 0.1]
+    message: "Knowledge-work wages fell to {threshold:.0%} of their 2026 level{where}."
+  - id: manual_wage_collapse
+    metric: manual_wage_index
+    scope: region
+    direction: down
+    thresholds: [0.5, 0.25, 0.1]
+    message: "Manual-work wages fell to {threshold:.0%} of their 2026 level{where}."

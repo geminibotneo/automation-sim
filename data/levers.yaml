@@ -1,0 +1,53 @@
+# Player levers. Every lever has a global value and optional per-region
+# overrides. Levers with `keys` have one value per key.
+levers:
+  income_tax:
+    description: Tax on the income of a human pop (owners are taxed on profit).
+    keys: [capitalists, knowledge_workers, manual_workers]
+    min: 0.0
+    max: 0.9
+    unit: share
+    default: {capitalists: 0.30, knowledge_workers: 0.22, manual_workers: 0.15}
+  automation_tax:
+    description: Tax on what agents / robots earn, before it reaches their owners.
+    keys: [agents, robots]
+    min: 0.0
+    max: 0.9
+    unit: share
+    default: {agents: 0.0, robots: 0.0}
+  unemployment_benefit:
+    description: Weekly benefit per unemployed person, as a share of the region's average wage.
+    min: 0.0
+    max: 1.5
+    unit: share of average wage
+    default: 0.4
+  minimum_wage:
+    description: Lowest weekly wage anyone may be paid, as a share of the region's 2026 average wage. Below it, jobless people stay jobless instead of undercutting agents and robots.
+    min: 0.0
+    max: 1.0
+    unit: share of 2026 average wage
+    default: 0.3
+  basic_income:
+    description: Weekly payment to every non-owner person, as a share of the region's average wage.
+    min: 0.0
+    max: 1.5
+    unit: share of average wage
+    default: 0.0
+  rd_funding:
+    description: Government research spending, as a share of tax revenue.
+    min: 0.0
+    max: 0.5
+    unit: share of revenue
+    default: 0.02
+  public_spending:
+    description: Government purchases of services and health care, as a share of the tax revenue left after transfers and research (1 = balanced budget, above 1 = deficit spending).
+    min: 0.0
+    max: 3.0
+    unit: share of remaining revenue
+    default: 1.0
+  retraining_subsidy:
+    description: Speeds up retraining of unemployed people (0 = none, 1 = maximum).
+    min: 0.0
+    max: 1.0
+    unit: intensity
+    default: 0.0

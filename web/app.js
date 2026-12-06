@@ -1,0 +1,752 @@
+/* Automation Sim UI. Uses only the public REST + WebSocket API. */
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// ---------------------------------------------------------------- formatting
+const pct = v => v == null ? '–' : (100 * v).toFixed(1) + '%';
+const f2 = v => v == null ? '–' : Number(v).toFixed(2);
+const f3 = v => v == null ? '–' : Number(v).toFixed(3);
+function num(v, d = 3) {
+  if (v == null || !isFinite(v)) return '–';
+  const a = Math.abs(v);
+  if (a >= 1e6) return (v / 1e6).toFixed(2) + 'M';
+  if (a >= 1e4) return Math.round(v).toLocaleString('en-US');
+  if (a >= 100) return v.toFixed(0);
+  return Number(v).toPrecision(d);
+}
+function people(m) {  // millions -> readable
+  if (m == null) return '–';
+  if (m >= 1000) return (m / 1000).toFixed(2) + ' bn';
+  if (m >= 1) return m.toFixed(m >= 100 ? 0 : 1) + ' M';
+  return (m * 1000).toFixed(0) + ' k';
+}
+const pretty = s => s.replace(/_/g, ' ');
+
+// ---------------------------------------------------------------- map setup
+const REGIONS = {
+  north_america: { paths: ['M60,90 L120,60 L200,42 L290,45 L350,60 L372,98 L345,132 L318,150 L300,190 L262,226 L225,248 L192,240 L168,215 L140,178 L110,150 L80,128 Z',
+                           'M372,30 L420,24 L440,48 L410,78 L382,62 Z'], at: [222, 120] },
+  latin_america: { paths: ['M222,256 L262,246 L300,268 L352,292 L362,318 L340,350 L310,392 L285,440 L268,476 L252,468 L246,420 L238,360 L226,318 L212,282 Z'], at: [290, 330] },
+  europe:        { paths: ['M452,72 L492,52 L548,44 L602,56 L612,92 L596,124 L566,150 L524,160 L486,158 L460,140 L448,108 Z',
+                           'M430,86 L444,74 L452,98 L436,110 Z'], at: [530, 98] },
+  middle_east:   { paths: ['M436,176 L486,166 L540,164 L594,158 L640,168 L668,192 L664,232 L636,248 L596,238 L548,236 L496,234 L452,228 L432,204 Z'], at: [552, 198] },
+  africa:        { paths: ['M454,240 L504,240 L560,244 L612,252 L640,282 L626,330 L600,372 L572,420 L546,446 L522,436 L510,392 L500,344 L476,304 L458,272 Z',
+                           'M642,380 L654,372 L658,398 L646,410 Z'], at: [556, 318] },
+  south_asia:    { paths: ['M676,196 L716,186 L752,198 L770,222 L746,262 L716,304 L698,312 L688,282 L676,248 L668,214 Z'], at: [718, 238] },
+  east_asia:     { paths: ['M612,62 L680,44 L770,36 L860,46 L930,72 L946,112 L912,140 L884,176 L860,206 L840,236 L808,262 L786,236 L770,214 L752,192 L716,180 L676,186 L640,160 L616,128 L606,92 Z',
+                           'M932,128 L946,122 L950,160 L936,176 L928,160 Z',
+                           'M800,290 L860,284 L900,300 L870,316 L812,308 Z',
+                           'M842,370 L900,350 L952,366 L962,410 L930,440 L878,436 L846,412 Z'], at: [780, 104] },
+};
+const ICONS = { farm: '🌾', mine: '⛏️', power_plant: '⚡', chip_fab: '💽', data_centre: '🖥️', factory: '🏭',
+                medical_centre: '🏥', service_hub: '🏬', construction_yard: '🏗️', house: '🏠' };
+const BUILDING_NAMES = { farm: 'Farms', mine: 'Mines', power_plant: 'Power plants', chip_fab: 'Chip fabs', data_centre: 'Data centres',
+  factory: 'Factories', medical_centre: 'Medical centres', service_hub: 'Services', construction_yard: 'Construction', house: 'Housing' };
+const POP_COLORS = { capitalists: '#5fd08a', knowledge_workers: '#6fb3ff', manual_workers: '#3f7fd0', agents: '#b98cff', robots: '#ffc14d' };
+const POP_NAMES = { capitalists: 'Owners', knowledge_workers: 'Knowledge workers', manual_workers: 'Manual workers', agents: 'Agents', robots: 'Robots' };
+
+const METRICS = {
+  unemployment_rate:  { label: 'Unemployment', fmt: pct, kind: 'bad', range: [0, 0.8] },
+  automated_share:    { label: 'Automation', title: 'Agents + robots per human worker', fmt: f2, kind: 'auto', log: true },
+  agents:             { label: 'Agents', title: 'Agents (owned in region)', fmt: v => people(v), kind: 'auto', log: true },
+  robots:             { label: 'Robots', fmt: v => people(v), kind: 'auto', log: true },
+  gdp_per_capita:     { label: 'GDP/person', title: 'GDP per person (credits/week)', fmt: v => num(v), kind: 'good', log: true },
+  wellbeing:          { label: 'Wellbeing', fmt: f2, kind: 'good', range: [0.3, 1] },
+  wage_share:         { label: 'Wage share', title: 'Wages as share of income', fmt: pct, kind: 'good', range: [0, 0.8] },
+  owner_income_share: { label: 'Owners', title: "Owners' share of income", fmt: pct, kind: 'bad', range: [0.2, 0.9] },
+  gini:               { label: 'Inequality', title: 'Inequality (Gini)', fmt: f2, kind: 'bad', range: [0.5, 0.95] },
+  discontent:         { label: 'Discontent', fmt: f2, kind: 'bad', range: [0, 0.6] },
+  debt_to_gdp:        { label: 'Debt', title: 'Government debt / annual GDP', fmt: pct, kind: 'bad', range: [0, 2] },
+};
+const PALETTES = { bad: ['#26475a', '#e0b04a', '#e2533f'], good: ['#b8463d', '#c9a646', '#3fae74'], auto: ['#25324d', '#6a5bc0', '#d2a8ff'] };
+
+function hex(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+function mixColor(stops, t) {
+  t = Math.max(0, Math.min(1, t));
+  const seg = t * (stops.length - 1), i = Math.min(Math.floor(seg), stops.length - 2), u = seg - i;
+  const a = hex(stops[i]), b = hex(stops[i + 1]);
+  return `rgb(${a.map((x, k) => Math.round(x + (b[k] - x) * u)).join(',')})`;
+}
+
+// ---------------------------------------------------------------- state
+const S = { region: null, tab: 'overview', metric: 'unemployment_rate', time: null, map: null, detail: null, levers: null };
+
+async function api(path, body) {
+  const r = await fetch(path, body !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
+  let j = null;
+  try { j = await r.json(); } catch { /* not json */ }
+  if (!r.ok) { const msg = (j && j.detail) || r.statusText; toast(msg); throw new Error(msg); }
+  return j;
+}
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), 2600);
+}
+
+// ---------------------------------------------------------------- top bar
+function showTime(t) {
+  S.time = { ...S.time, ...t };
+  $('#date').textContent = t.date;
+  const running = S.time.running;
+  $('#play').textContent = running ? '❚❚' : '▶';
+  document.querySelectorAll('#speeds button').forEach(b => b.classList.toggle('on', Number(b.dataset.s) === S.time.speed));
+}
+function renderKpis() {
+  const w = S.map && S.map.world || {};
+  const k = [['Agents', people(w.agents)], ['Robots', people(w.robots)], ['Unemployment', pct(w.unemployment_rate)],
+             ['GDP / week', w.gdp != null ? num(w.gdp) + ' bn' : '–'], ['Wellbeing', f2(w.wellbeing)]];
+  $('#kpis').innerHTML = k.map(([l, v]) => `<div class="kpi"><small>${l}</small><b>${v}</b></div>`).join('');
+}
+
+// ---------------------------------------------------------------- map
+function buildMap() {
+  const svg = $('#map');
+  let html = `<defs>
+    <radialGradient id="ocean" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#132338"/><stop offset="1" stop-color="#0a1220"/></radialGradient>
+    <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0 L0 0 0 50" fill="none" stroke="#1a2a40" stroke-width="1"/></pattern>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000" flood-opacity=".55"/></filter>
+  </defs>
+  <rect width="1000" height="500" rx="14" fill="url(#ocean)"/><rect width="1000" height="500" rx="14" fill="url(#grid)" opacity=".6"/>`;
+  for (const [id, R] of Object.entries(REGIONS)) {
+    const [x, y] = R.at;
+    html += `<g class="region" data-r="${id}" filter="url(#shadow)">
+      ${R.paths.map(d => `<path class="land" d="${d}" fill="#2a3346"/>`).join('')}
+      <text class="rlabel" x="${x}" y="${y}" text-anchor="middle" data-role="name"></text>
+      <text class="rvalue" x="${x}" y="${y + 17}" text-anchor="middle" data-role="value"></text>
+      <g data-role="pie" transform="translate(${x - 26},${y + 40})"></g>
+      <text class="ricons" x="${x + 2}" y="${y + 46}" data-role="icons"></text>
+    </g>`;
+  }
+  svg.innerHTML = html;
+  svg.querySelectorAll('.region').forEach(g => {
+    g.addEventListener('click', e => { e.stopPropagation(); selectRegion(g.dataset.r); });
+    g.addEventListener('mousemove', e => showTip(g.dataset.r, e));
+    g.addEventListener('mouseleave', () => $('#tooltip').classList.add('hidden'));
+  });
+  svg.addEventListener('click', () => selectRegion(null));
+}
+
+function donut(parts, r = 15, w = 7) {
+  const total = parts.reduce((a, p) => a + p.v, 0);
+  if (!total) return '';
+  let a0 = -Math.PI / 2, out = `<circle r="${r}" fill="none" stroke="#0a0f16" stroke-width="${w + 3}"/>`;
+  for (const p of parts) {
+    if (p.v <= 0) continue;
+    const a1 = a0 + 2 * Math.PI * p.v / total;
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    if (p.v / total > 0.9999) out += `<circle r="${r}" fill="none" stroke="${p.c}" stroke-width="${w}"/>`;
+    else out += `<path d="M${r * Math.cos(a0)},${r * Math.sin(a0)} A${r},${r} 0 ${large} 1 ${r * Math.cos(a1)},${r * Math.sin(a1)}" fill="none" stroke="${p.c}" stroke-width="${w}"/>`;
+    a0 = a1;
+  }
+  return out;
+}
+
+function renderMap() {
+  if (!S.map) return;
+  const M = METRICS[S.metric];
+  $('#mapTitle').textContent = M.title || M.label;
+  const vals = S.map.regions.map(r => r.metrics ? r.metrics[S.metric] : null);
+  let lo, hi, tf;
+  if (M.log) {
+    const pos = vals.filter(v => v > 0);
+    lo = Math.min(...pos); hi = Math.max(...pos);
+    if (!(hi > lo)) { hi = lo * 10 || 1; }
+    tf = v => v > 0 ? (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) : 0;
+  } else {
+    [lo, hi] = M.range; tf = v => (v - lo) / (hi - lo);
+  }
+  const pal = PALETTES[M.kind];
+  // which buildings each region specialises in (largest share of world capacity vs population share)
+  const worldCap = {}, worldPop = S.map.regions.reduce((a, r) => a + r.population_m, 0);
+  for (const r of S.map.regions) for (const [b, c] of Object.entries(r.capacity)) worldCap[b] = (worldCap[b] || 0) + c;
+  for (const r of S.map.regions) {
+    const g = document.querySelector(`.region[data-r="${r.region}"]`);
+    if (!g) continue;
+    const v = r.metrics ? r.metrics[S.metric] : null;
+    g.querySelectorAll('path.land').forEach(p => p.setAttribute('fill', v == null ? '#2a3346' : mixColor(pal, tf(v))));
+    g.classList.toggle('sel', S.region === r.region);
+    g.querySelector('[data-role=name]').textContent = r.name.replace(' & North Africa', '');
+    g.querySelector('[data-role=value]').textContent = v == null ? '' : M.fmt(v);
+    g.querySelector('[data-role=pie]').innerHTML = donut([
+      { v: r.employed_m, c: '#6fb3ff' }, { v: r.unemployed_m, c: '#ff7a66' }, { v: r.agents_m, c: '#b98cff' }, { v: r.robots_m, c: '#ffc14d' }]);
+    const spec = Object.entries(r.capacity).filter(([b]) => b !== 'house')
+      .map(([b, c]) => [b, (c / worldCap[b]) / (r.population_m / worldPop)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
+    g.querySelector('[data-role=icons]').textContent = spec.map(([b]) => ICONS[b]).join(' ');
+  }
+  const stops = pal.map((c, i) => `${c} ${i * 100 / (pal.length - 1)}%`).join(',');
+  $('#legend').innerHTML = `<span>${M.fmt(lo)}</span><span class="bar" style="background:linear-gradient(90deg,${stops})"></span><span>${M.fmt(hi)}</span>`;
+}
+
+function showTip(id, e) {
+  const r = S.map && S.map.regions.find(x => x.region === id);
+  if (!r) return;
+  const m = r.metrics || {}, p = r.people;
+  const tip = $('#tooltip');
+  tip.innerHTML = `<b>${esc(r.name)}</b><table>
+    <tr><td>Population</td><td>${people(r.population_m)}</td></tr>
+    <tr><td>With / without a job</td><td>${people(r.employed_m)} / ${people(r.unemployed_m)}</td></tr>
+    <tr><td>Agents / robots</td><td>${people(r.agents_m)} / ${people(r.robots_m)}</td></tr>
+    <tr><td>Unemployment</td><td>${pct(m.unemployment_rate)}</td></tr>
+    <tr><td>GDP per person</td><td>${num(m.gdp_per_capita)} /wk</td></tr>
+    <tr><td>Wellbeing</td><td>${f2(m.wellbeing)}</td></tr></table>
+    <div class="muted" style="margin-top:4px">Click to open</div>`;
+  const box = $('#mapWrap').getBoundingClientRect();
+  let x = e.clientX - box.left + 14, y = e.clientY - box.top + 14;
+  if (x > box.width - 220) x -= 240;
+  if (y > box.height - 160) y -= 170;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  tip.classList.remove('hidden');
+}
+
+function buildChips() {
+  $('#metricChips').innerHTML = Object.entries(METRICS).map(([k, m]) =>
+    `<button data-m="${k}" class="${k === S.metric ? 'on' : ''}">${m.label}</button>`).join('');
+  $('#metricChips').querySelectorAll('button').forEach(b => b.onclick = () => {
+    S.metric = b.dataset.m; buildChips(); renderMap();
+  });
+}
+
+// ---------------------------------------------------------------- side panel
+function selectRegion(id) {
+  S.region = id;
+  const r = id && S.map ? S.map.regions.find(x => x.region === id) : null;
+  $('#sideTitle').textContent = r ? r.name : 'World';
+  $('#sideEyebrow').textContent = r ? 'Region' : 'Overview';
+  $('#worldBtn').classList.toggle('hidden', !id);
+  renderMap();
+  refreshTab(true);
+}
+
+function setTab(t) {
+  S.tab = t;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+  refreshTab(true);
+}
+
+let tabBusy = false, tabAgain = false;
+async function refreshTab(force) {
+  if (tabBusy) { tabAgain = true; return; }
+  tabBusy = true;
+  try {
+    const fn = TABS[S.tab];
+    const html = await fn(force);
+    if (html !== undefined) {
+      const body = $('#tabBody'), st = body.scrollTop;
+      body.innerHTML = html;
+      body.scrollTop = force ? 0 : st;
+      (AFTER[S.tab] || (() => {}))();
+    }
+  } catch (e) { console.error(e); }
+  tabBusy = false;
+  if (tabAgain) { tabAgain = false; refreshTab(); }
+}
+
+const tile = (label, value, change, good) => {
+  let ch = '';
+  if (change != null && change !== 0 && isFinite(change)) {
+    const cls = (change > 0) === good ? 'up' : 'down';
+    ch = `<em class="${good == null ? 'muted' : cls}">${change > 0 ? '▲' : '▼'}</em>`;
+  }
+  return `<div class="tile"><small>${label}</small><b>${value}</b>${ch}</div>`;
+};
+const hbar = (label, segs, total, numTxt) => `<div class="hbar"><span>${label}</span><div class="track">${
+  segs.map(s => `<span title="${esc(s.t || '')}" style="width:${total ? 100 * s.v / total : 0}%;background:${s.c}"></span>`).join('')}</div><span class="num">${numTxt}</span></div>`;
+
+async function getDetail() {
+  if (!S.region) return null;
+  S.detail = await api(`/api/state/regions/${S.region}`);
+  return S.detail;
+}
+
+const TABS = {
+  async overview() {
+    if (!S.region) {
+      const o = await api('/api/state/overview');
+      if (!o.metrics || !Object.keys(o.metrics).length) return `<p class="summary">${esc(o.summary)}</p><p class="muted">Press ▶ or +1w to start. Click a region on the map to inspect it.</p>`;
+      const m = o.metrics;
+      const regs = S.map.regions.filter(r => r.metrics).slice().sort((a, b) => b.metrics.automated_share - a.metrics.automated_share);
+      const maxA = Math.max(...regs.map(r => r.metrics.automated_share), 1e-9);
+      return `<p class="summary">${esc(o.summary)}</p>
+        <div class="tiles">
+          ${tile('Agents', people(m.agents.value), m.agents.change_1y, null)}
+          ${tile('Robots', people(m.robots.value), m.robots.change_1y, null)}
+          ${tile('Automation / worker', f2(m.automated_share.value), m.automated_share.change_1y, null)}
+          ${tile('Unemployment', pct(m.unemployment_rate.value), m.unemployment_rate.change_1y, false)}
+          ${tile('GDP / week', num(m.gdp.value) + ' bn', m.gdp.change_1y, true)}
+          ${tile('Wellbeing', f2(m.wellbeing.value), m.wellbeing.change_1y, true)}
+          ${tile('Wage share', pct(m.wage_share.value), m.wage_share.change_1y, true)}
+          ${tile("Owners' share", pct(m.owner_income_share.value), m.owner_income_share.change_1y, false)}
+          ${tile('Prices (2026=1)', f2(m.cpi.value), m.cpi.change_1y, null)}
+          ${tile('Inflation / yr', (m.inflation.value >= 0 ? '+' : '') + pct(m.inflation.value), null, null)}
+        </div>
+        <h4>Automation race</h4>
+        ${regs.map(r => hbar(`<a href="#" data-sel="${r.region}" style="display:inline">${esc(r.name.replace(' & North Africa', ''))}</a>`,
+          [{ v: r.metrics.automated_share, c: 'linear-gradient(90deg,#6a5bc0,#d2a8ff)' }], maxA, f2(r.metrics.automated_share))).join('')}
+        <p class="muted" style="font-size:12px">Agents + robots per human worker. Above 1 means machines outnumber the human workforce.</p>
+        <h4>Technology</h4>
+        <div class="tiles">
+          ${tile('Agent tech', f2(o.tech.agent))}${tile('Robot tech', f2(o.tech.robot))}${tile('Production tech', f2(o.tech.production))}
+          ${tile('Agents can do', pct(o.capability.agents) + ' of knowledge work')}${tile('Robots can do', pct(o.capability.robots) + ' of manual work')}
+        </div>`;
+    }
+    const d = await getDetail();
+    const m = d.overview || {};
+    const L = d.labor, g = d.government;
+    let labor = '';
+    if (L.knowledge) {
+      const k = L.knowledge, mm = L.manual;
+      const kt = k.agents_jobs_m + k.humans_available_m, mt = mm.robots_jobs_m + mm.humans_available_m;
+      labor = `<h4>Jobs (millions of worker-equivalents)</h4>
+        ${hbar('Knowledge work', [{ v: k.agents_jobs_m, c: 'var(--agent)', t: 'agents' }, { v: k.humans_employed_m, c: 'var(--human)', t: 'humans employed' },
+          { v: Math.max(0, k.humans_available_m - k.humans_employed_m), c: 'var(--unemp)', t: 'humans without work' }], kt, num(k.demand_jobs_m))}
+        ${hbar('Manual work', [{ v: mm.robots_jobs_m, c: 'var(--robot)', t: 'robots' }, { v: mm.humans_employed_m, c: 'var(--human)', t: 'humans employed' },
+          { v: Math.max(0, mm.humans_available_m - mm.humans_employed_m), c: 'var(--unemp)', t: 'humans without work' }], mt, num(mm.demand_jobs_m))}
+        <div class="keyrow"><span><i style="background:var(--agent)"></i>agents</span><span><i style="background:var(--robot)"></i>robots</span><span><i style="background:var(--human)"></i>humans employed</span><span><i style="background:var(--unemp)"></i>being laid off</span></div>
+        <div class="tiles" style="margin-top:8px">
+          ${tile('Knowledge wage /wk', num(k.wage_per_week), k.wage_index - 1, true)}
+          ${tile('Manual wage /wk', num(mm.wage_per_week), mm.wage_index - 1, true)}
+          ${tile('Wage index K / M', f2(k.wage_index) + ' / ' + f2(mm.wage_index))}
+        </div>`;
+    }
+    const val = (k, f) => m[k] ? f(m[k].value) : '–';
+    const chg = k => m[k] ? m[k].change_1y : null;
+    return `<p class="summary">${esc(d.summary)}</p>
+      <div class="tiles">
+        ${tile('Population', people(d.population_m))}
+        ${tile('Unemployment', val('unemployment_rate', pct), chg('unemployment_rate'), false)}
+        ${tile('Automation / worker', val('automated_share', f2), chg('automated_share'), null)}
+        ${tile('GDP / person / wk', val('gdp_per_capita', num), chg('gdp_per_capita'), true)}
+        ${tile('Wellbeing', val('wellbeing', f2), chg('wellbeing'), true)}
+        ${tile('Discontent', val('discontent', f2), chg('discontent'), false)}
+      </div>
+      ${labor}
+      <h4>Government</h4>
+      <div class="tiles">
+        ${tile('Revenue / wk', num(g.revenue_week) + ' bn')}${tile('Transfers / wk', num(g.transfers_week) + ' bn')}
+        ${tile(g.balance_cash >= 0 ? 'Cash' : 'Debt', num(Math.abs(g.balance_cash)) + ' bn')}
+      </div>`;
+  },
+
+  async pops() { return popsTab(); },
+
+  async industry() {
+    if (!S.region) return `<p class="muted">Select a region on the map to see its industries.</p>` + await worldIndustry();
+    const d = await getDetail();
+    const maxCap = Math.max(...d.industries.filter(i => i.building !== 'house').map(i => i.capacity));
+    const card = i => {
+      const util = i.utilization || 0;
+      const out = i.outputs;
+      const m = out.length === 1 && out[0].margin != null ? out[0] : null;
+      const mixColors = ['#6fb3ff', '#b98cff', '#5fd08a', '#ffc14d', '#ff7a66'];
+      return `<div class="ind">
+        <div class="ih"><span class="icon">${ICONS[i.building]}</span><div><b>${BUILDING_NAMES[i.building]}</b>
+          <small>${out.map(o => pretty(o.good)).join(', ')}</small></div></div>
+        <div class="meter" style="margin-top:6px" title="capacity relative to the region's largest industry"><span style="width:${i.building === 'house' ? 100 : 100 * i.capacity / maxCap}%;background:var(--accent)"></span></div>
+        <div class="rows">
+          <span>Capacity /wk</span><span>${num(i.capacity)}${i.capacity_change_1y != null ? ` <em class="${i.capacity_change_1y >= 0 ? 'up' : 'down'}" style="font-style:normal">${i.capacity_change_1y >= 0 ? '+' : ''}${(100 * i.capacity_change_1y).toFixed(0)}%</em>` : ''}</span>
+          <span>Utilization</span><span>${pct(util)}</span>
+          <span>Jobs K / M</span><span>${people(i.knowledge_jobs_m)} / ${people(i.manual_jobs_m)}</span>
+          ${m ? `<span>Margin (normal)</span><span class="${m.margin >= m.normal_margin ? 'up' : 'down'}">${pct(m.margin)} <span class="muted">(${pct(m.normal_margin)})</span></span>` : ''}
+        </div>
+        ${out.length > 1 ? `<div class="mixbar">${out.map((o, k) => `<span title="${pretty(o.good)} ${pct(o.mix)}" style="width:${100 * o.mix}%;background:${mixColors[k % 5]}"></span>`).join('')}</div>
+          <div class="keyrow">${out.map((o, k) => `<span><i style="background:${mixColors[k % 5]}"></i>${pretty(o.good)}</span>`).join('')}</div>` : ''}
+      </div>`;
+    };
+    return `<p class="summary">Output capacity is in billions of credits per week at 2026 prices. Jobs are millions of worker-equivalents (humans, agents and robots).</p>
+      <div class="indGrid">${d.industries.map(card).join('')}</div>`;
+  },
+
+  async charts() {
+    const ms = [...new Set(CHARTS.flatMap(ch => ch.series.map(x => x.m)))];
+    const h = await api(`/api/history/multi?metrics=${ms.join(',')}&points=160${S.region ? '&region=' + S.region : ''}`);
+    if (!h.dates.length) return `<p class="muted">No history yet. Run the simulation for a while.</p>`;
+    S.charts = h;
+    return CHARTS.map((c, i) => `<div class="chartBox"><div class="ct">${c.title}</div>
+      <div class="cl">${c.series.map(s => `<span><i style="background:${s.c}"></i>${s.n}</span>`).join('')}</div>
+      <svg class="chart" data-chart="${i}" viewBox="0 0 440 150" preserveAspectRatio="none"></svg></div>`).join('');
+  },
+
+  async markets() {
+    const mk = await api('/api/state/markets');
+    const reg = S.region;
+    const rows = mk.goods.map(g => {
+      const price = g.price != null ? g.price : (reg ? g.price_by_region[reg] : avg(Object.values(g.price_by_region)));
+      const ratio = g.supply ? g.demand / g.supply : 1;
+      const w = Math.min(100, 50 * ratio);
+      const col = ratio > 1.02 ? 'var(--bad)' : ratio < 0.95 ? 'var(--warn)' : 'var(--good)';
+      return `<tr><td>${pretty(g.good)} <span class="muted" style="font-size:11px">${g.scope === 'global' ? '🌐' : '📍'}</span></td>
+        <td>${f3(price)}</td><td>${num(g.supply)}</td><td>${num(g.demand)}</td>
+        <td style="width:90px"><div class="meter"><span style="width:${w}%;background:${col}"></span></div></td></tr>`;
+    }).join('');
+    return `<p class="summary">${esc(mk.summary)}</p>
+      <table class="t"><tr><th>Good</th><th>Price${reg ? '' : ' (avg)'}</th><th>Supply</th><th>Demand</th><th>Demand / supply</th></tr>${rows}</table>
+      <p class="muted" style="font-size:12px">Prices: 2026 = 1. 🌐 one world market (importers pay a distance surcharge), 📍 one market per region${reg ? ', showing the selected region' : ', showing the average'}. Supply and demand are in bn units per week. Bar at the middle = balanced.</p>`;
+  },
+
+  async policy() {
+    const ls = await api('/api/levers');
+    S.levers = ls;
+    const reg = S.region;
+    const regName = reg ? S.map.regions.find(r => r.region === reg).name : null;
+    const rows = ls.flatMap(l => (l.keys || [null]).map(k => {
+      const gv = k ? l.global[k] : l.global;
+      const ov = reg && l.overrides[reg] != null ? (k ? l.overrides[reg][k] : l.overrides[reg]) : undefined;
+      return `<div class="lever" title="${esc(l.description)}">
+        <div class="ln"><b>${pretty(l.lever)}${k ? ' · ' + pretty(k) : ''}</b><small>${esc(l.unit)}, ${l.min}–${l.max}</small></div>
+        <input type="number" step="0.01" min="${l.min}" max="${l.max}" value="${gv}" data-l="${l.lever}" data-k="${k || ''}">
+        ${reg ? `<input type="number" step="0.01" min="${l.min}" max="${l.max}" value="${ov ?? ''}" placeholder="${gv}" class="${ov != null ? 'ovr' : ''}" data-l="${l.lever}" data-k="${k || ''}" data-r="${reg}">
+          <button class="ghost small" title="remove override" data-clear="${l.lever}|${k || ''}" ${ov == null ? 'disabled style="opacity:.3"' : ''}>✕</button>` : '<span></span><span></span>'}
+      </div>`;
+    })).join('');
+    return `<p class="summary">Levers apply worldwide. ${reg ? `Values in the second column override them for ${esc(regName)} only.` : 'Select a region on the map to set regional overrides.'} Changes take effect at the next week.</p>
+      <div class="leverHead"><span>Lever</span><span style="text-align:right">World</span><span style="text-align:right">${reg ? 'Region' : ''}</span><span></span></div>${rows}`;
+  },
+
+  async events() {
+    const ev = await api('/api/events?limit=500');
+    const reg = S.region;
+    const list = ev.filter(e => !reg || e.region === reg || e.region == null).reverse();
+    const colors = { automation_share: 'var(--agent)', unemployment_high: 'var(--unemp)', wellbeing_low: 'var(--warn)', debt_high: 'var(--warn)', wage_collapse: 'var(--bad)', manual_wage_collapse: 'var(--bad)' };
+    if (!list.length) return `<p class="muted">No events yet${reg ? ' for this region' : ''}.</p>`;
+    return list.map(e => `<div class="event"><span>${e.date}</span><div><i class="dot" style="background:${colors[e.id] || 'var(--accent)'}"></i>${esc(e.message)}</div></div>`).join('');
+  },
+};
+
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+
+async function worldPops() {
+  const rows = S.map.regions;
+  const mx = Math.max(...rows.map(r => r.population_m));
+  return `<h4>Humans by region</h4>
+    ${rows.map(r => {
+      const p = r.people;
+      return hbar(`<a href="#" data-sel="${r.region}" style="display:inline">${esc(r.name.replace(' & North Africa', ''))}</a>`,
+        HUMAN_POPS.map(k => ({ v: p[k], c: POP_COLORS[k], t: POP_NAMES[k] })), mx, people(r.population_m));
+    }).join('')}
+    <div class="keyrow">${HUMAN_POPS.map(k => `<span><i style="background:${POP_COLORS[k]}"></i>${POP_NAMES[k]}</span>`).join('')}</div>
+    <h4>Agents and robots by owner region</h4>
+    ${(() => { const m2 = Math.max(...rows.map(r => r.agents_m + r.robots_m), 1e-9); return rows.map(r => hbar(esc(r.name.replace(' & North Africa', '')),
+      [{ v: r.agents_m, c: 'var(--agent)', t: 'agents' }, { v: r.robots_m, c: 'var(--robot)', t: 'robots' }], m2, people(r.agents_m + r.robots_m))).join(''); })()}`;
+}
+
+async function worldIndustry() {
+  const rows = S.map.regions;
+  const bs = Object.keys(rows[0].capacity).filter(b => b !== 'house');
+  const colors = ['#6fb3ff', '#3f7fd0', '#5fd08a', '#ffc14d', '#ff7a66', '#b98cff', '#e083c6'];
+  return `<h4>Where things are made (share of world capacity)</h4>
+    ${bs.map(b => {
+      const tot = rows.reduce((a, r) => a + r.capacity[b], 0);
+      return hbar(`${ICONS[b]} ${BUILDING_NAMES[b]}`, rows.map((r, i) => ({ v: r.capacity[b], c: colors[i], t: r.name })), tot, num(tot));
+    }).join('')}
+    <div class="keyrow">${rows.map((r, i) => `<span><i style="background:${colors[i]}"></i>${esc(r.name.replace(' & North Africa', ''))}</span>`).join('')}</div>`;
+}
+
+// ---------------------------------------------------------------- charts
+const CHARTS = [
+  { title: 'People and machines (log scale)', log: true, fmt: people, series: [
+    { m: 'knowledge_workers', n: 'knowledge workers', c: '#6fb3ff' }, { m: 'manual_workers', n: 'manual workers', c: '#3f7fd0' },
+    { m: 'unemployed', n: 'without a job', c: '#ff7a66' }, { m: 'agents', n: 'agents', c: '#b98cff' }, { m: 'robots', n: 'robots', c: '#ffc14d' }] },
+  { title: 'Employment rate', fmt: pct, series: [{ m: 'employment_rate.knowledge_workers', n: 'knowledge workers', c: '#6fb3ff' },
+    { m: 'employment_rate.manual_workers', n: 'manual workers', c: '#3f7fd0' }, { m: 'unemployment_rate', n: 'unemployment (all)', c: '#ff7a66' }] },
+  { title: 'Wages (2026 = 1)', fmt: f2, series: [{ m: 'knowledge_wage_index', n: 'knowledge', c: '#6fb3ff' }, { m: 'manual_wage_index', n: 'manual', c: '#3f7fd0' }] },
+  { title: 'GDP (bn credits / week)', fmt: num, series: [{ m: 'gdp', n: 'GDP', c: '#5ab0ff' }, ] },
+  { title: 'Income shares', fmt: pct, series: [{ m: 'wage_share', n: 'wages', c: '#6fb3ff' }, { m: 'owner_income_share', n: 'owners', c: '#5fd08a' }] },
+  { title: 'Wellbeing by pop', fmt: f2, series: [{ m: 'wellbeing.capitalists', n: 'owners', c: '#5fd08a' }, { m: 'wellbeing.knowledge_workers', n: 'knowledge', c: '#6fb3ff' },
+    { m: 'wellbeing.manual_workers', n: 'manual', c: '#3f7fd0' }] },
+  { title: 'Share of work done by machines', fmt: pct, series: [{ m: 'agent_work_share', n: 'knowledge work by agents', c: '#b98cff' },
+    { m: 'robot_work_share', n: 'manual work by robots', c: '#ffc14d' }] },
+  { title: 'Prices (2026 = 1, log scale)', log: true, fmt: f2, series: [{ m: 'cpi', n: 'consumer prices', c: '#ffffff' },
+    { m: 'price.food', n: 'food', c: '#5fd08a' }, { m: 'price.housing', n: 'housing', c: '#e083c6' }, { m: 'price.services', n: 'services', c: '#6fb3ff' },
+    { m: 'price.electronics', n: 'electronics', c: '#ffc14d' }, { m: 'price.compute', n: 'compute', c: '#b98cff' }] },
+  { title: 'Inflation (yearly; below 0 = deflation)', fmt: v => (v >= 0 ? '+' : '') + (100 * v).toFixed(0) + '%', zero: true,
+    series: [{ m: 'inflation', n: 'consumer prices vs. a year ago', c: '#ffc14d' }] },
+];
+
+function drawChart(svg, cfg, h) {
+  const W = 440, H = 150, L = 44, B = 18, T = 6, Rm = 6;
+  const all = cfg.series.flatMap(s => (h.series[s.m] || []).filter(v => v != null && (!cfg.log || v > 0)));
+  if (!all.length) { svg.innerHTML = ''; return; }
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (!cfg.log) { if (lo > 0 && lo < hi * 0.6) lo = 0; if (cfg.zero) { lo = Math.min(lo, 0); hi = Math.max(hi, 0); } }
+  if (hi === lo) { hi = hi * 1.1 + 1e-9; lo = lo * 0.9; }
+  const ty = cfg.log ? v => Math.log10(v) : v => v;
+  const yl = ty(lo), yh = ty(hi);
+  const n = h.dates.length;
+  const X = i => L + (W - L - Rm) * (n === 1 ? 0.5 : i / (n - 1));
+  const Y = v => T + (H - T - B) * (1 - (ty(v) - yl) / (yh - yl || 1));
+  let g = '';
+  const ticks = cfg.log ? logTicks(lo, hi) : [0, 1, 2, 3].map(k => lo + (hi - lo) * k / 3);
+  for (const t of ticks) g += `<line x1="${L}" x2="${W - Rm}" y1="${Y(t)}" y2="${Y(t)}" stroke="#263041" stroke-width="1"/><text x="${L - 4}" y="${Y(t) + 3}" text-anchor="end" font-size="10" fill="#8b96a8">${cfg.fmt(t)}</text>`;
+  let lastYear = null;
+  const span = (Number(h.dates[n - 1].slice(0, 4)) - Number(h.dates[0].slice(0, 4)));
+  const every = span > 12 ? 5 : span > 5 ? 2 : 1;
+  h.dates.forEach((d, i) => {
+    const y = Number(d.slice(0, 4));
+    if (y !== lastYear && y % every === 0 && (lastYear !== null || i === 0)) g += `<text x="${X(i)}" y="${H - 4}" text-anchor="middle" font-size="10" fill="#8b96a8">${y}</text>`;
+    lastYear = y;
+  });
+  if (cfg.zero && lo < 0 && hi > 0) g += `<line x1="${L}" x2="${W - Rm}" y1="${Y(0)}" y2="${Y(0)}" stroke="#8b96a8" stroke-width="1" stroke-dasharray="3 3"/>`;
+  for (const s of cfg.series) {
+    const vals = h.series[s.m] || [];
+    const pts = vals.map((v, i) => v == null || (cfg.log && v <= 0) ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean);
+    if (pts.length) g += `<polyline points="${pts.join(' ')}" fill="none" stroke="${s.c}" stroke-width="2" vector-effect="non-scaling-stroke"/>`;
+  }
+  svg.innerHTML = g;
+}
+function logTicks(lo, hi) {
+  const out = [];
+  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++) { const v = 10 ** e; if (v >= lo * 0.999 && v <= hi * 1.001) out.push(v); }
+  if (out.length < 2) return [lo, hi];
+  return out;
+}
+
+const AFTER = {
+  pops() { drawPopCharts(); },
+  charts() { document.querySelectorAll('svg[data-chart]').forEach(svg => drawChart(svg, CHARTS[Number(svg.dataset.chart)], S.charts)); },
+  policy() {
+    document.querySelectorAll('#tabBody .lever input').forEach(inp => inp.addEventListener('change', async () => {
+      const ch = { lever: inp.dataset.l, value: inp.value === '' ? null : Number(inp.value) };
+      if (inp.dataset.k) ch.key = inp.dataset.k;
+      if (inp.dataset.r) ch.region = inp.dataset.r;
+      if (ch.value === null && !ch.region) return;
+      try { await api('/api/levers', { changes: [ch] }); toast(`${pretty(ch.lever)}${ch.key ? ' · ' + pretty(ch.key) : ''} ${ch.region ? '(' + ch.region.replace('_', ' ') + ')' : ''} → ${ch.value ?? 'world value'}`); }
+      catch { /* toast shown */ }
+      refreshTab();
+    }));
+    document.querySelectorAll('#tabBody [data-clear]').forEach(b => b.onclick = async () => {
+      const [lever, key] = b.dataset.clear.split('|');
+      const ch = { lever, value: null, region: S.region };
+      if (key) ch.key = key;
+      await api('/api/levers', { changes: [ch] });
+      refreshTab();
+    });
+  },
+};
+
+// links inside the panel that select a region
+$('#tabBody').addEventListener('mouseover', e => {
+  const pp = e.target.closest('[data-pop]');
+  document.querySelectorAll('#tabBody [data-pop]').forEach(el => el.classList.toggle('hot', !!pp && el.dataset.pop === pp.dataset.pop));
+});
+$('#tabBody').addEventListener('click', e => {
+  const pp = e.target.closest('[data-pop]');
+  if (pp) { S.pop = pp.dataset.pop; refreshTab(true); return; }
+  if (e.target.closest('[data-popback]')) { S.pop = null; refreshTab(true); return; }
+  const a = e.target.closest('[data-sel]');
+  if (a) { e.preventDefault(); selectRegion(a.dataset.sel); }
+});
+
+// ---------------------------------------------------------------- refresh loop
+let mapBusy = false;
+async function refreshMap() {
+  if (mapBusy) return;
+  mapBusy = true;
+  try { S.map = await api('/api/state/map'); renderMap(); renderKpis(); } catch (e) { console.error(e); }
+  mapBusy = false;
+}
+let pendingRefresh = null;
+function scheduleRefresh() {
+  if (pendingRefresh) return;
+  const delay = S.tab === 'charts' || (S.tab === 'pops' && S.pop) ? 1500 : 500;
+  pendingRefresh = setTimeout(async () => { pendingRefresh = null; await refreshMap(); refreshTab(); }, delay);
+}
+
+function connect() {
+  const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
+  ws.onmessage = ev => {
+    const m = JSON.parse(ev.data);
+    if (m.running !== undefined) showTime(m); else if (m.date) { $('#date').textContent = m.date; }
+    if (m.type === 'new_game' || m.type === 'loaded') { refreshMap().then(() => refreshTab(true)); return; }
+    if (m.type === 'tick' && m.new_events && m.new_events.length) toast(m.new_events[m.new_events.length - 1].message);
+    scheduleRefresh();
+  };
+  ws.onclose = () => setTimeout(connect, 2000);
+}
+
+// ---------------------------------------------------------------- controls & menu
+function bindControls() {
+  $('#speeds').innerHTML = [1, 2, 3, 4, 5].map(s => `<button data-s="${s}" title="${['1 s', '0.5 s', '0.25 s', '0.1 s', 'max'][s - 1]} per week">${'›'.repeat(s)}</button>`).join('');
+  document.querySelectorAll('#speeds button').forEach(b => b.onclick = () => api('/api/time', { action: 'speed', value: Number(b.dataset.s) }).then(showTime));
+  const toggle = () => api('/api/time', { action: S.time && S.time.running ? 'pause' : 'resume' }).then(showTime);
+  $('#play').onclick = toggle;
+  $('#step').onclick = () => api('/api/time', { action: 'advance', value: 1 }).then(showTime);
+  $('#step52').onclick = () => api('/api/time', { action: 'advance', value: 52 }).then(showTime);
+  document.addEventListener('keydown', e => {
+    if (e.target.tagName === 'INPUT') return;
+    if (e.code === 'Space') { e.preventDefault(); toggle(); }
+    if (e.key === 'Escape') { $('#modal').classList.add('hidden'); selectRegion(null); }
+  });
+  document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+  $('#worldBtn').onclick = () => selectRegion(null);
+
+  $('#menuBtn').onclick = openMenu;
+  $('#closeModal').onclick = () => $('#modal').classList.add('hidden');
+  $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') $('#modal').classList.add('hidden'); });
+  $('#newGame').onclick = async () => {
+    if (!confirm('Restart the simulation from 2026? Unsaved progress is lost.')) return;
+    $('#menuMsg').textContent = 'Starting a new game…';
+    await api('/api/new', { seed: Number($('#seed').value) || 1 });
+    $('#menuMsg').textContent = '';
+    $('#modal').classList.add('hidden');
+    selectRegion(null);
+    toast('New game started');
+  };
+  $('#saveBtn').onclick = async () => {
+    const name = $('#saveName').value.trim() || ('save-' + (S.time ? S.time.date : 'game'));
+    await api('/api/save', { name });
+    toast(`Saved as "${name}"`);
+    loadSaves();
+  };
+}
+async function openMenu() {
+  $('#modal').classList.remove('hidden');
+  loadSaves();
+}
+async function loadSaves() {
+  const saves = await api('/api/saves');
+  $('#saveList').innerHTML = saves.length ? saves.map(s => `<button data-load="${esc(s.name)}"><span>${esc(s.name)}</span><span class="muted">${new Date(s.modified * 1000).toLocaleString()}</span></button>`).join('')
+    : '<span class="muted">No saves yet.</span>';
+  $('#saveList').querySelectorAll('[data-load]').forEach(b => b.onclick = async () => {
+    await api('/api/load', { name: b.dataset.load });
+    $('#modal').classList.add('hidden');
+    toast(`Loaded "${b.dataset.load}"`);
+  });
+}
+
+// ---------------------------------------------------------------- population: treemap, pop list, pop detail
+const HUMAN_POPS = ['capitalists', 'knowledge_workers', 'manual_workers'];
+const MIN_TILE = 0.035;   // every pop gets at least this share of the treemap so small pops stay clickable
+
+function squarify(items, x, y, w, h) {
+  const out = [];
+  let rest = items.filter(it => it.a > 0).sort((p, q) => q.a - p.a);
+  while (rest.length) {
+    const short = Math.min(w, h);
+    const worst = row => {
+      const s = row.reduce((t, r) => t + r.a, 0), mx = Math.max(...row.map(r => r.a)), mn = Math.min(...row.map(r => r.a));
+      return Math.max(short * short * mx / (s * s), s * s / (short * short * mn));
+    };
+    const row = [rest[0]];
+    let i = 1;
+    while (i < rest.length && worst([...row, rest[i]]) <= worst(row)) row.push(rest[i++]);
+    const s = row.reduce((t, r) => t + r.a, 0);
+    if (w >= h) { const cw = s / h; let cy = y; for (const r of row) { const rh = r.a / cw; out.push({ ...r, x, y: cy, w: cw, h: rh }); cy += rh; } x += cw; w -= cw; }
+    else { const ch = s / w; let cx = x; for (const r of row) { const rw = r.a / ch; out.push({ ...r, x: cx, y, w: rw, h: ch }); cx += rw; } y += ch; h -= ch; }
+    rest = rest.slice(i);
+  }
+  return out;
+}
+
+function treemap(d) {
+  const W = Math.max(280, $('#tabBody').clientWidth - 30), H = 230;
+  const total = d.pops.reduce((t, p) => t + p.people_m, 0) || 1;
+  const sized = d.pops.map(p => ({ pop: p, v: p.people_m > 0 ? Math.max(p.people_m / total, MIN_TILE) : 0 }));
+  const vt = sized.reduce((t, s) => t + s.v, 0);
+  const groups = [['Humans', sized.filter(s => s.pop.kind === 'human')], ['Machines', sized.filter(s => s.pop.kind !== 'human')]]
+    .map(([name, items]) => ({ name, items, a: items.reduce((t, s) => t + s.v, 0) / vt * W * H }));
+  let html = '';
+  for (const g of squarify(groups, 0, 0, W, H)) {
+    const tiles = squarify(g.items.map(s => ({ ...s, a: s.v / vt * W * H })), g.x, g.y, g.w, g.h);
+    for (const t of tiles) {
+      const p = t.pop, big = t.w > 74 && t.h > 34;
+      html += `<div class="tm" data-pop="${p.pop}" title="${esc(p.label)}: ${people(p.people_m)} (${pct(p.share)})"
+        style="left:${100 * t.x / W}%;top:${100 * t.y / H}%;width:${100 * t.w / W}%;height:${100 * t.h / H}%;background:${POP_COLORS[p.pop]}">
+        ${big ? `${esc(p.label)}<small>${pct(p.share)}</small>` : ''}</div>`;
+    }
+    if (g.w > 60) html += `<div class="grp" style="left:${100 * g.x / W}%;top:${100 * g.y / H}%">${g.name}</div>`;
+  }
+  return `<div class="treemap">${html}</div>`;
+}
+
+function popList(d) {
+  const row = p => `<div class="pr" data-pop="${p.pop}"><i style="background:${POP_COLORS[p.pop]}"></i><b>${esc(p.label)}</b>
+    <span class="pc">${pct(p.share)}</span><span class="pn">${people(p.people_m)}</span><span class="chev">›</span></div>`;
+  const by = kind => d.pops.filter(p => kind ? p.kind === 'human' : p.kind !== 'human').sort((a, b) => b.people_m - a.people_m).map(row).join('');
+  return `<div class="popList"><div class="sep">Humans · ${people(d.humans_m)}</div>${by(true)}
+    <div class="sep">Machines · ${people(d.population_m - d.humans_m)}</div>${by(false)}</div>`;
+}
+
+async function popsTab() {
+  const d = await api(`/api/state/pops${S.region ? '?region=' + S.region : ''}`);
+  S.popsData = d;
+  if (S.pop) {
+    const rec = d.pops.find(p => p.pop === S.pop);
+    if (rec) return popDetail(rec, d);
+    S.pop = null;
+  }
+  return `<h4>Population · ${people(d.population_m)}</h4>${treemap(d)}${popList(d)}
+    <p class="muted" style="font-size:12px">Agents and robots are counted per unit, where their owners live. One agent does
+    ${f2(d.pops.find(p => p.pop === 'agents').machine.worker_equivalent)} of a knowledge worker's job, one robot
+    ${f2(d.pops.find(p => p.pop === 'robots').machine.worker_equivalent)} of a manual worker's. Small pops get a minimum tile size; the list shows real shares. Click a pop for details.</p>
+    ${S.region ? '' : await worldPops()}`;
+}
+
+function popDetail(p, d) {
+  const human = p.kind === 'human', m = p.machine || {};
+  const per = human ? 'person' : p.kind;
+  let h = `<div class="popHead" style="--c:${POP_COLORS[p.pop]}"><button class="ghost small" data-popback>← All pops</button>
+    <div class="sw"></div><div><div class="pt">${esc(p.label)}</div>
+    <div class="muted">${people(p.people_m)} · ${pct(p.share)} of ${esc(d.name)}'s population</div></div></div>`;
+  if (!d.details_available) h += `<p class="muted">Income and spending details appear after the next simulated week.</p>`;
+  const tiles = human ? [
+    tile(`Income / ${per} / wk`, num(p.income_per_person_week)), tile(`Spending / ${per} / wk`, num(p.spending_per_person_week)),
+    tile('Wellbeing', f2(p.wellbeing)), tile(`Savings / ${per}`, num(p.savings_per_person)),
+    p.investment_per_person_week != null ? tile(`Invests / ${per} / wk`, num(p.investment_per_person_week)) : '',
+    p.employment_rate != null ? tile('Have a job', pct(p.employment_rate)) : '',
+    p.with_job_m != null ? tile('Workers with / without job', people(p.with_job_m) + ' / ' + people(p.without_job_m)) : '',
+  ] : [
+    tile(`Earns / ${per} / wk`, num(p.income_per_person_week)), tile(`Running cost / wk`, num(p.spending_per_person_week)),
+    tile('Does of a human job', pct(m.worker_equivalent)), tile('Can do', pct(m.capability) + ' of ' + (p.pop === 'agents' ? 'knowledge' : 'manual') + ' work'),
+    m.working_here_m != null ? tile(S.region ? 'Working in this region' : 'Working', people(m.working_here_m)) : '',
+  ];
+  h += `<div class="tiles">${tiles.join('')}</div>`;
+  if (p.income) {
+    const mx = Math.max(...p.income.map(i => Math.abs(i.per_person_week || 0)), 1e-9);
+    h += `<h4>Where the money comes from (per ${per} / week)</h4><div class="flow">${p.income.map(i => `<span>${esc(i.source)}</span>
+      <div class="fb" style="width:${100 * Math.abs(i.per_person_week) / mx}%;background:${i.per_person_week >= 0 ? 'var(--good)' : 'var(--bad)'}"></div>
+      <span class="fv">${i.per_person_week >= 0 ? '' : '−'}${num(Math.abs(i.per_person_week))}</span>`).join('')}
+      <span class="tot">Net income</span><span class="tot"></span><span class="fv tot">${num(p.income_per_person_week)}</span></div>`;
+  }
+  if (p.needs) {
+    const labels = { basic: 'Basic', everyday: 'Everyday', luxury: 'Luxury', running: 'Running' };
+    h += `<h4>${human ? 'Needs met' : 'Able to run (compute available)'}</h4>${Object.entries(p.needs).map(([k, v]) => `<div class="needRow"><span>${labels[k]}</span>
+      <div class="meter"><span style="width:${100 * v}%;background:${mixColor(PALETTES.good, v)}"></span></div><span>${pct(v)}</span></div>`).join('')}`;
+    if (human) h += `<p class="muted" style="font-size:12px">Basic: food, housing, health care, energy. Everyday: clothing, household goods, electronics, services, compute. Luxury: whatever is left over, spent mostly on services and housing.</p>`;
+  }
+  if (p.goods) {
+    const mx = Math.max(...p.goods.map(g => Math.max(g.bought_per_person || 0, g.need_per_person || 0)), 1e-9);
+    h += `<h4>${human ? 'What they buy' : 'What it uses'} (units per ${per} / week)</h4>
+      <div class="goodRow muted" style="font-size:11px"><span>Good</span><span>bought · <span style="color:#fff">|</span> ${human ? 'basic + everyday need' : 'full need'}</span><span>Spent</span><span>Short</span></div>
+      ${p.goods.map(g => `<div class="goodRow"><span>${pretty(g.good)}<span class="tag">${g.tier}</span></span>
+        <div class="gb"><span style="width:${100 * (g.bought_per_person || 0) / mx}%;background:${POP_COLORS[p.pop]}"></span>${g.need_per_person ? `<em style="left:${100 * g.need_per_person / mx}%"></em>` : ''}</div>
+        <span>${num(g.spend_per_person)}</span><span class="${g.shortage > 0.005 ? 'down' : 'muted'}">${g.shortage > 0.005 ? pct(g.shortage) : '–'}</span></div>`).join('')}`;
+  }
+  if (m.note) h += `<p class="muted" style="font-size:12px">${esc(m.note)}</p>`;
+  const series = human ? [[`income_per_person.${p.pop}`, 'Income per person / week', num], [`wellbeing.${p.pop}`, 'Wellbeing', f2]] : [];
+  if (p.employment_rate != null) series.unshift([`employment_rate.${p.pop}`, 'Share with a job', pct]);
+  if (p.pop !== 'capitalists') series.unshift([p.pop, 'Headcount', people]);
+  S.popCharts = series;
+  h += series.map(([mtr, title], i) => `<div class="chartBox"><div class="ct">${title}</div><svg class="chart" data-popchart="${i}" viewBox="0 0 440 150" preserveAspectRatio="none"></svg></div>`).join('');
+  return h;
+}
+
+async function drawPopCharts() {
+  if (!S.pop || !S.popCharts || !S.popCharts.length) return;
+  const h = await api(`/api/history/multi?metrics=${S.popCharts.map(s => s[0]).join(',')}&points=160${S.region ? '&region=' + S.region : ''}`);
+  if (!h.dates.length) return;
+  document.querySelectorAll('svg[data-popchart]').forEach(svg => {
+    const [mtr, , fmt] = S.popCharts[Number(svg.dataset.popchart)];
+    drawChart(svg, { fmt, log: false, series: [{ m: mtr, c: POP_COLORS[S.pop] }] }, h);
+  });
+}
+
+
+// ---------------------------------------------------------------- boot
+(async function boot() {
+  buildMap(); buildChips(); bindControls();
+  showTime(await api('/api/time'));
+  await refreshMap();
+  refreshTab(true);
+  connect();
+})();

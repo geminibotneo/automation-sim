@@ -1,0 +1,210 @@
+"""HTTP + WebSocket API and static dashboard.
+
+Run:  .venv/bin/uvicorn server.app:app --host 0.0.0.0 --port 8080
+"""
+from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from sim import LeverError
+
+from . import views
+from .game import Game, GameError
+
+WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+game: Game | None = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global game
+    game = Game()
+    game.start_clock()
+    yield
+
+
+app = FastAPI(title="Automation Sim", version="0.1", lifespan=lifespan)
+
+
+def _region(region: str | None):
+    if region is not None and region not in game.cfg.ri:
+        raise HTTPException(404, f"unknown region '{region}'. Regions: {', '.join(game.cfg.regions)}")
+    return region
+
+
+def _err(e: Exception):
+    raise HTTPException(400, str(e))
+
+
+# ------------------------------------------------------------------ state
+@app.get("/api/state/overview")
+async def overview(region: str | None = None):
+    return views.overview(game.world, _region(region))
+
+
+@app.get("/api/state/regions")
+async def regions():
+    c = game.cfg
+    return [{"id": r, "name": n} for r, n in zip(c.regions, c.region_names)]
+
+
+@app.get("/api/state/map")
+async def map_state():
+    return views.regions_summary(game.world)
+
+
+@app.get("/api/state/regions/{region}")
+async def region_detail(region: str):
+    return views.region_detail(game.world, _region(region))
+
+
+@app.get("/api/state/pops")
+async def pops(region: str | None = None):
+    """Every pop (owners, knowledge/manual workers, agents, robots) in one record format."""
+    return views.pops(game.world, _region(region))
+
+
+@app.get("/api/state/markets")
+async def markets():
+    return views.markets(game.world)
+
+
+@app.get("/api/metrics")
+async def metrics():
+    return views.metric_list(game.world)
+
+
+@app.get("/api/history")
+async def history(metric: str, region: str | None = None, start: int = Query(0, alias="from"),
+                  end: int | None = Query(None, alias="to"), points: int = Query(200, ge=2, le=2000)):
+    try:
+        return views.history(game.world, metric, _region(region), start, end, points)
+    except KeyError:
+        raise HTTPException(404, f"unknown metric '{metric}' (see /api/metrics)")
+
+
+@app.get("/api/history/multi")
+async def history_multi(metrics: str, region: str | None = None, points: int = Query(200, ge=2, le=2000)):
+    names = [m for m in metrics.split(",") if m]
+    missing = [m for m in names if m not in game.world.history]
+    if missing and game.world.history.get("gdp"):
+        raise HTTPException(404, f"unknown metrics {missing} (see /api/metrics)")
+    names = [m for m in names if m in game.world.history]
+    return views.history_multi(game.world, names, _region(region), points)
+
+
+@app.get("/api/events")
+async def events(since: int = 0, limit: int = Query(100, ge=1, le=1000)):
+    return views.events(game.world, since, limit)
+
+
+@app.get("/api/briefing")
+async def briefing(since: int | None = None):
+    return views.briefing(game.world, since)
+
+
+@app.get("/api/rules", response_class=PlainTextResponse)
+async def rules():
+    return game.cfg.rules_text()
+
+
+# ------------------------------------------------------------------ levers
+class LeverChanges(BaseModel):
+    changes: list[dict]
+
+
+@app.get("/api/levers")
+async def get_levers():
+    return game.world.levers.describe()
+
+
+@app.post("/api/levers")
+async def set_levers(body: LeverChanges):
+    try:
+        return await game.set_levers(body.changes)
+    except (GameError, LeverError) as e:
+        _err(e)
+
+
+# ------------------------------------------------------------------ time
+class TimeAction(BaseModel):
+    action: str
+    value: int | None = None
+
+
+@app.get("/api/time")
+async def get_time():
+    return game.time_info()
+
+
+@app.post("/api/time")
+async def time_action(body: TimeAction):
+    try:
+        return await game.time_action(body.action, body.value)
+    except GameError as e:
+        _err(e)
+
+
+# ------------------------------------------------------------------ sessions
+class SaveName(BaseModel):
+    name: str
+
+
+class NewGame(BaseModel):
+    seed: int = 1
+
+
+@app.get("/api/saves")
+async def list_saves():
+    return game.list_saves()
+
+
+@app.post("/api/save")
+async def save(body: SaveName):
+    try:
+        return await game.save(body.name)
+    except GameError as e:
+        _err(e)
+
+
+@app.post("/api/load")
+async def load(body: SaveName):
+    try:
+        return await game.load(body.name)
+    except GameError as e:
+        _err(e)
+
+
+@app.post("/api/new")
+async def new_game(body: NewGame):
+    return await game.new_game(body.seed)
+
+
+# ------------------------------------------------------------------ live updates
+@app.websocket("/ws")
+async def ws(socket: WebSocket):
+    await socket.accept()
+    q = game.subscribe()
+    try:
+        await socket.send_json(game.time_info())
+        while True:
+            await socket.send_json(await q.get())
+    except WebSocketDisconnect:
+        pass
+    finally:
+        game.unsubscribe(q)
+
+
+# ------------------------------------------------------------------ dashboard
+@app.get("/")
+async def index():
+    return FileResponse(WEB_DIR / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")

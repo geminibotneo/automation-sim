@@ -1,0 +1,48 @@
+# Model parameters (adjustment speeds, behaviour). Tuning knobs.
+start_date: 2026-01-01
+end_date: 2050-12-31
+warmup_weeks: 156          # settle-in period before 2026 (tech and automation frozen)
+
+prices:
+  eta: 0.04                # goods price adjustment speed per tick
+  clip: 0.3                # max relative excess used per tick
+  min_price: 0.001
+  transport_tau: 0.03      # import surcharge per unit of distance
+wages:
+  eta: 0.02
+  clip: 0.3
+  unemployed_pressure: 1.0   # weight of jobless workers (above the 2026 rate) in labor supply for wage setting
+
+production:
+  util_lambda: 0.10        # how fast utilization moves to its target
+  supply_slope: 3.0        # utilization change per unit of margin above / below normal
+  mix_lambda: 0.03         # how fast factories change their output mix
+  mix_sigma: 0.05          # factory mix tilt per margin above / below normal
+  calibration_utilization: 0.95
+  owner_income_to_wages: 0.6   # start: owner (capital) income = 0.6 x wage bill
+
+investment:
+  # Investment is split in proportion to each option's existing capital,
+  # tilted by exp((ROI - average ROI) / roi_sigma), capped at +-max_tilt.
+  roi_sigma: 0.03
+  max_tilt: 4.0
+  roi_smoothing: 0.1      # owners react to the average of recent returns
+  seed_capital: 0.0005     # minimum weight of robots as a share of all building capital
+  rd_share: 0.06           # share of the investment budget that goes to R&D
+  rd_knowledge_share: 0.7  # R&D spending split knowledge work / compute
+
+households:
+  savings: {knowledge_workers: 0.08, manual_workers: 0.04}
+  dissave_rate: 0.02       # share of savings spent per week on top of income
+  owner_consumption: 0.30  # share of owners' net income consumed
+  owner_investment: 0.65   # share of owners' net income invested
+  owner_balance_draw: 0.02  # share of owners' cash spent per week on top of income
+  income_smoothing: 0.15
+  wellbeing_smoothing: 0.05
+
+labor:
+  layoff_rate: 0.04        # share of surplus workers who become unemployed per week
+  rehire_rate: 0.08        # share of matching vacancies filled from the unemployed per week
+  retrain_to_knowledge: 0.003
+  retrain_to_manual: 0.02
+  retrain_subsidy_boost: 3.0
