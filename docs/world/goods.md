@@ -1,0 +1,37 @@
+# Goods and markets
+
+Goods are defined in `data/goods.yaml`; see the [goods reference](../reference/goods.md) for the full list.
+
+| Goods | Market | Used for |
+|---|---|---|
+| food, energy, raw_materials, chips, compute, clothing, electronics, household_goods, machines, robot_bodies | **global**: one world price | consumption, production inputs, agent and robot running costs, investment |
+| services, health_care, housing, construction_points | **regional**: a price per region | consumption, public spending, investment (construction) |
+| knowledge_work, manual_work | a **wage** per region | labor inputs (see [Labor](labor.md)) |
+
+Agents sell knowledge work in any region from one worldwide pool, so knowledge work behaves almost like a global market even though each region has its own wage.
+
+## Who buys what, and who gets served first
+Demand for a good is the sum of households' baskets, production inputs, public spending, investment, R&D compute, and agent and robot running costs.
+
+**Producers get their inputs first.** Households, the government, investment and machine upkeep share whatever is left. A surge in household demand therefore leaves shoppers short instead of shutting factories down ([decision 14](../design/decisions.md)). Unsold output is lost: there are no inventories.
+
+## Prices
+Each week every price moves towards balancing its market:
+
+```
+p ← p · (1 + 0.04 · clip((D − S) / S, −0.3, +0.3))
+```
+
+per world market (global goods) or per region (regional goods). The speed and the clip are in `data/params.yaml` (`prices.eta`, `prices.clip`).
+
+## Import surcharge
+Buyers of a global good pay
+
+```
+p · (1 + 0.03 · import share · average distance)
+```
+
+where the import share is how much of the region's demand it doesn't produce itself, and the distance comes from `data/regions.yaml`. The surcharge is income for the importing region's owners (logistics), so no money disappears ([decision 7](../design/decisions.md)).
+
+## Consumer prices and inflation
+`cpi` is the price of the basic and everyday basket against 2026 (1.0 = 2026 prices). `inflation` compares it with 52 weeks earlier. Machines make most goods cheaper over time, so the baseline shows **deflation**.

@@ -1,0 +1,269 @@
+# Indicator descriptions. Every indicator the game records (GET /api/metrics)
+# must match exactly one entry here, and every entry must match at least one
+# indicator (tests/test_docs.py checks both).
+#   key:   the indicator name, or a family with one `*` (e.g. price.*)
+#   unit:  what one unit of the value means
+#   world: how the world value is formed from the regions (sum or average)
+# Units: "bn credits / week" = billions of credits per week; people and
+# machines are in millions.
+metrics:
+  # --- machines
+  agents:
+    group: Machines
+    description: AI agents owned by the region's owners (they may work elsewhere).
+    unit: millions
+    world: sum
+  robots:
+    group: Machines
+    description: Robots owned by the region's owners.
+    unit: millions
+    world: sum
+  agents_deployed:
+    group: Machines
+    description: Agents actually working this week, counted in the region where they work.
+    unit: millions
+    world: sum
+  robots_deployed:
+    group: Machines
+    description: Robots actually working this week.
+    unit: millions
+    world: sum
+  automated_share:
+    group: Machines
+    description: Agents and robots per human worker. A headcount ratio; once one machine does many people's work, the work shares say more.
+    unit: ratio
+    world: total machines / total human workers
+  agent_work_share:
+    group: Machines
+    description: Share of the knowledge work demanded that agents do.
+    unit: share
+    world: weighted average
+  robot_work_share:
+    group: Machines
+    description: Share of the manual work demanded that robots do.
+    unit: share
+    world: weighted average
+  agent_capability:
+    group: Machines
+    description: "Capability φ of agents: the most of the knowledge work they could do (the same everywhere)."
+    unit: share
+    world: same as regions
+  robot_capability:
+    group: Machines
+    description: "Capability φ of robots: the most of the manual work they could do (the same everywhere)."
+    unit: share
+    world: same as regions
+  agent_cost_per_week:
+    group: Machines
+    description: Running cost of one agent (compute and energy) at current prices.
+    unit: credits / agent / week
+    world: same as regions
+  agent_output_per_week:
+    group: Machines
+    description: What one agent's work is worth at the region's knowledge wage.
+    unit: credits / agent / week
+    world: weighted average
+
+  # --- people and jobs
+  knowledge_workers:
+    group: People and jobs
+    description: People in the knowledge-worker pop, with or without a job (including dependents).
+    unit: millions of people
+    world: sum
+  manual_workers:
+    group: People and jobs
+    description: People in the manual-worker pop, with or without a job (including dependents).
+    unit: millions of people
+    world: sum
+  human_workforce:
+    group: People and jobs
+    description: Working-age people in the worker pops (people × participation), employed or not.
+    unit: millions of workers
+    world: sum
+  unemployed:
+    group: People and jobs
+    description: People in worker pops whose household has no job (including dependents).
+    unit: millions of people
+    world: sum
+  unemployment_rate:
+    group: People and jobs
+    description: Share of worker-pop people without a job.
+    unit: share
+    world: total jobless / total
+  employment_rate.*:
+    group: People and jobs
+    description: Share of the pop's people with a job.
+    unit: share
+    world: total employed / total
+
+  # --- output and income
+  gdp:
+    group: Output and income
+    description: Final spending on goods and services this week; household consumption, public spending, investment and R&D.
+    unit: bn credits / week
+    world: sum
+  gdp_per_capita:
+    group: Output and income
+    description: GDP per person.
+    unit: credits / person / week
+    world: world GDP / world population
+  wage_knowledge:
+    group: Output and income
+    description: Weekly wage of one employed knowledge worker.
+    unit: credits / worker / week
+    world: worker-weighted average
+  wage_manual:
+    group: Output and income
+    description: Weekly wage of one employed manual worker.
+    unit: credits / worker / week
+    world: worker-weighted average
+  knowledge_wage_index:
+    group: Output and income
+    description: Knowledge wage against the region's 2026 wage.
+    unit: 2026 = 1
+    world: worker-weighted average
+  manual_wage_index:
+    group: Output and income
+    description: Manual wage against the region's 2026 wage.
+    unit: 2026 = 1
+    world: worker-weighted average
+  labor_income:
+    group: Output and income
+    description: Wages paid to human workers, before tax.
+    unit: bn credits / week
+    world: sum
+  capital_income:
+    group: Output and income
+    description: Owners' operating profit (sales minus costs, plus machine earnings and logistics), before tax; zero if negative.
+    unit: bn credits / week
+    world: sum
+  automation_income:
+    group: Output and income
+    description: What agents and robots earn for their owners, before automation tax and running costs.
+    unit: bn credits / week
+    world: sum
+  wage_share:
+    group: Output and income
+    description: Wages as a share of wages plus owners' profit.
+    unit: share
+    world: total / total
+  owner_income_share:
+    group: Output and income
+    description: Owners' share of all net (after-tax, after-transfer) income.
+    unit: share
+    world: total / total
+  gini:
+    group: Output and income
+    description: Gini coefficient of net income per person across the human pops (0 = equal, 1 = one group has everything).
+    unit: 0–1
+    world: computed over all regions' pops together
+
+  # --- living standards
+  income_per_person.*:
+    group: Living standards
+    description: Net income per person in the pop, after tax and including benefits and basic income.
+    unit: credits / person / week
+    world: total / people
+  wellbeing.*:
+    group: Living standards
+    description: The pop's wellbeing (0.6 basic + 0.3 everyday + 0.1 luxury needs met, smoothed).
+    unit: 0–1
+    world: people-weighted average
+  wellbeing:
+    group: Living standards
+    description: Average wellbeing of all people.
+    unit: 0–1
+    world: people-weighted average
+  discontent:
+    group: Living standards
+    description: Discontent from low wellbeing and from a recent fall in wellbeing. An indicator only.
+    unit: 0–1
+    world: people-weighted average
+
+  # --- government
+  gov_revenue:
+    group: Government
+    description: Income tax plus automation tax.
+    unit: bn credits / week
+    world: sum
+  gov_spending:
+    group: Government
+    description: Transfers, R&D funding and public spending.
+    unit: bn credits / week
+    world: sum
+  gov_transfers:
+    group: Government
+    description: Unemployment benefit and basic income paid.
+    unit: bn credits / week
+    world: sum
+  gov_balance:
+    group: Government
+    description: Revenue minus spending (negative = deficit).
+    unit: bn credits / week
+    world: sum
+  gov_debt:
+    group: Government
+    description: Government debt (negative cash); zero while the government has savings.
+    unit: bn credits
+    world: sum
+  debt_to_gdp:
+    group: Government
+    description: Debt against one year of GDP.
+    unit: ratio
+    world: total / total
+
+  # --- prices and markets
+  cpi:
+    group: Prices and markets
+    description: Price of the basic and everyday basket against 2026 prices.
+    unit: 2026 = 1
+    world: people-weighted average
+  inflation:
+    group: Prices and markets
+    description: Change in cpi against 52 weeks earlier (negative = deflation; shorter in the first year).
+    unit: share per year
+    world: change in the world cpi
+  price.*:
+    group: Prices and markets
+    description: Price of the good paid by buyers in the region (with the import surcharge for global goods).
+    unit: credits / unit (2026 = 1)
+    world: the world market price (global goods) or the people-weighted average (regional goods)
+  supply.*:
+    group: Prices and markets
+    description: Units of the good produced in the region this week.
+    unit: bn units / week
+    world: sum
+  demand.*:
+    group: Prices and markets
+    description: Units of the good wanted by buyers in the region this week (households, producers, government, investment, upkeep).
+    unit: bn units / week
+    world: sum
+  output.factory.*:
+    group: Prices and markets
+    description: Factory output of this good (factories choose their mix).
+    unit: bn units / week
+    world: sum
+
+  # --- technology and capital
+  tech.*:
+    group: Technology and capital
+    description: Level T of the technology track (starts at 1).
+    unit: level
+    world: same as regions
+  capacity.*:
+    group: Technology and capital
+    description: Output capacity of the building type in the region.
+    unit: bn units / week
+    world: sum
+  rd_spending:
+    group: Technology and capital
+    description: Research spending by owners and government (knowledge work and compute).
+    unit: bn credits / week
+    world: sum
+
+  # --- checks
+  money_check:
+    group: Checks
+    description: Drift of the total amount of money since the start. Should stay at about 0.
+    unit: bn credits
+    world: total drift

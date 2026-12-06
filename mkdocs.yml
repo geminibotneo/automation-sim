@@ -1,0 +1,81 @@
+site_name: Automation Sim wiki
+site_description: How the game works, generated from the design pages, the specs and the game's own data.
+docs_dir: docs
+site_dir: site
+use_directory_urls: true
+strict: true
+validation:
+  anchors: warn          # a link to a missing #section fails the strict build too
+
+theme:
+  name: material
+  palette:
+    - scheme: slate
+      primary: indigo
+      accent: amber
+      toggle: {icon: material/brightness-4, name: Light mode}
+    - scheme: default
+      primary: indigo
+      accent: amber
+      toggle: {icon: material/brightness-7, name: Dark mode}
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.indexes
+    - search.highlight
+    - content.code.copy
+
+markdown_extensions:
+  - tables
+  - admonition
+  - attr_list
+  - toc: {permalink: true}
+  - pymdownx.superfences
+  - pymdownx.details
+
+nav:
+  - Home: index.md
+  - Playing:
+      - Getting started: playing/getting-started.md
+      - The dashboard: playing/dashboard.md
+      - Levers: playing/levers.md
+  - How the world works:
+      - Time, money and units: world/units.md
+      - Regions: world/regions.md
+      - Goods and markets: world/goods.md
+      - Buildings and production: world/buildings.md
+      - Pops: world/pops.md
+      - Needs and wellbeing: world/needs.md
+      - Labor, wages and jobs: world/labor.md
+      - Technology: world/technology.md
+      - Owners' decisions: world/owners.md
+      - Government: world/government.md
+      - The weekly tick: world/tick.md
+      - Calibration and settle-in: world/calibration.md
+  - Indicators and events: indicators.md
+  - For agents and developers:
+      - Architecture: dev/architecture.md
+      - API: dev/api.md
+      - Running, testing, deploying: dev/running.md
+      - Changing the game (specs): dev/specs-process.md
+  - Design history:
+      - Milestones: design/milestones.md
+      - Baseline run: design/baseline.md
+      - Known issues: design/known-issues.md
+      - Open questions: design/open-questions.md
+      - Decision log: design/decisions.md
+  - Specs:
+      - specs/index.md
+      - "0001 Game wiki": specs/0001-wiki.md
+  - Reference (generated):
+      - reference/index.md
+      - Levers: reference/levers.md
+      - Parameters: reference/parameters.md
+      - Technology curves: reference/technology.md
+      - Goods: reference/goods.md
+      - Buildings and recipes: reference/buildings.md
+      - Regions and starting values: reference/regions.md
+      - Needs: reference/needs.md
+      - Indicators: reference/indicators.md
+      - Events: reference/events.md
+      - API endpoints: reference/api.md

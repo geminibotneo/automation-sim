@@ -16,7 +16,7 @@ levers:
     unit: share
     default: {agents: 0.0, robots: 0.0}
   unemployment_benefit:
-    description: Weekly benefit per unemployed person, as a share of the region's average wage.
+    description: Weekly benefit per jobless worker, as a share of the region's current average wage.
     min: 0.0
     max: 1.5
     unit: share of average wage
@@ -28,7 +28,7 @@ levers:
     unit: share of 2026 average wage
     default: 0.3
   basic_income:
-    description: Weekly payment to every non-owner person, as a share of the region's average wage.
+    description: Weekly payment to every person in the worker pops, as a share of the region's average wage times participation.
     min: 0.0
     max: 1.5
     unit: share of average wage
@@ -46,7 +46,7 @@ levers:
     unit: share of remaining revenue
     default: 1.0
   retraining_subsidy:
-    description: Speeds up retraining of unemployed people (0 = none, 1 = maximum).
+    description: Speeds up retraining of jobless workers into the other kind of work (0 = normal speed, 1 = four times as fast).
     min: 0.0
     max: 1.0
     unit: intensity

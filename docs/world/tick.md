@@ -1,0 +1,33 @@
+# The weekly tick, step by step
+
+`World.step(changes)` in `sim/world.py` advances the world one week, in this order. Each step links to the page that explains it.
+
+### 1. Apply actions
+Queued [lever](../playing/levers.md) changes take effect and are written to the action log.
+
+### 2. Technology
+Last week's R&D advances each track. Agent and robot numbers (q, compute, φ, body cost) are recomputed. → [Technology](technology.md)
+
+### 3. Owners' decisions (per region)
+Utilization, factory mix, agent numbers, budgets, investment and the government's plan, all from last week's prices. → [Owners' decisions](owners.md), [Government](government.md)
+
+### 4. Labor
+Machines are deployed where they pay; employed humans fill the rest. → [Labor](labor.md#who-does-the-work)
+
+### 5. Goods and production
+Markets clear (producers first), output is limited by the scarcest input, unsold output is lost. → [Goods and markets](goods.md), [Buildings and production](buildings.md)
+
+### 6. Income and government
+- **Workers:** wages of the employed minus income tax, unemployment benefit, basic income.
+- **Owners:** sales − input costs − wages + agents' and robots' earnings − automation tax − machine running costs + logistics income, minus income tax on profit. Agents' earnings are shared out by where agents are owned.
+- **Government:** revenue minus spending changes its cash.
+- **Money check:** total money stays constant to rounding. → [Units](units.md#money-is-conserved)
+
+### 7. Prices and wages
+Prices and wages move towards balancing their markets; wages respect the minimum wage; import surcharges are updated. → [Goods](goods.md#prices), [Labor](labor.md#wages)
+
+### 8. Employment and pops adapt
+Layoffs, hiring, retraining; wellbeing is updated. → [Labor](labor.md#hiring-layoffs-and-retraining), [Needs and wellbeing](needs.md)
+
+### 9. Build, retire, record
+Construction points become capacity; capacity depreciates. Robot bodies become robots; 0.2% of robots retire. Indicators are recorded and events checked. → [Indicators and events](../indicators.md)

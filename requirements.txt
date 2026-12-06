@@ -7,3 +7,5 @@ pydantic==2.14.4
 websockets==17.4
 matplotlib==3.11.2
 pytest==9.2.0
+mkdocs==1.6.1
+mkdocs-material==9.8.2

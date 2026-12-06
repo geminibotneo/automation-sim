@@ -1,0 +1,24 @@
+# Pops
+
+A **pop** is a group of similar people, or of similar machines, in one region. Starting values are in `data/pops.yaml` and on the [regions reference page](../reference/regions.md). The dashboard and the API (`/api/state/pops`) show humans and machines in **one record format**, so agent pops can later get the same kinds of decisions as human pops.
+
+| Pop | Sells | Income | Notes |
+|---|---|---|---|
+| **capitalists** ("owners") | — | production profits, agents' and robots' earnings, logistics income | about 1% of people; fixed |
+| **knowledge_workers** | knowledge work | wages if employed, unemployment benefit if not, basic income | has an **employment rate** |
+| **manual_workers** | manual work | same as knowledge workers | has an **employment rate** |
+| **agents** | knowledge work × q | earnings go to their owners | one unit = one running AI agent instance |
+| **robots** | manual work × q | earnings go to their owners | built from robot_bodies |
+
+## Human pops
+- Each worker pop has `N` (people) and `emp` (people in households whose worker has a job). **Employment rate = emp / N.**
+- **There is no separate "unemployed" pop.** Jobless people stay in their pop and get benefits instead of wages, so a pop's needs met and wellbeing reflect the mix of both ([decision 8](../design/decisions.md)).
+- **Participation** (per region) = workers per person; the rest are dependents. Benefits go to jobless working-age people: `(N − emp) × participation`.
+- **The human population is fixed** per region. People only move between the two worker pops by [retraining](labor.md#hiring-layoffs-and-retraining).
+- Each pop holds **savings**, which it spends down slowly (see [Owners' decisions](owners.md#budgets)).
+
+## Agents and robots
+- **Agents** are counted where their owners live, even when they work elsewhere. They form one worldwide pool: each week they are deployed region by region where they earn most. Owners add agents while agents pay off (see [Owners' decisions](owners.md)).
+- **Robots** work in their owners' region. They are built from robot bodies bought with investment (one robot per `body_cost` credits of bodies) and 0.2% of them retire each week.
+- One agent does `q_agent` of a human knowledge worker's work; one robot does `q_robot` of a manual worker's. Both grow with [technology](technology.md).
+- Their earnings (minus the automation tax and their running costs: compute, energy and, for robots, machines) are income for their owners.

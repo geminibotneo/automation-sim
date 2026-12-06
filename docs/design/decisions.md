@@ -1,0 +1,26 @@
+# Decision log
+
+Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them.
+
+## Build 1
+1. **New sector `service_hub` → services.** Most human jobs are there; without it the start couldn't employ the calibrated workforce.
+2. **Calibration solves the start** ([Calibration](../world/calibration.md)). Without pinning owner income there is a whole family of solutions, one of them with zero profit.
+3. **Settle-in period** of 156 weeks: prices and wages settle before 2026 (drift under about 1%).
+4. **Decisions relative to normal margins and returns.** "Cut output when not everything sells" and "softmax over raw returns" both caused self-reinforcing slumps.
+5. **Investment proportional to existing capital, tilted by returns.** A softmax moved huge sums between sectors at once.
+6. **Smoothing** of agent growth and robot returns: without it they flipped every week.
+7. **Owners spend 2% of their cash a week**, **import surcharges become logistics income**, and **public spending defaults to a balanced budget**: each fixed a leak that drained demand.
+
+## Build 2 (2026-12-06)
+8. **The unemployed are part of the worker pops** (an employment rate), not a pop of their own. Needs met and wellbeing now reflect each worker group as a whole.
+9. **Wage competition:** jobless workers above the 2026 rate count as labor supply. Without it, laid-off people left the market and wages hardly fell, so the remaining workers looked as prosperous as ever.
+10. **No caps on machines:** agent and robot capability reach 100%; one agent equals one knowledge worker around 2034, one robot one manual worker around 2037, and both keep improving.
+11. **Deployment ramp** (0–20% margin over running cost): when wages sank just below robots' running cost, all robots in a region switched off at once while humans were rehired slowly, and production stalled.
+12. **Production limits:** goods use the latest pass, labor keeps the tightest pass. Restarting every pass from the plan made output flip between the plan and near zero; cutting cumulatively made small shortages spiral.
+13. **Open jobs counted at goods-limited output:** counting them at the cut-back output meant labor shortages never led to hiring; counting them at the plan left people "employed" without wages.
+14. **Producers get inputs first:** spreading shortages over everyone shut factories when households demanded more.
+15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
+16. **Inflation indicator** and per-good price charts.
+
+## Spec 0001: wiki (2026-12-06)
+17. **The design document became this wiki.** One long file had already drifted from the code. Reference pages are generated from `data/` and the code, indicator descriptions live in `data/metrics.yaml`, and tests check that levers, indicators, API routes and specs are documented.

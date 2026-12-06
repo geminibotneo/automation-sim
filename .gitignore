@@ -5,3 +5,6 @@ saves/
 out/
 *.pyc
 .DS_Store
+site/
+docs/reference/
+docs/specs/

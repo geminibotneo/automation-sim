@@ -1,0 +1,10 @@
+# Calibration and settle-in
+
+The 2026 starting point is **solved**, not hand-set, so that the economy starts in balance with the starting values in `data/`:
+
+- Owner income is pinned at 0.6 × the wage bill (`production.owner_income_to_wages`). Without this there is a whole family of solutions, one of them with zero profit ([decision 2](../design/decisions.md)).
+- Each region's production of global goods is scaled until its trade roughly balances.
+- Labor needs per unit of output are scaled per region, so starting jobs match the starting workforce.
+- Building capacities are set so that every line runs at 95% utilization.
+
+Then the world runs **156 weeks with technology and automation frozen** (robots only replace retirements), so prices and wages settle before 2026; drift is under about 1% ([decision 3](../design/decisions.md)). The [owners' decisions](owners.md) are measured against the "normal" margins and returns at this point, and the 2026 wages are the reference for the wage indices and the [minimum wage](labor.md#minimum-wage).

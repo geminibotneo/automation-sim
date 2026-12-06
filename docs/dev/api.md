@@ -1,0 +1,48 @@
+# API
+
+The dashboard and the AI agent use the same HTTP + WebSocket API on port 8080. FastAPI also serves interactive documentation of every endpoint at `/docs`; the [generated endpoint list](../reference/api.md) is built from the same routes.
+
+- Errors are HTTP **400** (bad request, e.g. a lever out of range) or **404** (unknown region or metric), with a `detail` message.
+- Most responses include a short `summary` text, so an agent can read the state without parsing every number.
+- Region ids are the ids in `data/regions.yaml` (`north_america`, `europe`, …); `GET /api/state/regions` lists them.
+
+## State
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/state/overview?region=` | headline numbers and a summary text, for the world or one region |
+| `GET /api/state/map` | per-region summary for the map |
+| `GET /api/state/regions` | region ids and names |
+| `GET /api/state/regions/{region}` | pops, automation, labor, industries, prices, government, levers |
+| `GET /api/state/pops?region=` | every pop (humans, agents, robots) in one record format |
+| `GET /api/state/markets` | prices, supply, demand |
+
+## History and events
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/metrics` | the names of all [indicators](../indicators.md) |
+| `GET /api/history?metric=&region=&from=&to=&points=` | one indicator over time (down-sampled to `points`) |
+| `GET /api/history/multi?metrics=a,b&region=&points=` | several indicators at once |
+| `GET /api/events?since=&limit=` | the event log |
+| `GET /api/briefing?since=` | what changed since a given week: meant for agents |
+| `GET /api/rules` | the model rules as plain text, generated from the data files |
+
+## Actions
+
+| Endpoint | Body | Does |
+|---|---|---|
+| `GET /api/levers` | | current lever values, ranges and overrides |
+| `POST /api/levers` | `{changes: [{lever, value, key?, region?}]}` | changes levers from next week; `value: null` removes a regional override |
+| `GET /api/time` | | date, week, whether time is running, speed and the available speeds |
+| `POST /api/time` | `{action: pause\|resume\|speed\|advance, value}` | controls the clock |
+| `GET /api/saves` | | saved games |
+| `POST /api/save` | `{name}` | saves the game |
+| `POST /api/load` | `{name}` | loads a save (for everyone) |
+| `POST /api/new` | `{seed}` | starts a new game (for everyone) |
+
+## Live updates
+`WS /ws` sends JSON messages: `time`, `tick`, `levers`, `loaded`, `new_game` and `finished`. The dashboard refreshes from them.
+
+## MCP for the agent (planned, milestone 5)
+Same concepts as REST: `get_briefing`, `get_overview`, `get_region`, `get_pops`, `get_markets`, `get_history`, `get_levers` / `set_levers`, time control, save / load, `get_rules`, and these wiki pages. Every response is compact JSON with a short `summary`. Open decisions: a shared or a separate game for the agent, whether it may advance time, and how the agent's service connects.

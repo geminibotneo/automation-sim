@@ -1,0 +1,47 @@
+# The dashboard
+
+The dashboard (`web/`) is a single page that uses only the public [API](../dev/api.md), the same one the agent uses.
+
+## Top bar
+Date, play/pause (**space**), 5 speeds, **+1 week**, **+1 year**, world headline numbers, and the **☰ Menu**.
+
+## World map
+Stylised regions, coloured by an indicator you choose. Each region shows:
+
+- a label;
+- a ring split into employed humans, jobless humans, agents and robots;
+- icons of its biggest industries.
+
+Hover for details, click to select. Selecting a region switches the side panel to that region.
+
+## Side panel tabs
+The tabs show the world, or the selected region.
+
+| Tab | Shows |
+|---|---|
+| **Overview** | headline numbers (including inflation), how the work is split between machines and humans, wages, government |
+| **Pops** | a treemap of every pop, humans and machines, grouped into *Humans* and *Machines* (small pops get a minimum tile size so they stay visible); a clickable list with shares; and a page per pop |
+| **Industry** | a card per building type: capacity, output, utilization |
+| **Charts** | people and machines, employment rate, wages, GDP, income shares, wellbeing, the share of work done by machines, prices per good (log scale), inflation |
+| **Markets** | price, supply and demand per good |
+| **Policy** | the [levers](levers.md), with per-region overrides |
+| **Events** | the event log (see [Indicators and events](../indicators.md#events)) |
+
+### A pop's page
+Click a pop in the Pops tab to open its page:
+
+- size, employment rate, people with and without a job;
+- **income sources** per person: wages, unemployment benefit, basic income, minus income tax (owners: their profit sources and investment);
+- **needs met**: basic, everyday and luxury (see [Needs and wellbeing](../world/needs.md));
+- **goods bought** per person against what they need, with price and shortage;
+- charts of the pop's income and wellbeing.
+
+Agents and robots have the same kind of page: their earnings, running costs, and whether their running needs (compute, energy, machines) are met.
+
+!!! note
+    The weekly detail behind pop pages isn't saved. After loading a save it reappears after one simulated week.
+
+## Menu
+- **New game** with a seed (restart).
+- **Save** and **load**.
+- Links to this **wiki**, the API documentation (`/docs`), the model rules text (`/api/rules`) and the briefing (`/api/briefing`).

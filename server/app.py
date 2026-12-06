@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
-from fastapi.responses import FileResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -18,6 +18,7 @@ from . import views
 from .game import Game, GameError
 
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
+WIKI_DIR = Path(__file__).resolve().parent.parent / "site"   # built by mkdocs (see docs/dev/running.md)
 game: Game | None = None
 
 
@@ -208,3 +209,18 @@ async def index():
 
 
 app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
+
+
+# ------------------------------------------------------------------ wiki
+@app.get("/wiki", include_in_schema=False)
+async def wiki_root():
+    return RedirectResponse("/wiki/")
+
+
+if (WIKI_DIR / "index.html").exists():
+    app.mount("/wiki", StaticFiles(directory=WIKI_DIR, html=True), name="wiki")
+else:
+    @app.get("/wiki/", include_in_schema=False)
+    async def wiki_missing():
+        return HTMLResponse("<p>The wiki hasn't been built. Run <code>tools/gen_docs.py</code> and "
+                            "<code>mkdocs build</code>, then restart the game.</p>", status_code=404)

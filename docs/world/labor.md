@@ -1,0 +1,37 @@
+# Labor, wages and jobs
+
+## Who does the work
+Every production line needs knowledge work and manual work (see [Buildings](buildings.md)). Each week:
+
+### Machines
+- **Agents are one global pool**, deployed region by region where they earn most. An agent earns `q_agent · prod_knowledge[region] · knowledge wage[region]` and costs its compute and energy.
+- **Robots** work in their owners' region and cost compute, energy and machines.
+- **Deployment ramp:** machines are fully deployed once they earn 20% more than their running cost, partly between 0 and 20%, and not at all below. So machines don't all switch on or off at once ([decision 11](../design/decisions.md)). The 20% is `deploy_ramp` in `data/tech.yaml`.
+- In each region machines can do at most a share **φ** (their *capability*) of the work demanded. φ grows with [technology](technology.md) and reaches 100%.
+
+### Humans
+- **Employed humans fill the rest**, up to what the people currently employed can do. Hiring and layoffs happen at the end of the week (below), so employment follows demand with a lag.
+- If labor is short, output falls to what the available labor allows ([Buildings](buildings.md#how-much-gets-produced)).
+
+## Wages
+Each region has a knowledge wage and a manual wage. They move like prices:
+
+```
+w ← w · (1 + 0.02 · clip((D − supply) / supply, −0.3, +0.3))
+```
+
+where **supply = employed humans + machine labor + jobless workers above the region's 2026 unemployment rate**. Counting the extra jobless is **wage competition**: people who lost their job compete for the remaining ones and push wages down ([decision 9](../design/decisions.md)). The weight of the jobless is `wages.unemployed_pressure` in `data/params.yaml`.
+
+The wage indices (`knowledge_wage_index`, `manual_wage_index`) compare wages with 2026.
+
+## Minimum wage
+Wages never fall below `minimum_wage × the region's 2026 average wage` (the [`minimum_wage` lever](../playing/levers.md#minimum_wage), default 0.3). Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment**. Without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, and automation showed up as a wage collapse instead ([decision 15](../design/decisions.md)).
+
+## Hiring, layoffs and retraining
+At the end of each week, per worker pop:
+
+- **Layoffs:** 4% a week of employed people beyond the jobs that were actually worked.
+- **Hiring:** 8% a week of open jobs, filled from the pop's own jobless. Open jobs are counted at the output goods allow (ignoring the labor shortage itself), so a labor shortage leads to hiring instead of a permanent cut ([decision 13](../design/decisions.md)).
+- **Retraining:** jobless people switch pop when the other kind of work has open jobs the pop can't fill itself: 0.3% a week into knowledge work, 2% into manual work. The [`retraining_subsidy`](../playing/levers.md#retraining_subsidy) lever speeds this up to four times. Their savings move with them.
+
+The rates are in `data/params.yaml` under `labor`.
