@@ -1,6 +1,6 @@
 # 0002: Machines bottleneck, real output, first-load polish
 
-**Status:** draft
+**Status:** done, with one finding for review (approved 2026-12-06 with the recommended answers: the shortage term, and `producer_fill` for every good)
 **Date:** 2026-12-06
 
 ## Why
@@ -78,4 +78,20 @@ Plus three small dashboard issues: the Middle East's ring overlaps Africa on the
 2. **`producer_fill`:** only for machines, or for every good (14 more indicators, but it shows any future bottleneck)?
 
 ## Outcome
-*To be filled in after implementation.*
+Built as specified, with `shortage_weight` = 60 and `producer_fill.*` for all 14 goods. 21 tests pass; money is conserved to about 2e−15.
+
+**What the fixes did** (basic income 0.3 against the baseline, 104 weeks, world):
+
+| | before | after |
+|---|---|---|
+| Producers' machine fill, lowest | 72% | **96%** ✅ |
+| Compute for agents and robots, lowest | 68% | 100% ✅ |
+| Manual workers' wellbeing vs baseline at week 104 | +0.000 | **+0.038** ✅ |
+| Output against plan, lowest | 82% | 85% ❌ (target 95%) |
+| Unemployment above baseline, most | +13.7 pt | +7.7 pt ❌ (target 2 pt) |
+
+**Why two targets weren't met: the spec found only part of the cause.** A basic income of 0.3 costs about all of government revenue (transfers 329 vs revenue 328 bn a week). Public spending is a share of the revenue left *after* transfers, so the government's purchases of services and health care fell from 316 to 1. Those are the sectors with the most jobs: health care output fell 35%, services 16%. Households spent the basic income on factory goods instead (clothing +22%), which need fewer workers, and in the second year chips and raw materials ran short. Even `public_spending` = 2 couldn't help (57 instead of 316). The economy doesn't overheat; basic income replaces public services. Whether that is the budget rule we want is a gameplay decision, now [open question 6](../design/open-questions.md); recorded as a [known issue](../design/known-issues.md).
+
+**Baseline:** changed more than the 10% the spec expected in places, mostly because agents no longer go short of compute: agents in 2035 464 M (was 383 M), world unemployment in 2050 61% (was 65%), Africa 5% (was 36%) and South Asia 27% (was 19%) unemployment in 2050. Late-game machine shortages are gone (producers' machine fill never below 98%). The [baseline](../design/baseline.md) page has the new table, with real GDP: 1.64× by 2050, real household consumption 1.07×.
+
+**Other:** `real_gdp` is within 0.5% of `gdp` at week 0 (prices aren't exactly 1 after the settle-in). The provisional week 0 is saved with the game; saves from before this spec load with defaults.

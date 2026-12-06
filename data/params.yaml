@@ -18,6 +18,7 @@ production:
   supply_slope: 3.0        # utilization change per unit of margin above / below normal
   mix_lambda: 0.03         # how fast factories change their output mix
   mix_sigma: 0.05          # factory mix tilt per margin above / below normal
+  shortage_weight: 60.0    # factory mix pull towards outputs other producers are short of, per unit of shortage (spec 0002)
   calibration_utilization: 0.95
   owner_income_to_wages: 0.6   # start: owner (capital) income = 0.6 x wage bill
 

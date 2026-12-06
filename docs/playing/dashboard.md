@@ -19,10 +19,10 @@ The tabs show the world, or the selected region.
 
 | Tab | Shows |
 |---|---|
-| **Overview** | headline numbers (including inflation), how the work is split between machines and humans, wages, government |
+| **Overview** | headline numbers (including real GDP and inflation), how the work is split between machines and humans, wages, government |
 | **Pops** | a treemap of every pop, humans and machines, grouped into *Humans* and *Machines* (small pops get a minimum tile size so they stay visible); a clickable list with shares; and a page per pop |
 | **Industry** | a card per building type: capacity, output, utilization |
-| **Charts** | people and machines, employment rate, wages, GDP, income shares, wellbeing, the share of work done by machines, prices per good (log scale), inflation |
+| **Charts** | people and machines, employment rate, wages, GDP with real GDP and real consumption, income shares, wellbeing, the share of work done by machines, prices per good (log scale), inflation |
 | **Markets** | price, supply and demand per good |
 | **Policy** | the [levers](levers.md), with per-region overrides |
 | **Events** | the event log (see [Indicators and events](../indicators.md#events)) |

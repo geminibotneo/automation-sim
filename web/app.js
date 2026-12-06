@@ -30,7 +30,7 @@ const REGIONS = {
   latin_america: { paths: ['M222,256 L262,246 L300,268 L352,292 L362,318 L340,350 L310,392 L285,440 L268,476 L252,468 L246,420 L238,360 L226,318 L212,282 Z'], at: [290, 330] },
   europe:        { paths: ['M452,72 L492,52 L548,44 L602,56 L612,92 L596,124 L566,150 L524,160 L486,158 L460,140 L448,108 Z',
                            'M430,86 L444,74 L452,98 L436,110 Z'], at: [530, 98] },
-  middle_east:   { paths: ['M436,176 L486,166 L540,164 L594,158 L640,168 L668,192 L664,232 L636,248 L596,238 L548,236 L496,234 L452,228 L432,204 Z'], at: [552, 198] },
+  middle_east:   { paths: ['M436,176 L486,166 L540,164 L594,158 L640,168 L668,192 L664,232 L636,248 L596,238 L548,236 L496,234 L452,228 L432,204 Z'], at: [552, 186] },
   africa:        { paths: ['M454,240 L504,240 L560,244 L612,252 L640,282 L626,330 L600,372 L572,420 L546,446 L522,436 L510,392 L500,344 L476,304 L458,272 Z',
                            'M642,380 L654,372 L658,398 L646,410 Z'], at: [556, 318] },
   south_asia:    { paths: ['M676,196 L716,186 L752,198 L770,222 L746,262 L716,304 L698,312 L688,282 L676,248 L668,214 Z'], at: [718, 238] },
@@ -274,6 +274,7 @@ const TABS = {
           ${tile('Automation / worker', f2(m.automated_share.value), m.automated_share.change_1y, null)}
           ${tile('Unemployment', pct(m.unemployment_rate.value), m.unemployment_rate.change_1y, false)}
           ${tile('GDP / week', num(m.gdp.value) + ' bn', m.gdp.change_1y, true)}
+          ${tile('Real GDP (2026 prices)', num(m.real_gdp.value) + ' bn', m.real_gdp.change_1y, true)}
           ${tile('Wellbeing', f2(m.wellbeing.value), m.wellbeing.change_1y, true)}
           ${tile('Wage share', pct(m.wage_share.value), m.wage_share.change_1y, true)}
           ${tile("Owners' share", pct(m.owner_income_share.value), m.owner_income_share.change_1y, false)}
@@ -450,7 +451,8 @@ const CHARTS = [
   { title: 'Employment rate', fmt: pct, series: [{ m: 'employment_rate.knowledge_workers', n: 'knowledge workers', c: '#6fb3ff' },
     { m: 'employment_rate.manual_workers', n: 'manual workers', c: '#3f7fd0' }, { m: 'unemployment_rate', n: 'unemployment (all)', c: '#ff7a66' }] },
   { title: 'Wages (2026 = 1)', fmt: f2, series: [{ m: 'knowledge_wage_index', n: 'knowledge', c: '#6fb3ff' }, { m: 'manual_wage_index', n: 'manual', c: '#3f7fd0' }] },
-  { title: 'GDP (bn credits / week)', fmt: num, series: [{ m: 'gdp', n: 'GDP', c: '#5ab0ff' }, ] },
+  { title: 'GDP and real output (bn credits / week)', fmt: num, series: [{ m: 'gdp', n: 'GDP (current prices)', c: '#5ab0ff' },
+    { m: 'real_gdp', n: 'real GDP (2026 prices)', c: '#5fd08a' }, { m: 'real_consumption', n: 'real household consumption', c: '#ffc14d' }] },
   { title: 'Income shares', fmt: pct, series: [{ m: 'wage_share', n: 'wages', c: '#6fb3ff' }, { m: 'owner_income_share', n: 'owners', c: '#5fd08a' }] },
   { title: 'Wellbeing by pop', fmt: f2, series: [{ m: 'wellbeing.capitalists', n: 'owners', c: '#5fd08a' }, { m: 'wellbeing.knowledge_workers', n: 'knowledge', c: '#6fb3ff' },
     { m: 'wellbeing.manual_workers', n: 'manual', c: '#3f7fd0' }] },

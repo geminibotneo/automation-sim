@@ -27,7 +27,7 @@ A weekly payment to every person in the worker pops, as a share of the region's 
 Government research spending, as a share of tax revenue. It adds to the owners' own R&D and speeds up all three [technology](../world/technology.md) tracks.
 
 ### `public_spending`
-Government purchases of services (60%) and health care (40%), as a share of the revenue left after transfers and R&D. **1 means a balanced budget**; above 1 the government runs a deficit and builds up debt; below 1 it saves.
+Government purchases of services (60%) and health care (40%), as a share of the revenue left after transfers and R&D. **1 means a balanced budget**; above 1 the government runs a deficit and builds up debt; below 1 it saves. Because it is a share of what is *left*, new transfers such as a basic income cut public spending ([known issue](../design/known-issues.md)).
 
 ### `retraining_subsidy`
 Speeds up retraining: jobless workers switching between knowledge and manual work when the other kind has open jobs (0 = normal speed, 1 = four times as fast; the factor is `1 + retrain_subsidy_boost × lever`, with the boost in `data/params.yaml`). See [retraining](../world/labor.md#hiring-layoffs-and-retraining).

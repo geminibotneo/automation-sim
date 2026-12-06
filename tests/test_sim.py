@@ -109,13 +109,35 @@ def test_regional_override(cfg):
 def test_basic_income_helps_workers(cfg):
     base = World(cfg)
     ubi = World(cfg)
-    ubi.apply_changes([LeverChange("basic_income", 0.3), LeverChange("public_spending", 1.0)])
-    for _ in range(52):
+    ubi.apply_changes([LeverChange("basic_income", 0.3)])
+    machines_fill = []
+    for _ in range(104):
         base.step()
         ubi.step()
-    # Short run only: an unfunded 30% basic income overheats the economy after ~18 months
-    # (factories at capacity shift away from machines, output falls). Known model issue.
+        machines_fill.append(ubi.latest("producer_fill.machines"))
+    # Spec 0002: factories keep making the machines other producers need...
+    assert min(machines_fill) >= 0.95
+    # ...so manual workers are still better off after two years, not only after one.
     assert ubi.latest("wellbeing.manual_workers") > base.latest("wellbeing.manual_workers") + 0.02
+
+
+def test_start_is_recorded_before_the_first_week(cfg):
+    w = World(cfg)
+    assert w.tick == 0 and len(w.history["gdp"]) == 1          # provisional week 0
+    start_gdp = w.latest("gdp")
+    assert abs(w.latest("real_gdp") / start_gdp - 1) < 0.05    # 2026 prices are ~1
+    assert w.events == []                                      # no events from the provisional week
+    w.step()
+    assert len(w.history["gdp"]) == 1                          # replaced, not added
+    assert abs(w.latest("gdp") / start_gdp - 1) < 0.02
+    w.step()
+    assert len(w.history["gdp"]) == 2
+
+
+def test_real_output_grows_while_prices_fall(baseline):
+    gdp, real, cpi = (baseline.series(m) for m in ("gdp", "real_gdp", "cpi"))
+    assert cpi[-1] < 0.6 and gdp[-1] < gdp[0]
+    assert real[-1] > real[0]
 
 
 def test_mass_unemployment_pushes_wages_down(baseline):

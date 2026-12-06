@@ -10,9 +10,11 @@ Utilization moves 10% of the way to its target each week.
 
 ## Factory output mix
 ```
-target mix ∝ normal mix · exp((margin − normal margin) / 0.05)
+target mix ∝ normal mix · exp((margin − normal margin) / 0.05  +  60 · (1 − producers' fill))
 ```
 The mix moves 3% of the way each week.
+
+The second term (`production.shortage_weight`) pulls factories towards outputs that **other producers are short of**, such as the `machines` good most industries need. Without it, a rise in consumer demand made factories switch from machines to consumer goods, and output fell everywhere before the price of machines could correct it ([decision 18](../design/decisions.md)). The score is capped at ±5.
 
 ## Agents
 Owners add agents (up to 2% more a week) while agents earn more than they cost and there is knowledge work they could do. Growth slows as the agent count nears that amount; idle agents are slowly shut down. Agent growth is smoothed, because without smoothing it flipped every week ([decision 6](../design/decisions.md)).

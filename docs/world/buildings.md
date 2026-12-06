@@ -22,7 +22,7 @@ Each building type has, per region:
 - a **build cost** in construction points per unit of capacity;
 - a weekly **depreciation** rate.
 
-All buildings belong to the region's owners. The service hub isn't in the original sector list; it stands for retail, hospitality, finance, education and so on, where most human jobs are ([decision 1](../design/decisions.md)).
+All buildings belong to the region's owners. The factory chooses its mix by margins, and also makes more of what other producers are short of (see [Owners' decisions](owners.md#factory-output-mix)). The service hub isn't in the original sector list; it stands for retail, hospitality, finance, education and so on, where most human jobs are ([decision 1](../design/decisions.md)).
 
 ## How much gets produced
 1. **Planned output** per line = capacity × utilization × mix (the mix only matters for the factory). Owners set utilization and the mix (see [Owners' decisions](owners.md)).

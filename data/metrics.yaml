@@ -107,6 +107,16 @@ metrics:
     description: GDP per person.
     unit: credits / person / week
     world: world GDP / world population
+  real_gdp:
+    group: Output and income
+    description: GDP at 2026 prices - the final goods and services actually delivered (household, public, investment, R&D). Unlike gdp, it doesn't fall just because prices fall.
+    unit: bn credits / week at 2026 prices
+    world: sum
+  real_consumption:
+    group: Output and income
+    description: The households' part of real_gdp - what people actually got to consume, at 2026 prices.
+    unit: bn credits / week at 2026 prices
+    world: sum
   wage_knowledge:
     group: Output and income
     description: Weekly wage of one employed knowledge worker.
@@ -238,6 +248,11 @@ metrics:
     description: Units of the good wanted by buyers in the region this week (households, producers, government, investment, upkeep).
     unit: bn units / week
     world: sum
+  producer_fill.*:
+    group: Prices and markets
+    description: Share of producers' (and machine upkeep's) needs for this good that was met. Below 1 the good is a bottleneck that limits output elsewhere.
+    unit: share
+    world: weighted by producers' demand
   output.factory.*:
     group: Prices and markets
     description: Factory output of this good (factories choose their mix).

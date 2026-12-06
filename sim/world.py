@@ -41,10 +41,16 @@ class World:
         self._init_state()
         self._calibrate()
         self.tick = -self.cfg.warmup if warmup else 0
+        self.provisional = False
         if warmup:
             while self.tick < 0:
                 self.step()
         self._mark_start()
+        if warmup:
+            # Record the calibrated start as a provisional week 0, so indicators exist
+            # before the first week is played. The first real week replaces it.
+            self._record(self._start_locals, provisional=True)
+            del self._start_locals
 
     # ------------------------------------------------------------------ state
     def _init_state(self):
@@ -80,6 +86,7 @@ class World:
         self.avg_wage = np.ones(R)
         self.sell_last = np.ones((R, G))
         self.fill_last = np.ones((R, G))
+        self.fin_last = np.ones((R, G))     # share of producers' input needs met last week
         self.compute_fill = 1.0
         self.agent_marg = 0.0
         self.agent_room = 0.0
@@ -233,12 +240,14 @@ class World:
                     agent_room=cap_prof, agent_best_v=best_v,
                     rob_marg=rob_marg, cost_r=cost_r)
 
-    def _clear(self, Q, A, fixed):
-        """Match supply and demand. Producers get their inputs first (Fin); households,
-        government, investment and machine upkeep share what is left (F). SR = share sold."""
+    def _clear(self, Q, A, fixed, upkeep):
+        """Match supply and demand. Producers and machine upkeep get their inputs first (Fin);
+        households, government and investment share what is left (F). SR = share sold.
+        Din (returned) includes the upkeep."""
         c = self.cfg
         Din = (Q[:, :, None] * A).sum(1)
         Din[:, c.is_labor] = 0
+        Din = Din + upkeep
         D = fixed + Din
         S = np.zeros_like(D)
         for l in range(c.L):
@@ -444,7 +453,10 @@ class World:
             ls = [l for l in range(L) if c.line_building[l] == b]
             if len(ls) < 2:
                 continue
-            score = np.clip((mrel[:, ls] - self.mrel0[:, ls]) / pp["mix_sigma"], -5, 5)
+            # Margin above / below normal, plus a pull towards outputs that other
+            # producers are short of (e.g. machines), before their price catches up.
+            short = 1 - self.fin_last[:, c.line_output[ls]]
+            score = np.clip((mrel[:, ls] - self.mrel0[:, ls]) / pp["mix_sigma"] + pp["shortage_weight"] * short, -5, 5)
             tgt = np.maximum(self.mix0[:, ls], 0.01) * np.exp(score)
             tgt /= tgt.sum(1, keepdims=True)
             self.mix[:, ls] += pp["mix_lambda"] * (tgt - self.mix[:, ls])
@@ -536,7 +548,7 @@ class World:
         q_up[:, gc] = (self.agents * self.ca + self.robots * self.cr) * K
         q_up[:, ge] = (self.agents * self.ea + self.robots * self.er) * K
         q_up[:, gm] = self.robots * self.mr * K
-        fixed = fixed + q_pub + q_inv + q_rd + q_up
+        fixed = fixed + q_pub + q_inv + q_rd    # machine upkeep (q_up) is served with producers
         # 4/5 labor, goods, production (a few passes so input shortages limit output)
         Q0 = self.cap[:, c.line_building] * self.util * self.mix
         Q = Q0
@@ -547,7 +559,7 @@ class World:
         lab_lim = np.ones_like(Q0)
         for _ in range(3):
             lab = self._labor(Q, A, rdk_units, pb)
-            D, Din, S, F, SR, Fin = self._clear(Q, A, fixed)
+            D, Din, S, F, SR, Fin = self._clear(Q, A, fixed, q_up)
             Fg = np.where(c.is_labor[None, :], 1.0, Fin)
             Fl = np.ones_like(F)
             Fl[:, c.KWG] = lab["fk"]
@@ -559,21 +571,21 @@ class World:
         # labor wanted if only goods (not workers) limited output: sets vacancies
         lab_plan = self._labor(Q0 * lim_g, A, rdk_units, pb)
         lab = self._labor(Q, A, rdk_units, pb)
-        D, Din, S, F, SR, Fin = self._clear(Q, A, fixed)
+        D, Din, S, F, SR, Fin = self._clear(Q, A, fixed, q_up)
         fk, fm = lab["fk"], lab["fm"]
         wk, wm = self.preg[:, c.KWG], self.preg[:, c.MWG]
         # 7 money flows ---------------------------------------------------
         nonlab = ~c.is_labor
         spend_goods = lambda q: (q * F * pb)[:, nonlab].sum(1)
         line_rev = (S * SR * ps)[:, nonlab].sum(1)
-        line_inputs = (Din * Fin * pb)[:, nonlab].sum(1)
+        line_inputs = ((Din - q_up) * Fin * pb)[:, nonlab].sum(1)
         line_labor = lab["Dk_lines"] * fk * wk + lab["Dm"] * fm * wm
         agent_rev_total = float((lab["A_units"] * wk).sum())
         share_owner = self.agents / max(self.agents.sum(), 1e-12)
         agent_rev = agent_rev_total * share_owner
         robot_rev = lab["R_units"] * wm
         tax_auto = pol["automation_tax.agents"] * agent_rev + pol["automation_tax.robots"] * robot_rev
-        upkeep = spend_goods(q_up)
+        upkeep = (q_up * Fin * pb)[:, nonlab].sum(1)
         # import surcharges are earned by the importing region's owners (logistics)
         gl = c.is_global
         logistics = ((Din * Fin + (D - Din) * F)[:, gl] * self.pg[gl] * self.sur[:, gl]).sum(1)
@@ -656,7 +668,8 @@ class World:
                 self.sur[r, gi] = pr_["transport_tau"] * imp * dbar
         self.sell_last = SR
         self.fill_last = F
-        self.compute_fill = float(F[0, gc])
+        self.compute_fill = float(Fin[0, gc])
+        self.fin_last = Fin
         self.agent_marg = lab["agent_marg"]
         self.agent_room = lab["agent_room"]
         self.agent_best_v = lab["agent_best_v"]
@@ -703,17 +716,23 @@ class World:
             new_rob = (rb_val / pb[:, grb] * F[:, grb]) / (self.body_cost * K)
             self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
         # 10 indicators and events -------------------------------------------
-        self.last = {k: v for k, v in locals().items() if k in ("lab", "D", "S", "F", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "op",
+        self.last = {k: v for k, v in locals().items() if k in ("lab", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rdk_units", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "op",
                                                                      "qc", "tiers", "fill_basic", "fill_every", "pb", "net", "gross_k", "gross_m", "tax_k", "tax_m", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
         if self.tick >= 0:
             self._record(locals())
+        elif self.tick == -1:
+            self._start_locals = locals()
         self.tick += 1
 
     # ------------------------------------------------------------ indicators
-    def _record(self, v):
+    def _record(self, v, provisional=False):
         c = self.cfg
         R = c.R
         h = self.history
+        if self.provisional:          # the first real week replaces the provisional week 0
+            for series in h.values():
+                series.pop()
+        self.provisional = provisional
 
         def put(name, arr_r, world=None):
             arr_r = np.asarray(arr_r, float)
@@ -747,6 +766,13 @@ class World:
         gdp = cons.sum(1) + pub_spent + v["inv_spent_cp"] + v["inv_spent_rb"] + v["rd_spent"]
         put("gdp", gdp)
         put("gdp_per_capita", gdp / (pop * K), gdp.sum() / (pop.sum() * K))
+        # Real output: one unit of every good (and of work) is worth 1 credit at 2026 prices,
+        # so final goods actually delivered, counted in units, are GDP at 2026 prices.
+        F, nonlab = v["F"], ~c.is_labor
+        real_cons = (v["qc"].sum(1) * F)[:, nonlab].sum(1)
+        real_other = ((v["q_pub"] + v["q_inv"] + v["q_rd"]) * F)[:, nonlab].sum(1) + v["rdk_units"] * v["lab"]["fk"]
+        put("real_gdp", real_cons + real_other)
+        put("real_consumption", real_cons)
         wk, wm = v["wk"], v["wm"]
         wages_k = wk * c.prod_k
         wages_m = wm * c.prod_m
@@ -819,12 +845,19 @@ class World:
             put(f"price.{gname}", pb[:, gi], world)
             put(f"supply.{gname}", v["S"][:, gi])
             put(f"demand.{gname}", v["D"][:, gi])
+        Fin, Din = v["Fin"], v["Din"]
+        for gi, gname in enumerate(c.goods):
+            if c.is_labor[gi]:
+                continue
+            wd = Din[:, gi].sum()
+            put(f"producer_fill.{gname}", Fin[:, gi], (Fin[:, gi] * Din[:, gi]).sum() / wd if wd > 0 else 1.0)
         Q = v["Q"]
         for l, (bn, out) in enumerate(c.lines):
             if c.multi_output[l]:
                 put(f"output.{bn}.{out}", Q[:, l])
         put("money_check", np.zeros(R), self.total_money() - self.money0)
-        self._check_events()
+        if not provisional:
+            self._check_events()
 
     def _check_events(self):
         c = self.cfg

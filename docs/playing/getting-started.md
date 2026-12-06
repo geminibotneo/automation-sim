@@ -8,12 +8,12 @@
 
 ## What to expect if you change nothing
 
-Without any policy change, AI agents take over most knowledge work in the early 2030s and robots take over manual work from the late 2030s. In rich regions unemployment approaches 100% by 2050, wages sink to the minimum wage, and demand collapses because people live on benefits. See the [baseline run](../design/baseline.md) for the numbers.
+Without any policy change, AI agents take over most knowledge work in the early 2030s and robots take over manual work from the late 2030s. In rich regions unemployment approaches 100% by 2050 and wages sink to the minimum wage. Real output keeps growing, but most of it goes to the owners, while people live on benefits. See the [baseline run](../design/baseline.md) for the numbers.
 
 ## Things to try
 
 - Raise `automation_tax` and `unemployment_benefit` together: tax what machines earn and hand it to people without a job.
-- Turn on `basic_income`. Note the [known issue](../design/known-issues.md) with large unfunded basic incomes.
+- Turn on `basic_income`. Under the default budget rule it is paid for by cutting public services; see the [known issue](../design/known-issues.md).
 - Remove the `minimum_wage` (set it to 0) and watch automation show up as falling wages instead of unemployment.
 - Set a lever for one region only and compare it with the others.
 

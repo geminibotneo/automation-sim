@@ -16,6 +16,8 @@ OVERVIEW_METRICS = [
     ("robots", "Robots (millions)"),
     ("unemployment_rate", "Unemployment rate"),
     ("gdp", "GDP (bn credits/week)"),
+    ("real_gdp", "Real GDP at 2026 prices (bn credits/week)"),
+    ("real_consumption", "Real household consumption at 2026 prices (bn credits/week)"),
     ("gdp_per_capita", "GDP per person (credits/week)"),
     ("wage_knowledge", "Knowledge-work wage (credits/week)"),
     ("wage_manual", "Manual-work wage (credits/week)"),

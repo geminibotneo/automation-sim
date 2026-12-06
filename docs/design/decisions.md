@@ -22,5 +22,11 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
+## Spec 0002: machines bottleneck, real output (2026-12-06)
+18. **Factories react to shortages of what they make.** The factory mix gets a pull towards outputs other producers are short of (`shortage_weight`). When consumer demand rose, factories moved away from the `machines` good, which 11 of 14 production lines need, and the machine price rose too slowly to correct it; output fell everywhere.
+19. **Machine upkeep is served with producers.** Households buy compute too, and under basic income they left agents and robots with 68% of the compute they needed.
+20. **Real GDP alongside GDP.** Prices fall to about 0.3 of 2026, so GDP in current prices looked like a depression while real output grew 1.6×.
+21. **The calibrated start is recorded as a provisional week 0**, replaced by the first played week, so the dashboard shows numbers before the game starts.
+
 ## Spec 0001: wiki (2026-12-06)
 17. **The design document became this wiki.** One long file had already drifted from the code. Reference pages are generated from `data/` and the code, indicator descriptions live in `data/metrics.yaml`, and tests check that levers, indicators, API routes and specs are documented.

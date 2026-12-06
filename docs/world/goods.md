@@ -13,7 +13,9 @@ Agents sell knowledge work in any region from one worldwide pool, so knowledge w
 ## Who buys what, and who gets served first
 Demand for a good is the sum of households' baskets, production inputs, public spending, investment, R&D compute, and agent and robot running costs.
 
-**Producers get their inputs first.** Households, the government, investment and machine upkeep share whatever is left. A surge in household demand therefore leaves shoppers short instead of shutting factories down ([decision 14](../design/decisions.md)). Unsold output is lost: there are no inventories.
+**Producers get their inputs first**, together with the **running needs of agents and robots** (compute, energy, machines). Households, the government and investment share whatever is left. A surge in household demand therefore leaves shoppers short instead of shutting factories down or switching machines off ([decisions 14 and 19](../design/decisions.md)). Unsold output is lost: there are no inventories.
+
+The `producer_fill.<good>` indicators show how much of producers' needs was met; below 1, that good is a bottleneck.
 
 ## Prices
 Each week every price moves towards balancing its market:
@@ -35,3 +37,6 @@ where the import share is how much of the region's demand it doesn't produce its
 
 ## Consumer prices and inflation
 `cpi` is the price of the basic and everyday basket against 2026 (1.0 = 2026 prices). `inflation` compares it with 52 weeks earlier. Machines make most goods cheaper over time, so the baseline shows **deflation**.
+
+## Real output
+Because one unit of every good is worth 1 credit at 2026 prices, counting the final goods actually delivered gives **GDP at 2026 prices**: `real_gdp`, and `real_consumption` for households' part. When prices fall, `gdp` falls with them even if as much is made; `real_gdp` doesn't. See the [baseline](../design/baseline.md#more-gets-made-but-people-dont-get-more).

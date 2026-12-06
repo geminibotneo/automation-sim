@@ -5,19 +5,23 @@ The game records about 100 **indicators** every week, for each region and for th
 
 World values are sums for amounts (people, money) and weighted averages for rates and prices.
 
+**Money amounts are in current prices**, which fall a lot over the game. To compare output over time, use `real_gdp` and `real_consumption`, at 2026 prices.
+
+Indicators exist from the start: before the first week is played, the calibrated start is shown as a provisional week 0, which the first played week replaces.
+
 | Group | Indicators | Read it as |
 |---|---|---|
 | **Machines** | agents, robots, deployed agents and robots, `automated_share`, `agent_work_share`, `robot_work_share` | how far automation has got. `automated_share` counts machines per human worker; the *work shares* count work done, which is the better measure once one machine does many people's work |
 | **People and jobs** | knowledge_workers, manual_workers, unemployed, `employment_rate.<pop>`, unemployment_rate, human_workforce | who still has a job |
-| **Output and income** | gdp, gdp_per_capita, wages and wage indices, labor / capital / automation income, wage_share, owner_income_share, gini | who earns what |
+| **Output and income** | gdp, real_gdp, real_consumption, gdp_per_capita, wages and wage indices, labor / capital / automation income, wage_share, owner_income_share, gini | who earns what |
 | **Living standards** | `income_per_person.<pop>`, `wellbeing.<pop>`, wellbeing, discontent | how people live (see [Needs and wellbeing](world/needs.md)) |
 | **Government** | gov_revenue, gov_spending, gov_transfers, gov_balance, gov_debt, debt_to_gdp | whether policy is affordable |
-| **Prices and markets** | cpi, inflation, `price.<good>`, `supply.<good>`, `demand.<good>`, `output.factory.<good>` | what things cost and whether markets clear |
+| **Prices and markets** | cpi, inflation, `price.<good>`, `supply.<good>`, `demand.<good>`, `producer_fill.<good>`, `output.factory.<good>` | what things cost, whether markets clear, and which inputs are bottlenecks |
 | **Technology and capital** | `tech.<track>`, agent and robot capability, agent cost and output, `capacity.<building>`, rd_spending | what drives automation |
 | **Checks** | money_check | should stay at 0 (see [money is conserved](world/units.md#money-is-conserved)) |
 
 ### Charts tab
-The dashboard's Charts tab shows: people and machines (with "without a job"), employment rate, wages, GDP, income shares, wellbeing per pop, the share of work done by machines, prices per good (log scale) and inflation (with a zero line).
+The dashboard's Charts tab shows: people and machines (with "without a job"), employment rate, wages, GDP with real GDP and real consumption, income shares, wellbeing per pop, the share of work done by machines, prices per good (log scale) and inflation (with a zero line).
 
 ## Events
 Events are defined in `data/events.yaml`. Each fires **once** per threshold and region when its indicator crosses the threshold, and appears in the Events tab and in `GET /api/events`. The thresholds are on the [events reference page](reference/events.md).
