@@ -66,6 +66,7 @@ nav:
       - Decision log: design/decisions.md
   - Specs:
       - specs/index.md
+      - "0002 Machines bottleneck, real output": specs/0002-machines-bottleneck-real-output.md
       - "0001 Game wiki": specs/0001-wiki.md
   - Reference (generated):
       - reference/index.md
