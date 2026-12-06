@@ -53,5 +53,9 @@ spillover_per_year: 0.2
 
 deploy_ramp: 0.2
 
+# Agents stay where they worked last week (spec 0008): each week at most this share of an
+# owner's agents in a region moves elsewhere (0.03: about half within six months).
+agent_move_per_week: 0.03
+
 # Production tech scales every non-labor input coefficient by T^exp.
 production_input_exp: -0.3

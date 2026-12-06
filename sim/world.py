@@ -102,6 +102,7 @@ class World:
         self.rd_split = np.broadcast_to(self._rd_base(), (R, len(c.tech["tracks"]))).copy()
         self.bill_s = None              # smoothed bills research could cut (knowledge, manual, inputs)
         self.bill0 = None               # the same in 2026
+        self.dep_prev = None            # last week's agent placement, owner x work region (spec 0008)
         self.rd_budget0 = None          # owners' research budget in 2026
         self.mrel0 = None
         self.mix0 = None
@@ -233,6 +234,20 @@ class World:
         dep_oj = np.zeros((R, R))
         rem = avail.copy()
         marg = 0.0
+        # Agents stay where they worked last week (spec 0008): each owner keeps all but
+        # agent_move_per_week of its agents in a region, while they are profitable there and
+        # the work is there. The rest are placed below, wherever they earn most.
+        if self.dep_prev is not None:
+            keep = 1.0 - c.tech["agent_move_per_week"]
+            for o in range(R):
+                for j in range(R):
+                    if not prof[o, j] or self.dep_prev[o, j] <= 0 or rem[o] <= 0:
+                        continue
+                    room = max(lim[o, j] - used[j], 0.0)
+                    take = min(self.dep_prev[o, j] * keep, room / per[o, j], rem[o])
+                    dep_oj[o, j] += take
+                    used[j] += take * per[o, j]
+                    rem[o] -= take
         for idx in np.argsort(-(v - cost_a[:, None]).ravel(), kind="stable"):
             o, j = divmod(int(idx), R)
             if not prof[o, j]:
@@ -241,7 +256,7 @@ class World:
                 continue
             room = max(lim[o, j] - used[j], 0.0)
             take = min(room / per[o, j], rem[o])
-            dep_oj[o, j] = take
+            dep_oj[o, j] += take
             used[j] += take * per[o, j]
             rem[o] -= take
             if rem[o] <= 1e-12 and take * per[o, j] < room - 1e-12 and marg == 0.0:
@@ -276,7 +291,7 @@ class World:
                     empk=empk, empm=empm, fk=np.minimum(fk, 1), fm=np.minimum(fm, 1),
                     agents_dep=dep, robots_dep=depR, agent_marg=marg, cost_a=cost_a,
                     agent_room=room_ratio, agent_best_v=best_v, agent_rev_owner=agent_rev_owner,
-                    rob_marg=rob_marg, cost_r=cost_r)
+                    rob_marg=rob_marg, cost_r=cost_r, dep_oj=dep_oj)
 
     def _clear(self, Q, A, fixed, upkeep):
         """Match supply and demand. Producers and machine upkeep get their inputs first (Fin);
@@ -640,6 +655,7 @@ class World:
         # labor wanted if only goods (not workers) limited output: sets vacancies
         lab_plan = self._labor(Q0 * lim_g, A, rdk_units, pb)
         lab = self._labor(Q, A, rdk_units, pb)
+        self.dep_prev = lab["dep_oj"]
         D, Din, S, F, SR, Fin = self._clear(Q, A, fixed, q_up)
         fk, fm = lab["fk"], lab["fm"]
         wk, wm = self.preg[:, c.KWG], self.preg[:, c.MWG]
@@ -938,7 +954,9 @@ class World:
         for j, k in enumerate(("knowledge", "manual", "inputs")):
             put(f"research_bill.{k}", self.bill_s[:, j] / np.maximum(b0[:, j], 1e-12),
                 self.bill_s[:, j].sum() / max(b0[:, j].sum(), 1e-12))
-        put("agent_output_per_week", self.qa * c.prod_k * wk, self.qa * (c.prod_k * wk * Wk).sum() / Wk.sum())
+        aout = self.qa * c.prod_k * wk
+        dep_w = lab["agents_dep"]                   # world: averaged over agents working in each region
+        put("agent_output_per_week", aout, (aout * dep_w).sum() / dep_w.sum() if dep_w.sum() > 0 else aout.mean())
         for b, name in enumerate(c.buildings):
             put(f"capacity.{name}", self.cap[:, b])
         for gi, gname in enumerate(c.goods):

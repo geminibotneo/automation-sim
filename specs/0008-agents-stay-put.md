@@ -1,6 +1,6 @@
 # 0008: Agents stay where they work
 
-**Status:** draft
+**Status:** done (approved 2026-12-06 with 3% a week)
 **Date:** 2026-12-06
 
 ## Why
@@ -61,3 +61,19 @@ Full default games to 2050, by the share of last week's placement that may move 
 
 ## Open questions for review
 1. **How fast agents move:** 3% a week (proposed), or 5% (still no crashes, a bit faster to follow the money)?
+
+## Outcome
+Built as specified. 37 tests pass (3 new); money is conserved to about 1e−11; saves made before this spec load and place agents afresh once.
+
+| | result |
+|---|---|
+| Every region gets at least 85% of its planned work done, every week | ✅ worst week: 91% of office work, 87% of manual work (was 36% and 24%, Africa) |
+| No hidden labor shortages | ✅ no region ever does less than half its planned work |
+| Wellbeing swings after 2040 under 0.25 a year | ✅ 0.212 (was 0.238) |
+| The leader's agents at 96% between 2031 and 2036 | ✅ East Asia, August 2034 |
+| Research at least 6% of investment | ✅ |
+| World `agent_output_per_week` between the regions' values | ✅ |
+
+**Baseline** ([table](../design/baseline.md)), 2050 against spec 0006: world unemployment 26% at the start of 2050 (was 23%), real GDP 3,331 (was 3,407), real household consumption the same, wellbeing 0.82 (was 0.79), owners' share of income 81% (was 83%). Regions at the end of 2050: North America 43% unemployment (was 67%), Europe 7% (was 2%), Africa 14% (was 24%), Latin America 23% (was 14%). The regional results remain sensitive to small rule changes; this is now a [known issue](../design/known-issues.md).
+
+The run report's labor shortage check now says so when no region ever falls below half its planned work, instead of naming a region with 0 weeks.

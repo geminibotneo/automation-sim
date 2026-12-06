@@ -22,6 +22,9 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
+## Spec 0008: agents stay where they work (2026-12-06)
+29. **At most 3% a week of an owner's agents in a region move elsewhere.** Placed afresh in every pass of every week, all agents left the region where they earned least whenever there were slightly too few to go round, and Africa lost about half its output for a week every 2 to 5 weeks. 10% a week still left two bad weeks; 3% left none and also gave the smallest wellbeing swings.
+
 ## Spec 0006: research grows with profits (2026-12-06)
 28. **Research is at least 6% of owners' investment.** Following only the bills, research fell to 2% of investment while owners took 84% of income. Of the rules tried, the floor gave earlier technology and 7% more output with the same wellbeing; growing research with the square root of bills and investment gave bigger swings and lower wellbeing.
 

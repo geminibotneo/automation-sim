@@ -170,8 +170,8 @@ def checks(w: World) -> list[dict]:
     if worst:
         longest, r, kind = max(worst)
         out.append({"check": "no hidden labor shortages", "status": "pass" if longest <= 26 else "flag",
-                    "detail": f"longest run below half the planned work: {longest} week{'' if longest == 1 else 's'} ({r}, {kind} work); "
-                              f"limit 26 weeks"})
+                    "detail": (f"longest run below half the planned work: {longest} week{'' if longest == 1 else 's'} ({r}, {kind} work); "
+                               if longest else "no region ever did less than half its planned work; ") + "limit 26 weeks"})
     # wellbeing swings after 2040
     t0 = 14 * 52
     if n > t0 + 52:

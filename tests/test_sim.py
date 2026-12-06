@@ -257,3 +257,37 @@ def test_research_grows_with_profits(baseline):
     for r in w.cfg.regions + [None]:
         share = w.series("research_share", r)
         assert share.min() > 0.06 - 1e-6, r
+
+
+# ---------------------------------------------------------------- spec 0008: agents stay put
+def test_no_one_week_crashes(baseline):
+    """Spec 0008: agents stay where they work, so a region's agents can't vanish for a week.
+    Every region gets at least 85% of its planned office and manual work done, every week."""
+    w = baseline
+    for r in w.cfg.regions:
+        for kind in ("knowledge", "manual"):
+            fill = w.series(f"labor_fill.{kind}", r)
+            assert fill.min() >= 0.85, f"{r} {kind}: {fill.min():.2f} in week {int(fill.argmin())}"
+
+
+def test_world_agent_output_is_averaged_over_agents(baseline):
+    """Spec 0008: the world value lies between the regions' values (it used to be averaged over
+    human office workers and fell below them)."""
+    w = baseline
+    h = np.array(w.history["agent_output_per_week"])
+    regions, world = h[:, :-1], h[:, -1]
+    assert (world >= regions.min(1) - 1e-9).all() and (world <= regions.max(1) + 1e-9).all()
+
+
+def test_saves_before_agents_stay_put_load(cfg):
+    """Spec 0008: a save without last week's agent placement loads and plays on."""
+    a = World(cfg)
+    for _ in range(10):
+        a.step()
+    d = to_dict(a)
+    del d["state"]["dep_prev"]
+    b = from_dict(d, cfg)
+    assert b.dep_prev is None
+    for _ in range(5):
+        b.step()
+    assert b.dep_prev is not None

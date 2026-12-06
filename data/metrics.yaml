@@ -67,7 +67,7 @@ metrics:
     group: Machines
     description: What one of the region's agents would earn working in the region, at its knowledge wage.
     unit: credits / agent / week
-    world: weighted average
+    world: average over the agents working in each region
 
   # --- people and jobs
   knowledge_workers:
