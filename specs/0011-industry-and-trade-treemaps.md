@@ -21,7 +21,9 @@ Nothing changes in how the game plays. The game already knows each region's trad
 ### Indicators
 - `exports`, `imports` (bn credits a week, at world prices) and `trade_balance` (exports minus imports), per region. The world values of `exports` and `imports` are sums, and they are equal.
 
-Per-good trade is in the API and the dashboard, not in the history. Ten goods × two directions would add 20 indicators, and the run report would grow past its 300 KB limit.
+- `net_exports.<good>` for each of the ten traded goods (quantity, bn units a week): positive when the region exports it, negative when it imports it. One indicator per good instead of two keeps the history small; a reviewer can see, for example, when South Asia stopped exporting clothing. The world value is zero.
+
+The 13 new indicators add about 25 KB to the yearly run report (the last full game's was 242 KB), so it stays under its 300 KB limit.
 
 ### API
 - `GET /api/state/regions/{region}`:
@@ -76,10 +78,11 @@ Each region's net trade in a default game, outside the dashboard (bn credits a w
 - **2026 trade balances (test):** every region's `trade_balance` in the first week is within 1% of its exports.
 - **Industry output adds up (test):** the industries' `output_value` in a region adds up to the value of everything it makes.
 - **The API (test):** `/api/state/regions/{region}` has `trade` and `output_value`; `/api/state/trade` lists every region. The API page documents both.
+- **Per-good history (test):** `net_exports.<good>` adds up to zero over the regions every week, and matches the API's `trade` field.
 - **The dashboard:** the Industry tab shows the output treemap and the export and import treemaps for a region and for the world; clicking an output tile scrolls to its card.
 - The game plays exactly as before (same history for every existing indicator); all tests pass; the run report stays under 300 KB; the wiki builds.
 
-## Open questions for review
-1. **Where the trade treemaps go:** on the Industry tab, below what the region makes (proposed), or on the Markets tab, next to prices and supply?
-2. **Sizing the output treemap:** by value at this week's prices (proposed: what the output is worth now), or at 2026 prices (real output, so a price fall doesn't shrink an industry)?
-3. **Per-good trade in the history:** only the three totals (proposed, to keep the report small), or also exports and imports per good, so a reviewer can see when South Asia stopped exporting clothing? That would need the report to drop something else, or a higher size limit.
+## Decided in review
+- The trade treemaps go on the Industry tab, below what the region makes.
+- The output treemap is sized by value at this week's prices.
+- Per-good trade goes into the history as well (`net_exports.<good>`), and into the run report.
