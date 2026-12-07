@@ -13,7 +13,7 @@ Each person has weekly needs for the reference living standard (North America), 
 Households then buy **tier by tier** until their budget runs out: first the rest of the basic tier, then the everyday tier, then luxury. **All basic needs have the same priority:** a household that can't afford them all cuts food, housing, energy and health care by the same share (with food first, people in a famine would give up housing and energy instead, which so far costs them nothing).
 
 ## Who goes short
-A pop is not one household ([spec 0009](../specs/0009-who-goes-short.md)):
+A pop is not one household ([spec going-without](../specs/going-without.md)):
 
 - **Households with and without a job.** Each worker pop's budget is split between its employed households (wages after tax) and its jobless ones (unemployment benefit); both get any basic income, and savings are shared per head. People count with their dependents. Owners are one group. See [Pops](pops.md#human-pops).
 - **Incomes are spread within each group.** Budgets follow a log-normal distribution around the group's average, with one **spread** per region. The game works with the formula, not with individual households, so it costs nothing extra.
@@ -24,7 +24,7 @@ Two indicators follow from this:
 - **`going_without`:** the share of people who can't afford all their basic needs after public services. Per group: `going_without.employed` and `going_without.jobless`.
 - **`going_without_severe`:** the share who get less than half of them. A shortage in the shops (usually a few percent) cuts everyone's basic needs by that share; it counts here, not in `going_without`, so a 3% shortage doesn't count everyone as going without.
 
-**Going without costs lives** ([spec 0010](../specs/0010-people.md)): people who can't afford all their basic needs die at 1.5× the usual rates, and in a famine (less than half of basic needs) 8% of them die a year on top. See [People](people.md#what-changes-death-rates).
+**Going without costs lives** ([spec population](../specs/population.md)): people who can't afford all their basic needs die at 1.5× the usual rates, and in a famine (less than half of basic needs) 8% of them die a year on top. See [People](people.md#what-changes-death-rates).
 
 ## Wellbeing
 

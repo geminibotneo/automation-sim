@@ -29,7 +29,7 @@ The dashboard and the AI agent use the same HTTP + WebSocket API on port 8080. F
 | `GET /api/events?since=&limit=` | the event log |
 | `GET /api/briefing?since=` | what changed since a given week: meant for agents |
 | `GET /api/rules` | the model rules as plain text, generated from the data files |
-| `GET /api/report?resolution=` | the run report: everything about the game so far in one Markdown file (policy, lever changes, automatic checks, events, every indicator for every region, the model rules). `resolution` = `year` (default, about 300 KB for a full game), `quarter`, `month` or `week` (about 15 MB). See [spec 0007](../specs/0007-run-report.md) |
+| `GET /api/report?resolution=` | the run report: everything about the game so far in one Markdown file (policy, lever changes, automatic checks, events, every indicator for every region, the model rules). `resolution` = `year` (default, about 300 KB for a full game), `quarter`, `month` or `week` (about 15 MB). See [spec run-report](../specs/run-report.md) |
 | `GET /api/report.json?resolution=` | the same report as JSON |
 
 ## Actions

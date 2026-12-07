@@ -67,21 +67,15 @@ nav:
       - Decision log: design/decisions.md
   - Specs:
       - specs/index.md
-      - "0015 Automation throughput": specs/0015-automation-throughput.md
-      - "0014 Government budget, debt, and surpluses": specs/0014-government-budget-debt-and-surpluses.md
-      - "0013 Deaths you can see": specs/0013-deaths-you-can-see.md
-      - "0012 Policies in real terms (draft)": specs/0012-policies-in-real-terms.md
-      - "0011 Industry and trade treemaps": specs/0011-industry-and-trade-treemaps.md
-      - "0010 People are born, age and die": specs/0010-people.md
-      - "0009 Who goes short": specs/0009-who-goes-short.md
-      - "0008 Agents stay where they work": specs/0008-agents-stay-put.md
-      - "0007 Run report": specs/0007-run-report.md
-      - "0006 Research grows with profits": specs/0006-research-grows-with-profits.md
-      - "0005 Research follows costs": specs/0005-research-follows-costs.md
-      - "0004 Labor shortages send signals": specs/0004-shortages-send-signals.md
-      - "0003 Public services": specs/0003-public-services.md
-      - "0002 Machines bottleneck, real output": specs/0002-machines-bottleneck-real-output.md
-      - "0001 Game wiki": specs/0001-wiki.md
+      - "Automation throughput": specs/automation-throughput.md
+      - "Going without": specs/going-without.md
+      - "Government": specs/government.md
+      - "Indexation": specs/indexation.md
+      - "Industry and trade view": specs/industry-and-trade-view.md
+      - "Population": specs/population.md
+      - "Research": specs/research.md
+      - "Run report": specs/run-report.md
+      - "Wiki": specs/wiki.md
   - Reference (generated):
       - reference/index.md
       - Levers: reference/levers.md

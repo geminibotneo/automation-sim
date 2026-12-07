@@ -1,4 +1,4 @@
-"""Run report (spec 0007): everything about a game in one file, as Markdown or JSON.
+"""Run report (spec run-report): everything about a game in one file, as Markdown or JSON.
 
     report = build(world, resolution="year")   # dict, JSON-ready
     text = to_markdown(report)
@@ -155,7 +155,7 @@ def checks(w: World) -> list[dict]:
     out.append({"check": "largest week-to-week jumps (world)", "status": "info",
                 "detail": "relative change (unemployment and wellbeing: change in points; government balance: "
                           "change against the largest weekly GDP)", "jumps": jumps})
-    # hidden labor shortages (spec 0004)
+    # hidden labor shortages (planned labor demand)
     worst = []
     for i, r in enumerate(c.regions):
         for kind in ("knowledge", "manual"):
@@ -189,7 +189,7 @@ def checks(w: World) -> list[dict]:
     else:
         out.append({"check": "wellbeing doesn't swing (after 2040)", "status": "not yet",
                     "detail": "the game hasn't reached 2041"})
-    # research limits (specs 0005, 0006)
+    # research limits (spec research)
     if "research_share" in h:
         ip = c.params["investment"]
         rs = np.array(h["research_share"], float)[1:, : c.R] if n > 1 else np.array(h["research_share"], float)[:, : c.R]

@@ -58,7 +58,7 @@ def r(x, n=4):
 
 
 def _at(x, ix, wts=None) -> float:
-    """A per-region value (spec 0005: technology is regional) for one region or several.
+    """A per-region value (spec research: technology is regional) for one region or several.
     Several regions: weighted by wts (e.g. machine counts), or the plain average."""
     x = np.asarray(x, float)
     if x.ndim == 0:
@@ -125,7 +125,7 @@ def overview(w: World, region: str | None = None) -> dict:
                f"unemployment {m['unemployment_rate']['value']:.1%}; GDP {m['gdp']['value']:.4g} bn/week; "
                f"wellbeing {m['wellbeing']['value']:.2f}; owners take {m['owner_income_share']['value']:.0%} of income.")
     dead = m.get("hardship_deaths_total", {}).get("value")
-    if dead and dead >= 0.1:            # spec 0013: deaths from hardship stay in the summary
+    if dead and dead >= 0.1:            # spec population: deaths from hardship stay in the summary
         summary += (f" {dead:.4g}M people have died from hardship since 2026 "
                     f"({m['hardship_deaths_share']['value']:.1%} of the 2026 population).")
     return {**clock_info(w), "region": region, "summary": summary, "metrics": metrics, "tech": tech,
@@ -239,7 +239,7 @@ def region_detail(w: World, region: str) -> dict:
 
 
 def region_trade(w: World, i: int) -> dict | None:
-    """One region's net trade in the goods traded on the world market (spec 0011)."""
+    """One region's net trade in the goods traded on the world market (spec industry-and-trade-view)."""
     last = getattr(w, "last", None)
     if not last or "trade_q" not in last:
         return None
@@ -282,7 +282,7 @@ def _output_by_good(w: World, i: int) -> list[dict]:
 
 
 def trade(w: World) -> dict:
-    """Every region's net trade, for the world view (spec 0011)."""
+    """Every region's net trade, for the world view (spec industry-and-trade-view)."""
     c = w.cfg
     regions = []
     for i, reg in enumerate(c.regions):
@@ -443,7 +443,7 @@ def pops(w: World, region: str | None = None) -> dict:
         rec = {"pop": name, "label": POP_LABELS[name], "kind": "human", "people_m": r(n), "share": r(n / total),
                "wellbeing": r(float((w.wellbeing[ix, k] * w.N[ix, k]).sum() / max(n, 1e-12))),
                "savings_per_person": _pp(S(w.M_cap) if k == CAP else S(w.M_pop[:, k]), n)}
-        ag = w.age[ix, k].sum(0)        # spec 0010
+        ag = w.age[ix, k].sum(0)        # spec population
         rec["age_groups"] = {"children_m": r(float(ag[0])), "working_age_m": r(float(ag[1])), "retired_m": r(float(ag[2]))}
         if k != CAP:
             rec["of_working_age_m"] = r(float((w.N[ix, k] * w.part[ix, k]).sum()))
@@ -465,7 +465,7 @@ def pops(w: World, region: str | None = None) -> dict:
                        ("Income tax", -L["tax_m"])]
             in_kind = (L["qprov"][ix, k] * L["pb"][ix]).sum(1) if "qprov" in L else np.zeros(len(ix))
             rec["income"] = [{"source": s, "per_person_week": _pp(S(v), n)} for s, v in inc if abs(S(v)) > 1e-12]
-            if in_kind.sum() > 1e-12:     # public services received, not money (spec 0003)
+            if in_kind.sum() > 1e-12:     # public services received, not money (spec government)
                 rec["income"].append({"source": "Public services (in kind)", "per_person_week": _pp(float(in_kind.sum()), n), "in_kind": True})
             rec["income_per_person_week"] = _pp(S(L["net"][:, k]), n)
             got = L["qc"][ix, k] * L["F"][ix]                       # (r, G) units actually received
@@ -493,7 +493,7 @@ def pops(w: World, region: str | None = None) -> dict:
             rec["needs"] = {"basic": r(float((t[:, 0] * L["fill_basic"][ix] * wts).sum())),
                             "everyday": r(float((t[:, 1] * L["fill_every"][ix] * wts).sum())),
                             "luxury": r(float((t[:, 2] * wts).sum()))}
-            if "hh_groups" in L:            # households with and without a job (spec 0009)
+            if "hh_groups" in L:            # households with and without a job (spec going-without)
                 ppl = L["hh_groups"]["people"][ix, k]                 # (r, [employed, jobless])
                 wo, sv = L["hh_without"][ix, k], L["hh_severe"][ix, k]
                 rec["going_without"] = r(float((ppl * wo).sum() / max(ppl.sum(), 1e-12)))

@@ -4,8 +4,8 @@
 Every production line needs knowledge work and manual work (see [Buildings](buildings.md)). Each week:
 
 ### Machines
-- **Agents are owned by a region and work worldwide.** Each region's agents carry its [agent technology](technology.md#machines-carry-their-owners-technology), and each goes where it earns most **after the work region's automation tax**: an agent earns `q_agent[owner] · prod_knowledge[region] · knowledge wage[region] · (1 − automation_tax.agents[region])` and costs its compute and energy ([spec 0012](../specs/0012-policies-in-real-terms.md)). In a region where agents from several owners work, agents can do at most the share of the work the most capable of them can do.
-- **Agents stay where they work.** Each week at most 3% of an owner's agents in a region move elsewhere (about half within six months); the rest stay as long as they are profitable there and the work is there, and agents beyond the work are freed. New and freed agents go where they earn most after tax. Before, every agent was placed afresh several times a week, and a region where agents earned least could lose all of them for a week ([spec 0008](../specs/0008-agents-stay-put.md)). The 3% is `agent_move_per_week` in `data/tech.yaml`.
+- **Agents are owned by a region and work worldwide.** Each region's agents carry its [agent technology](technology.md#machines-carry-their-owners-technology), and each goes where it earns most **after the work region's automation tax**: an agent earns `q_agent[owner] · prod_knowledge[region] · knowledge wage[region] · (1 − automation_tax.agents[region])` and costs its compute and energy ([spec government](../specs/government.md)). In a region where agents from several owners work, agents can do at most the share of the work the most capable of them can do.
+- **Agents stay where they work.** Each week at most 3% of an owner's agents in a region move elsewhere (about half within six months); the rest stay as long as they are profitable there and the work is there, and agents beyond the work are freed. New and freed agents go where they earn most after tax. Before, every agent was placed afresh several times a week, and a region where agents earned least could lose all of them for a week. The 3% is `agent_move_per_week` in `data/tech.yaml`.
 - **Robots** work in their owners' region, earn after `automation_tax.robots`, and cost compute, energy and machines.
 - **Deployment ramp:** machines are fully deployed once they earn 20% more than their running cost, partly between 0 and 20%, and not at all below. So machines don't all switch on or off at once ([decision 11](../design/decisions.md)). The 20% is `deploy_ramp` in `data/tech.yaml`.
 - In each region machines can do at most a share **φ** (their *capability*) of the work demanded. φ grows with [technology](technology.md) and reaches 100%.
@@ -15,18 +15,18 @@ Every production line needs knowledge work and manual work (see [Buildings](buil
 - If labor is short, output falls to what the available labor allows ([Buildings](buildings.md#how-much-gets-produced)). The `labor_fill.knowledge` and `labor_fill.manual` indicators show the share of the planned work that got done; the dashboard warns when it drops below 95%.
 
 ## Wages
-Each region has a knowledge wage and a manual wage. They move with the labor market and partly with consumer prices ([spec 0012](../specs/0012-policies-in-real-terms.md)):
+Each region has a knowledge wage and a manual wage. They move with the labor market and partly with consumer prices ([spec indexation](../specs/indexation.md)):
 
 ```
 w ← w · (1 + 0.02 · clip((D − supply) / supply, −0.3, +0.3) + price_link · ΔCPI / CPI)
 ```
 
-where **D is the planned labor demand**: the work needed for the output that goods allow, before any labor shortage cuts it (the same figure that sets open jobs, below). So a shortage raises wages instead of hiding itself: measured on the cut-back output, the work needed always looked covered ([spec 0004](../specs/0004-shortages-send-signals.md), [decision 24](../design/decisions.md)). **Supply = employed humans + machine labor + jobless workers above the region's 2026 unemployment rate**. Counting the extra jobless is **wage competition**: people who lost their job compete for the remaining ones and push wages down ([decision 9](../design/decisions.md)). The weight of the jobless is `wages.unemployed_pressure` and the price pass-through share is `wages.price_link` (0.7) in `data/params.yaml`.
+where **D is the planned labor demand**: the work needed for the output that goods allow, before any labor shortage cuts it (the same figure that sets open jobs, below). So a shortage raises wages instead of hiding itself: measured on the cut-back output, the work needed always looked covered ([decision 24](../design/decisions.md)). **Supply = employed humans + machine labor + jobless workers above the region's 2026 unemployment rate**. Counting the extra jobless is **wage competition**: people who lost their job compete for the remaining ones and push wages down ([decision 9](../design/decisions.md)). The weight of the jobless is `wages.unemployed_pressure` and the price pass-through share is `wages.price_link` (0.7) in `data/params.yaml`.
 
 The wage indices (`knowledge_wage_index`, `manual_wage_index`) compare wages with 2026.
 
 ## Minimum wage
-Wages never fall below `minimum_wage × the region's 2026 average wage × consumer prices (2026 = 1)` (the [`minimum_wage` lever](../playing/levers.md#minimum_wage), default 0.3; [spec 0012](../specs/0012-policies-in-real-terms.md)). Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment**. Without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, and automation showed up as a wage collapse instead ([decision 15](../design/decisions.md)).
+Wages never fall below `minimum_wage × the region's 2026 average wage × consumer prices (2026 = 1)` (the [`minimum_wage` lever](../playing/levers.md#minimum_wage), default 0.3; [spec indexation](../specs/indexation.md)). Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment**. Without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, and automation showed up as a wage collapse instead ([decision 15](../design/decisions.md)).
 
 ## Hiring, layoffs and retraining
 At the end of each week, per worker pop:

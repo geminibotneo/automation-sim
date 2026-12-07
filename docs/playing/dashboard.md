@@ -12,7 +12,7 @@ Stylised regions, coloured by an indicator you choose. Each region shows:
 - a ring split into employed humans, jobless humans, agents and robots;
 - icons of its biggest industries.
 
-The views include **Deaths** (the share of the 2026 population who died from hardship since 2026) and **Life exp.** (life expectancy). The default view, unemployment, counts only the living: after a famine it can look calm while the deaths view shows what happened ([spec 0013](../specs/0013-deaths-you-can-see.md)).
+The views include **Deaths** (the share of the 2026 population who died from hardship since 2026) and **Life exp.** (life expectancy). The default view, unemployment, counts only the living: after a famine it can look calm while the deaths view shows what happened ([spec population](../specs/population.md)).
 
 Hover for details (including the population against its peak, deaths from hardship since 2026 and life expectancy), click to select. Selecting a region switches the side panel to that region.
 
@@ -49,4 +49,4 @@ Agents and robots have the same kind of page: their earnings, running costs, and
 - **New game** with a seed (restart).
 - **Save** and **load**.
 - Links to this **wiki**, the API documentation (`/docs`), the model rules text (`/api/rules`) and the briefing (`/api/briefing`).
-- **Run report:** download everything about the game so far in one file, at any time: the levers and every change to them, the game's automatic checks, the events, every indicator for every region year by year, and the model rules. **Download report** gives Markdown (about 300 KB for a full game, small enough for a chatbot), **Download data** the same as JSON, and a quarterly version is there for more detail. See [spec 0007](../specs/0007-run-report.md); the API routes are `/api/report` and `/api/report.json`.
+- **Run report:** download everything about the game so far in one file, at any time: the levers and every change to them, the game's automatic checks, the events, every indicator for every region year by year, and the model rules. **Download report** gives Markdown (about 300 KB for a full game, small enough for a chatbot), **Download data** the same as JSON, and a quarterly version is there for more detail. See [spec run-report](../specs/run-report.md); the API routes are `/api/report` and `/api/report.json`.

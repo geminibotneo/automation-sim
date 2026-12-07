@@ -1,6 +1,6 @@
 # Automation Sim — design
 
-The design document has moved into the **wiki** (spec [0001](specs/0001-wiki.md)).
+The design document has moved into the **wiki** (spec [wiki](specs/wiki.md)).
 
 - **Read it in the game:** `http://steamdeck.local:8080/wiki`, or ☰ Menu → Wiki.
 - **Source:** [docs/](docs/) (hand-written pages) and [mkdocs.yml](mkdocs.yml) (navigation). The reference pages are generated from `data/` by `tools/gen_docs.py`.

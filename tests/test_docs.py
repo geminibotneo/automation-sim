@@ -1,4 +1,4 @@
-"""The wiki stays in sync with the game (spec 0001).
+"""The wiki stays in sync with the game (spec wiki).
 
 Every lever, indicator, API route and spec must be documented; the wiki must
 build without broken links.

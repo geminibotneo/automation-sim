@@ -1,7 +1,7 @@
 """Generate the wiki's reference pages and spec pages.
 
 Writes docs/reference/*.md from the game's own data files and code, and copies
-specs/NNNN-*.md into docs/specs/. Both folders are build output (not in git):
+specs/*.md (except _template.md) into docs/specs/. Both folders are build output (not in git):
 run this before `mkdocs build`. ./deploy.sh does it on the Deck.
 
     .venv/bin/python tools/gen_docs.py
@@ -288,7 +288,7 @@ def page_ref_index() -> str:
 
 # ---------------------------------------------------------------- specs
 def spec_files() -> list[Path]:
-    return sorted(p for p in SPECS_IN.glob("[0-9][0-9][0-9][0-9]-*.md") if not p.name.startswith("0000"))
+    return sorted(p for p in SPECS_IN.glob("*.md") if not p.name.startswith("_"))
 
 
 def spec_meta(p: Path) -> tuple[str, str, str]:
@@ -304,15 +304,14 @@ def gen_specs():
         shutil.rmtree(SPECS_OUT)
     SPECS_OUT.mkdir(parents=True)
     rows = []
-    for p in reversed(spec_files()):
+    for p in spec_files():
         shutil.copy(p, SPECS_OUT / p.name)
         title, status, date = spec_meta(p)
         rows.append([f"[{title}]({p.name})", status, date])
     (SPECS_OUT / "index.md").write_text(
         "# Specs\n\n" + NOTE.format(src="`specs/`") +
-        "Every change in behaviour starts as a spec (see [Changing the game](../dev/specs-process.md)). "
-        "Together they are the game's changelog, newest first. The process started with spec 0001; "
-        "earlier work is summarised in the [decision log](../design/decisions.md).\n\n" +
+        "One spec per feature, kept up to date as the feature changes (see [Changing the game](../dev/specs-process.md)); "
+        "git holds their history. Work from before the specs is summarised in the [decision log](../design/decisions.md).\n\n" +
         table(["Spec", "Status", "Date"], rows))
 
 

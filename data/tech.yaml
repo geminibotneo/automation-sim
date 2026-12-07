@@ -3,7 +3,7 @@
 # per region; RD = the region's R&D units bought this tick for this track,
 # RD0 = the same for the region that spent most at the start of 2026.
 # rd_share: the 2026 split of research over the tracks; afterwards the split follows
-# the bills each track could cut (spec 0005).
+# the bills each track could cut (spec research).
 tracks:
   agent:      {start: 1.0, t_max: 30.0, rate: 0.0045, alpha: 0.5, beta: 0.9, rd_share: 0.4}
   robot:      {start: 1.0, t_max: 30.0, rate: 0.0030, alpha: 0.5, beta: 0.9, rd_share: 0.3}
@@ -47,13 +47,13 @@ robots:
 
 # Agents and robots are fully deployed once their output is worth this much more
 # than their running cost (0.2 = 20%); between 0 and that, only part of them work.
-# Technology is regional (spec 0005): each region has its own level per track, and
+# Technology is regional (spec research): each region has its own level per track, and
 # regions behind the leader close this share of the gap a year.
 spillover_per_year: 0.2
 
 deploy_ramp: 0.2
 
-# Agents stay where they worked last week (spec 0008): each week at most this share of an
+# Agents stay where they worked last week (agents stay put): each week at most this share of an
 # owner's agents in a region moves elsewhere (0.03: about half within six months).
 agent_move_per_week: 0.03
 

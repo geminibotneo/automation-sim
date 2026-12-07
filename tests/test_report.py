@@ -1,4 +1,4 @@
-"""Run report (spec 0007)."""
+"""Run report (spec run-report)."""
 import json
 
 import pytest

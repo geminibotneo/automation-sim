@@ -4,10 +4,10 @@ Each region has a government with its own cash and its own [lever](../playing/le
 
 ## Revenue
 - **Income tax** on workers' wages and on owners' profit ([`income_tax`](../playing/levers.md#income_tax)).
-- **Automation tax** on agents' and robots' earnings ([`automation_tax`](../playing/levers.md#automation_tax)). Agents are taxed by the **work region** (not the owner's home region), so regions can compete on tax rates and importing regions collect revenue when foreign agents displace local workers ([spec 0012](../specs/0012-policies-in-real-terms.md)).
+- **Automation tax** on agents' and robots' earnings ([`automation_tax`](../playing/levers.md#automation_tax)). Agents are taxed by the **work region** (not the owner's home region), so regions can compete on tax rates and importing regions collect revenue when foreign agents displace local workers ([spec government](../specs/government.md)).
 
 ## Spending
-- **Transfers:** unemployment benefit per jobless worker and basic income, both set as a share of the region's **2026 average wage × consumer prices (2026 = 1)** ([spec 0012](../specs/0012-policies-in-real-terms.md)).
+- **Transfers:** unemployment benefit per jobless worker and basic income, both set as a share of the region's **2026 average wage × consumer prices (2026 = 1)** ([spec indexation](../specs/indexation.md)).
 - **R&D funding:** lever × smoothed revenue.
 - **Public services:** purchases of services (60%) and health care (40%) in **real units per person**:
 
@@ -15,7 +15,7 @@ Each region has a government with its own cash and its own [lever](../playing/le
     public purchases (units) = public_spending × 2026 real units per person × population
     ```
 
-    At `public_spending = 1`, each region buys its 2026 real services and health care per person, scaled by current population ([spec 0012](../specs/0012-policies-in-real-terms.md)). Because public spending no longer absorbs ~90% of every new tax dollar, raising taxes frees budget for transfers instead of automatically expanding services. During the settle-in before 2026, public spending balances the budget after transfers.
+    At `public_spending = 1`, each region buys its 2026 real services and health care per person, scaled by current population ([spec government](../specs/government.md)). Because public spending no longer absorbs ~90% of every new tax dollar, raising taxes frees budget for transfers instead of automatically expanding services. During the settle-in before 2026, public spending balances the budget after transfers.
 
 ## Public services reach people
 What the government receives each week is **shared out equally per person** in the region (owners included) the following week. It counts toward each person's needs before they shop: someone who receives 40 credits of health care only buys the rest of their health care need. Provision beyond a person's need is lost. In 2026 public services meet about 40% of people's basic and everyday needs. Indicators: `public_provision_per_person`, `public_share_of_needs` ([decision 23](../design/decisions.md)).
@@ -24,7 +24,7 @@ What the government receives each week is **shared out equally per person** in t
 
 The regional and world **Budget** views show actual tax receipts and requested and actual outlays. Market shortages can reduce the services and research that the government receives. Taxes flow into general revenue. The tax rates and spending settings are independent.
 
-Default runs use the [Spec 0014](../specs/0014-government-budget-debt-and-surpluses.md) financing and central-bank rules (`fiscal.enabled: true` in `data/params.yaml`), adding interest, borrowing limits, reserve lending, and price-level liquidity accommodation. Setting `fiscal.enabled: false` restores the legacy signed-cash balance (where negative government cash is reported as debt).
+Default runs use the [government](../specs/government.md) financing and central-bank rules (`fiscal.enabled: true` in `data/params.yaml`), adding interest, borrowing limits, reserve lending, and price-level liquidity accommodation. Setting `fiscal.enabled: false` restores the legacy signed-cash balance (where negative government cash is reported as debt).
 
 In the trial, regional owners buy bonds with cash above their liquidity buffer. Outstanding bonds and inherited debt count toward a ceiling based on trailing annual nominal GDP. Accrued bond interest and arrears have first claim on available funds. If funding falls short, the simulation reduces planned primary outlays proportionally and reports the reduction. The overall balance includes accrued interest. The cash account reflects payments made. Borrowing, principal repayment, and reserve lending are financing flows outside the overall balance.
 

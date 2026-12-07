@@ -1,4 +1,4 @@
-# 0007: Run report
+# Run report
 
 **Status:** done (approved 2026-12-06, yearly by default)
 **Date:** 2026-12-06
@@ -20,9 +20,9 @@ Built from the current game at any time (also before the first week). Sections, 
     - money conserved (largest drift);
     - no impossible values (NaN, negative people, prices or capacity);
     - largest week-to-week jumps of the main indicators;
-    - hidden labor shortages (`labor_fill` below 0.5 for more than 26 weeks in a row, [spec 0004](0004-shortages-send-signals.md));
+    - hidden labor shortages (`labor_fill` below 0.5 for more than 26 weeks in a row, planned labor demand, [decision 24](../design/decisions.md));
     - wellbeing swings (largest one-year change per region after the first years);
-    - research within its limits ([spec 0006](0006-research-grows-with-profits.md)).
+    - research within its limits ([research](research.md)).
 
     These are the checks the tests run on the baseline, applied to whatever game is being played.
 5. **Events:** every event with its date and region.

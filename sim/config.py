@@ -45,7 +45,7 @@ class Config:
         self.ri = {r: i for i, r in enumerate(self.regions)}
         self.population = np.array([r["population"] for r in raw["regions"]["regions"]], float)
         rr = raw["regions"]["regions"]
-        self.age_shares = np.array([r["age_shares"] for r in rr], float)        # 0-19 / 20-64 / 65+ (spec 0010)
+        self.age_shares = np.array([r["age_shares"] for r in rr], float)        # 0-19 / 20-64 / 65+ (spec population)
         self.birth_rate = np.array([r["birth_rate"] for r in rr], float) / 1000  # per person a year
         self.death_rate = np.array([r["death_rate"] for r in rr], float) / 1000
         self.life_expectancy = np.array([r["life_expectancy"] for r in rr], float)
@@ -103,7 +103,7 @@ class Config:
         self.capitalist_share = arr("capitalist_share")
         self.knowledge_share = arr("knowledge_share")
         self.unemployed_share = arr("unemployed_share")
-        self.undernourished = arr("undernourished")   # 2026 share going without basic needs (spec 0009)
+        self.undernourished = arr("undernourished")   # 2026 share going without basic needs (spec going-without)
         self.participation = arr("participation")
         self.prod_k = arr("prod_knowledge")
         self.prod_m = arr("prod_manual")

@@ -73,14 +73,14 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     from .levers import Levers
     w.levers = Levers(cfg)
     w.levers.load_dict(d["levers"])
-    w.fin_last = np.ones((cfg.R, cfg.G))   # defaults for saves made before spec 0002
+    w.fin_last = np.ones((cfg.R, cfg.G))   # defaults for saves made before the machines-shortage fix
     w.provisional = False
-    w.prov_pp = np.zeros((cfg.R, cfg.G))   # saves made before spec 0003 keep the old budget rule
+    w.prov_pp = np.zeros((cfg.R, cfg.G))   # saves from before public services were delivered keep the old budget rule
     w.pub_share0 = None
     w.cpi0 = None
     w.pub_pp0 = None
-    w.dep_prev = None                      # saves made before spec 0008: agents placed afresh once
-    w.auto_share_prev = np.zeros((cfg.R, 2))  # saves made before spec 0015
+    w.dep_prev = None                      # saves from before agents stayed put: agents placed afresh once
+    w.auto_share_prev = np.zeros((cfg.R, 2))  # saves made before spec automation-throughput
     w.prod_last = np.ones((cfg.R, cfg.L))
     for k, v in d["state"].items():
         setattr(w, k, _dec(v))
@@ -101,7 +101,7 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
 
 
 def _upgrade_regional_tech(w: World, cfg: Config) -> None:
-    """Saves made before spec 0005 have one world technology level: copy it to every region.
+    """Saves made before spec research have one world technology level: copy it to every region.
     Research then follows the bills from the week the save is loaded."""
     if not hasattr(w, "rd_split"):
         w.rd_split = np.broadcast_to(w._rd_base(), (cfg.R, len(cfg.tech["tracks"]))).copy()
@@ -115,7 +115,7 @@ def _upgrade_regional_tech(w: World, cfg: Config) -> None:
 
 
 def _upgrade_people(w: World, cfg: Config) -> None:
-    """Saves made before spec 0010 have no age groups: split people by the 2026 age shares;
+    """Saves made before spec population have no age groups: split people by the 2026 age shares;
     births and deaths start from the week the save is loaded."""
     if hasattr(w, "age"):
         return
@@ -127,7 +127,7 @@ def _upgrade_people(w: World, cfg: Config) -> None:
 
 
 def _upgrade_households(w: World, cfg: Config) -> None:
-    """Saves made before spec 0009 have no households with and without a job: take the income
+    """Saves made before spec going-without have no households with and without a job: take the income
     spread from a freshly calibrated 2026, and split each pop's smoothed income by benefits."""
     if hasattr(w, "spread") and hasattr(w, "inc_pp_s"):
         return
@@ -144,7 +144,7 @@ def _upgrade_households(w: World, cfg: Config) -> None:
 
 
 def _upgrade_real_terms(w: World, cfg: Config) -> None:
-    """Saves made before spec 0012 have no 2026 CPI or real public provision per person:
+    """Saves made before specs indexation and government have no 2026 CPI or real public provision per person:
     take 2026 CPI from the first week of history, and public provision per person from prov_pp."""
     if w.cpi0 is None:
         cpis = w.history.get("cpi")

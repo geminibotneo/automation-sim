@@ -173,7 +173,7 @@ metrics:
     unit: 0–1
     world: computed over all regions' pops together
 
-  # --- trade (spec 0011)
+  # --- trade (spec industry-and-trade-view)
   exports:
     group: Trade
     description: Value of the region's net exports, at world prices. For each of the ten goods traded on the world market, what the region sells to it minus what it receives from it, where that is positive. Only net trade is known (a region either exports or imports each good).
@@ -194,7 +194,7 @@ metrics:
     description: The region's net trade in one good traded on the world market, in quantity. Positive when it exports the good, negative when it imports it.
     unit: bn units / week
     world: sum (zero)
-  # --- people (spec 0010)
+  # --- people (spec population)
   population:
     group: People
     description: Number of people, all pops and ages. Changes with births and deaths (no migration).
@@ -242,12 +242,12 @@ metrics:
     world: sum
   hardship_deaths_total:
     group: People
-    description: Deaths from hardship since the start of 2026, added up week by week (spec 0013). Unemployment and the going-without shares count only the people still alive, so they can look better after many deaths.
+    description: Deaths from hardship since the start of 2026, added up week by week (spec population). Unemployment and the going-without shares count only the people still alive, so they can look better after many deaths.
     unit: million people
     world: sum
   hardship_deaths_share:
     group: People
-    description: Deaths from hardship since the start of 2026 as a share of the region's 2026 population (spec 0013).
+    description: Deaths from hardship since the start of 2026 as a share of the region's 2026 population (spec population).
     unit: share
     world: world total over the world's 2026 population
   life_expectancy:

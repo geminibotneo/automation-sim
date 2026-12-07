@@ -19,7 +19,7 @@ production:
   supply_slope: 3.0        # utilization change per unit of margin above / below normal
   mix_lambda: 0.03         # how fast factories change their output mix
   mix_sigma: 0.05          # factory mix tilt per margin above / below normal
-  shortage_weight: 60.0    # factory mix pull towards outputs other producers are short of, per unit of shortage (spec 0002)
+  shortage_weight: 60.0    # factory mix pull towards outputs other producers are short of, per unit of shortage (the machines-shortage fix)
   calibration_utilization: 0.95
   owner_income_to_wages: 0.6   # start: owner (capital) income = 0.6 x wage bill
 
@@ -30,7 +30,7 @@ investment:
   max_tilt: 4.0
   roi_smoothing: 0.1      # owners react to the average of recent returns
   seed_capital: 0.0005     # minimum weight of robots as a share of all building capital
-  rd_share: 0.06           # R&D share of investment in 2026, and its floor afterwards (spec 0006); above it R&D follows the bills it could cut (spec 0005)
+  rd_share: 0.06           # R&D share of investment in 2026, and its floor afterwards; above it R&D follows the bills it could cut (spec research)
   rd_min: 0.01             # R&D is kept between these shares of investment
   rd_max: 0.30
   rd_bill_smoothing: 0.05  # owners react to the average of recent bills (knowledge work, manual work, goods inputs)
@@ -46,7 +46,7 @@ households:
   wellbeing_smoothing: 0.05
 
 fiscal:
-  enabled: true              # Spec 0014 government financing and central bank liquidity
+  enabled: true              # government budget: debt financing and central bank liquidity (spec government)
   bond_rate: 0.03
   debt_limit_gdp: 0.15
   owner_buffer_weeks: 0.25
@@ -57,7 +57,7 @@ fiscal:
   cb_speed: 0.15             # central bank liquidity response to log(cpi0 / cpi)
   cb_max_weekly_rate: 0.05   # max weekly liquidity change as a share of weekly nominal GDP
 
-# People are born, age and die (spec 0010). Rates per year.
+# People are born, age and die (spec population). Rates per year.
 people:
   years_as_child: 20          # children reach working age after this many years
   years_working: 45           # working-age people retire after this many years

@@ -135,7 +135,7 @@ def main():
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--out", default="out/run")
     ap.add_argument("--no-plot", action="store_true")
-    ap.add_argument("--report", action="store_true", help="also write report.md and report.json (spec 0007)")
+    ap.add_argument("--report", action="store_true", help="also write report.md and report.json (spec run-report)")
     ap.add_argument("--resolution", default="year", help="report resolution: year, quarter, month or week")
     a = ap.parse_args()
     t0 = time.time()

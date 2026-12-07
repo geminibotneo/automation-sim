@@ -66,7 +66,7 @@ def test_throughput_save_load_and_industry_view():
     for name in w.history:
         np.testing.assert_array_equal(loaded.history[name][-1], w.history[name][-1])
 
-    # Old save without Spec 0015 fields loads cleanly.
+    # Old save without Spec automation-throughput fields loads cleanly.
     del saved["state"]["auto_share_prev"], saved["state"]["prod_last"]
     legacy = from_dict(saved, cfg)
     np.testing.assert_array_equal(legacy.auto_share_prev, 0.0)

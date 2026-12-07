@@ -1,7 +1,7 @@
-# NNNN: Title
+# Title: one feature, named for what it does
 
-**Status:** draft | approved | implemented
-**Date:**
+**Status:** draft | approved | done
+**Date:** date of the last change to this spec
 
 ## Why
 The problem or motivation, in a few sentences.
@@ -17,4 +17,4 @@ The problem or motivation, in a few sentences.
 - Expected baseline behaviour (e.g. "unemployment in North America above 90% by 2050").
 
 ## Outcome
-Filled in after implementation: what the runs showed, what was tuned, anything that differs from the plan.
+Filled in after implementation: what the runs showed, what was tuned, anything that differs from the plan. Keep it to what is still true; git holds the older numbers.

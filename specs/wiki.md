@@ -1,4 +1,4 @@
-# 0001: Game wiki
+# Game wiki
 
 **Status:** done (approved 2026-12-06 with the recommended answers: Material theme, DESIGN.md as a pointer, indicator descriptions reviewed in the wiki)
 **Date:** 2026-12-06

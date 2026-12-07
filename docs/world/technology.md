@@ -1,6 +1,6 @@
 # Technology
 
-There are three technology tracks, defined in `data/tech.yaml`. **Each region has its own level T** on each track; all start at 1 in 2026 ([spec 0005](../specs/0005-research-follows-costs.md)). The [technology reference page](../reference/technology.md) has every parameter and a table of the curves.
+There are three technology tracks, defined in `data/tech.yaml`. **Each region has its own level T** on each track; all start at 1 in 2026 ([spec research](../specs/research.md)). The [technology reference page](../reference/technology.md) has every parameter and a table of the curves.
 
 ```
 ΔT_r = rate · (RD_r / RD_ref)^α · T_r^β · (1 − T_r / T_max)  +  spill · (T_frontier − T_r)       per week
@@ -25,7 +25,7 @@ Owners spend on research according to the costs it could cut ([decision 25](../d
 research budget = max( 2026 budget × Σ_track  base share × (bill / 2026 bill),   6% × investment )
 ```
 
-The base shares are 40/30/30, so in 2026 every region spends 6% of its investment on research, split 40/30/30. Afterwards owners always spend at least that 6%, so research grows with their profits ([spec 0006](../specs/0006-research-grows-with-profits.md)); when the bills grow faster than their investment, research grows faster too. It is kept below 30% of investment. In the baseline the 6% floor almost always decides; only Africa (up to 9%) and Latin America go above it for a while. Each track gets `base share × bill / 2026 bill`, normalized: when manual work gets expensive, research moves towards robots.
+The base shares are 40/30/30, so in 2026 every region spends 6% of its investment on research, split 40/30/30. Afterwards owners always spend at least that 6%, so research grows with their profits ([spec research](../specs/research.md)); when the bills grow faster than their investment, research grows faster too. It is kept below 30% of investment. In the baseline the 6% floor almost always decides; only Africa (up to 9%) and Latin America go above it for a while. Each track gets `base share × bill / 2026 bill`, normalized: when manual work gets expensive, research moves towards robots.
 
 ## Machines carry their owners' technology
 - A region's **agents** have its agent technology (output per agent, compute per agent, capability) and still work wherever in the world they earn most ([Labor](labor.md#machines)).

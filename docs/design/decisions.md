@@ -1,13 +1,13 @@
 # Decision log
 
-Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them.
+Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them; headings name the spec as it is now called.
 
-## Spec 0015: automation throughput (2026-12-07)
+## Automation throughput (spec [automation-throughput](../specs/automation-throughput.md), 2026-12-07)
 
 - **Automation raises output per unit of installed capacity in six upstream lines** (`energy`, `raw_materials`, `chips`, `compute`, `machines`, `construction_points`) up to `1.5×`, scaled by prior-week regional automation shares (`auto_share_prev`).
 - **Utilization and factory mix use `mrel_ref = mrel0 / productivity`.** Because a higher-throughput building needs proportionally less margin per unit of output to earn its normal return on capital, scaling the benchmark prevents false throttling.
 
-## Spec 0014: government budget, debt, and surpluses (2026-12-07)
+## Government budget, debt, and surpluses (spec [government](../specs/government.md), 2026-12-07)
 
 - **The budget separates taxes, spending, and financing.** Taxes enter general revenue, policy commitments appear alongside actual outlays, and principal transactions reconcile through the treasury and the counterpart ledger.
 - **The financing rules use existing regional owner cash plus central-bank liquidity accommodation.** Bonds transfer cash to the government, reserve loans transfer treasury surpluses back to owners, and regional central banks adjust owner liquidity in response to `log(cpi0 / cpi)` (tracked in `cb_money` for exact double-entry conservation) so real growth does not force structural deflation. Enabled by default (`fiscal.enabled: true`).
@@ -32,16 +32,16 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
-## Spec 0012: policies in real terms, and an automation tax that taxes automation (2026-12-07)
+## Policies in real terms, and an automation tax that taxes automation (specs [indexation](../specs/indexation.md) and [government](../specs/government.md), 2026-12-07)
 42. **Public spending is in real units per person (1 = 2026 real level).** Previously `public_spending` spent a fixed ~83–92% of *all* government revenue, swallowing almost every new automation-tax dollar into capped services and health care instead of freeing budget for transfers. Keeping revenue and spending separate in the general budget fixes this and prepares for a full government budget & debt system.
 43. **Minimum wage, benefits and basic income follow 2026 wages × CPI, and wages follow prices partly (`price_link = 0.7`).** Transfers keep their real buying power when wages fall or prices move; unfunded 2026 UBI is expected to inflate rather than being silently eroded.
 44. **Automation tax enters machine decisions and taxes agents by work region.** Owners count `(1 − automation_tax)` in both deployment (`_labor`) and new-robot returns, and agents are taxed where they work rather than where their owner lives — enabling regional tax competition and letting importing regions collect revenue while keeping `money_check` exact.
 
-## Spec 0011: industry and trade treemaps (2026-12-07)
+## Industry and trade treemaps (spec [industry-and-trade-view](../specs/industry-and-trade-view.md), 2026-12-07)
 40. **Trade is counted net, at world prices.** The world market is one pool, so the game can't tell whether a region both imports and exports a good; two-way trade can come with a logistics rework.
 41. **One indicator per traded good** (`net_exports.<good>`, positive for exports) instead of separate exports and imports keeps the history and the run report small.
 
-## Spec 0010: people are born, age and die (2026-12-06)
+## People are born, age and die (spec [population](../specs/population.md), 2026-12-06)
 34. **Three age groups per pop, and the workforce follows them.** The fixed `participation` became working-age share × labor force share, so aging regions have more mouths per wage.
 35. **Death rates are set so 2026's deaths match the data with today's hunger included;** only hardship beyond today's adds deaths. Otherwise Africa and South Asia, where 15–20% go without today, would lose people from the first week.
 36. **Deadliness depends on how badly people go without** (decided in review): × 1.5 for those who can't afford all their basic needs, a famine of 8% a year for those who get less than half. The milder rates (× 1.3, 4%) were tried; less than half of basic needs for years is a famine.
@@ -49,35 +49,35 @@ Why the model is the way it is. Each entry records a decision made while buildin
 38. **Life expectancy is reported as today's figure plus the change since 2026.** Worked out from only three age groups, it started 5–6 years too high in rich regions.
 39. **Indicators newer than a save start empty** (no value) in the weeks before it was loaded, so old saves keep a history of equal length.
 
-## Spec 0009: who goes short (2026-12-06)
+## Who goes short (spec [going-without](../specs/going-without.md), 2026-12-06)
 30. **Households with and without a job, with incomes spread within each.** A pop was one average household: in 2045 every North American got 56% of their basic needs, when in fact most had almost nothing (the jobless) and a few managed. Splitting the budget and spreading incomes says what *share* of people go without, which deaths will follow in the next spec.
 31. **The spread is set from today's undernourishment.** Basic needs are scaled to each region's 2026 income, so without a spread nobody would go short in 2026, not even in Africa.
 32. **All basic needs keep the same priority.** With food first, people in a famine would give up housing and energy instead, which costs them nothing in the model, so the hardship would hide.
 33. **Shortages in the shops count towards 'less than half', not towards 'going without'.** Basic goods often run a few percent short; counting that as going without put everyone in it.
 
-## Spec 0008: agents stay where they work (2026-12-06)
+## Agents stay where they work (fix, 2026-12-06)
 29. **At most 3% a week of an owner's agents in a region move elsewhere.** Placed afresh in every pass of every week, all agents left the region where they earned least whenever there were slightly too few to go round, and Africa lost about half its output for a week every 2 to 5 weeks. 10% a week still left two bad weeks; 3% left none and also gave the smallest wellbeing swings.
 
-## Spec 0006: research grows with profits (2026-12-06)
+## Research grows with profits (spec [research](../specs/research.md), 2026-12-06)
 28. **Research is at least 6% of owners' investment.** Following only the bills, research fell to 2% of investment while owners took 84% of income. Of the rules tried, the floor gave earlier technology and 7% more output with the same wellbeing; growing research with the square root of bills and investment gave bigger swings and lower wellbeing.
 
-## Spec 0005: research follows costs, technology is regional (2026-12-06)
+## Research follows costs, technology is regional (spec [research](../specs/research.md), 2026-12-06)
 25. **Research follows the bills it could cut.** Knowledge work, manual work and goods inputs pull agent, robot and production research; the budget grows with those bills (1–30% of investment), calibrated to today's 6% and 40/30/30 in 2026. Before, research was a fixed 6%, split 40/30/30, whatever work was expensive.
 26. **Technology is regional, with spillover of 20% of the gap a year.** With one world level, research paid off equally for those who didn't pay, so owners would have had no reason to choose it.
 27. **Agents carry their owners' technology and work worldwide.** The 2026 leader (the region that bought the most research) advances at the old world speed.
 
-## Spec 0004: labor shortages send signals (2026-12-06)
+## Labor shortages send signals (fix, 2026-12-06)
 24. **Wages and machine building use planned labor demand**, the work needed for the output goods allow, like open jobs ([decision 13](#build-2-2026-12-06)). Measured on output a shortage had already cut, the need for work always looked covered: wages didn't rise, owners didn't add agents, and poor regions' output fell to 5–10% for a year or more.
 
-## Spec 0003: public services (2026-12-06)
+## Public services (spec [government](../specs/government.md), 2026-12-06)
 22. **Public spending is a share of all revenue**, 1 = each region's 2026 share. As a share of what was left after transfers, a basic income cut public services one for one.
 23. **Public services and health care are delivered to people**, equally per person, and count toward their needs before they shop. Before, nobody received what the government bought; with the new budget rule that made the government buy ever more services nobody used, and people ended up poorer.
 
-## Spec 0002: machines bottleneck, real output (2026-12-06)
+## Machines bottleneck, real output (fix, 2026-12-06)
 18. **Factories react to shortages of what they make.** The factory mix gets a pull towards outputs other producers are short of (`shortage_weight`). When consumer demand rose, factories moved away from the `machines` good, which 11 of 14 production lines need, and the machine price rose too slowly to correct it; output fell everywhere.
 19. **Machine upkeep is served with producers.** Households buy compute too, and under basic income they left agents and robots with 68% of the compute they needed.
 20. **Real GDP alongside GDP.** Prices fall to about 0.3 of 2026, so GDP in current prices looked like a depression while real output grew 1.6×.
 21. **The calibrated start is recorded as a provisional week 0**, replaced by the first played week, so the dashboard shows numbers before the game starts.
 
-## Spec 0001: wiki (2026-12-06)
+## Wiki (spec [wiki](../specs/wiki.md), 2026-12-06)
 17. **The design document became this wiki.** One long file had already drifted from the code. Reference pages are generated from `data/` and the code, indicator descriptions live in `data/metrics.yaml`, and tests check that levers, indicators, API routes and specs are documented.

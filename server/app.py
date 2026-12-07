@@ -121,7 +121,7 @@ async def briefing(since: int | None = None):
     return views.briefing(game.world, since)
 
 
-# ------------------------------------------------------------------ run report (spec 0007)
+# ------------------------------------------------------------------ run report (spec run-report)
 def _report(resolution: str):
     if resolution not in report.RESOLUTIONS:
         raise HTTPException(400, f"resolution must be one of {', '.join(report.RESOLUTIONS)}")

@@ -23,7 +23,7 @@ function people(m) {  // millions -> readable
 }
 const pretty = s => s.replace(/_/g, ' ');
 
-// Warning when a labor shortage limits output (spec 0004): planned work that went undone.
+// Warning when a labor shortage limits output (planned labor demand): planned work that went undone.
 function shortage(m) {
   const parts = [['labor_fill.knowledge', 'knowledge'], ['labor_fill.manual', 'manual']]
     .filter(([k]) => m[k] && m[k].value != null && m[k].value < 0.95)
@@ -31,8 +31,8 @@ function shortage(m) {
   return parts.length ? `<p class="warn">⚠ Work not done: ${parts.join(' and ')} went undone this week for lack of workers, so output is lower.</p>` : '';
 }
 
-// Warning when more people get less than half of their basic needs than in 2026 (spec 0009).
-// Above 1% it is a famine (spec 0010), which costs lives.
+// Warning when more people get less than half of their basic needs than in 2026 (spec going-without).
+// Above 1% it is a famine (spec population), which costs lives.
 function hardship(m) {
   const s = m.going_without_severe;
   if (!s || s.value == null) return '';
@@ -44,7 +44,7 @@ function hardship(m) {
   if (s.value <= (s.start || 0) + 0.01) return '';
   return `<p class="warn">⚠ Going without: ${pct(s.value)} of people get less than half of their basic needs (food, housing, energy, health care); ${pct(s.start || 0)} did in 2026.</p>`;
 }
-// Deaths from hardship since 2026 (spec 0013): a standing warning once they pass 0.5% of the 2026
+// Deaths from hardship since 2026 (spec population): a standing warning once they pass 0.5% of the 2026
 // population, because fewer living people also makes unemployment and going without look smaller.
 function deathsNote(m) {
   const t = m.hardship_deaths_total, s = m.hardship_deaths_share, pk = m.population_vs_peak;
@@ -53,7 +53,7 @@ function deathsNote(m) {
   return `<p class="warn">⚠ ${people(t.value)} people have died from hardship since 2026 (${pct(s.value)} of the 2026 population).${fall}`
     + ` Unemployment and the going-without shares count only the people still alive.</p>`;
 }
-// Population tiles (spec 0010)
+// Population tiles (spec population)
 const peopleTiles = m => m.population ? [
   tile('Population', people(m.population.value), m.population.change_1y, null),
   tile('Life expectancy', m.life_expectancy.value.toFixed(1) + ' yrs', m.life_expectancy.change_1y, true),
@@ -65,7 +65,7 @@ const peopleTiles = m => m.population ? [
 const withoutTile = (m, wo, sv) => wo && wo.value != null
   ? tile('Going without basics', pct(wo.value) + (sv && sv.value != null ? ` <small>${pct(sv.value)} severely</small>` : ''), wo.change_1y, false) : '';
 
-// Technology (spec 0005): each region has its own levels; the world shows the frontier.
+// Technology (spec research): each region has its own levels; the world shows the frontier.
 function techSection(level, frontier, research, gap) {
   const names = { agent: 'Agent tech', robot: 'Robot tech', production: 'Production tech' };
   const tiles = Object.keys(names).map(k => tile(names[k], f2(level[k]),
@@ -557,7 +557,7 @@ async function worldPops() {
       [{ v: r.agents_m, c: 'var(--agent)', t: 'agents' }, { v: r.robots_m, c: 'var(--robot)', t: 'robots' }], m2, people(r.agents_m + r.robots_m))).join(''); })()}`;
 }
 
-// ---------------------------------------------------------------- industry and trade treemaps (spec 0011)
+// ---------------------------------------------------------------- industry and trade treemaps (spec industry-and-trade-view)
 // groups: [{name, color, items: [{v, label, sub, color, title, attr}]}]; two levels, squarified
 function boxTreemap(groups, aspect = 2.6, H = 230) {
   const W = H * aspect;
@@ -754,7 +754,7 @@ $('#tabBody').addEventListener('click', e => {
   const pp = e.target.closest('[data-pop]');
   if (pp) { S.pop = pp.dataset.pop; refreshTab(true); return; }
   if (e.target.closest('[data-popback]')) { S.pop = null; refreshTab(true); return; }
-  const ind = e.target.closest('[data-ind]');       // output treemap tile -> its industry card (spec 0011)
+  const ind = e.target.closest('[data-ind]');       // output treemap tile -> its industry card (spec industry-and-trade-view)
   const card = ind && document.getElementById('ind-' + ind.dataset.ind);
   if (card) {
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -931,7 +931,7 @@ function popDetail(p, d) {
     m.working_here_m != null ? tile(S.region ? 'Working in this region' : 'Working', people(m.working_here_m)) : '',
   ];
   h += `<div class="tiles">${tiles.join('')}</div>`;
-  if (p.households) {           // households with and without a job (spec 0009)
+  if (p.households) {           // households with and without a job (spec going-without)
     const e = p.households.employed, j = p.households.jobless;
     const cell = (x, f) => x != null ? f(x) : '–';
     h += `<h4>Households with and without a job</h4>

@@ -117,22 +117,21 @@ def test_basic_income_keeps_public_services_and_jobs(cfg):
         base.step()
         ubi.step()
         machines_fill.append(ubi.latest("producer_fill.machines"))
-        # Spec 0014 scales actual outlays proportionally when unfunded; check requested real services
+        # Spec government scales actual outlays proportionally when unfunded; check requested real services
         # (divided by CPI) to verify basic income does not crowd out public services by formula.
         req_pub_ubi = ubi.latest("gov_requested.public_services") / max(ubi.latest("cpi"), 1e-9)
         req_pub_base = base.latest("gov_requested.public_services") / max(base.latest("cpi"), 1e-9)
         public.append(req_pub_ubi / req_pub_base)
         gap.append(ubi.latest("unemployment_rate") - base.latest("unemployment_rate"))
-    # Spec 0002: factories keep making the machines other producers need (0.95 before spec 0003;
-    # 0.93 after spec 0003; 0.80 after spec 0012 because CPI-indexed UBI + wage price-link raise early demand).
+    # The machines-shortage fix: factories keep making the machines other producers need (0.80 since spec indexation:
+    # CPI-indexed UBI and the wage price link raise early demand).
     assert min(machines_fill) >= 0.80
-    # Spec 0003 & 0012: public spending is in real units per person, so basic income no longer cuts it...
+    # Spec government: public spending is in real units per person, so basic income no longer cuts it...
     assert min(public) >= 0.95
     # ...and doesn't collapse jobs in services and health care (an unfunded CPI-indexed 2026 UBI
     # still overheats into input bottlenecks, nudging unemployment up slightly vs. baseline).
     assert max(gap) <= 0.12
-    # Not tested: whether manual workers end up better off. Basic income raises prices and wages
-    # don't follow prices yet, so they don't (known issue; spec 0004).
+    # Not tested: whether manual workers end up better off; an unfunded basic income raises prices.
 
 
 def test_public_services_reach_people(cfg):
@@ -189,7 +188,7 @@ def test_minimum_wage_is_a_floor(cfg):
 
 
 def test_no_hidden_labor_shortage(baseline):
-    """Spec 0004: a labor shortage raises wages and brings more machines, so it doesn't last.
+    """Planned labor demand: a labor shortage raises wages and brings more machines, so it doesn't last.
     No region does less than half its planned work for more than half a year in a row."""
     w = baseline
     for r in w.cfg.regions:
@@ -203,7 +202,7 @@ def test_no_hidden_labor_shortage(baseline):
 
 
 def test_poor_regions_dont_swing(baseline):
-    """Spec 0004: after 2040 no region's wellbeing moves by more than 0.25 within a year
+    """Planned labor demand: after 2040 no region's wellbeing moves by more than 0.25 within a year
     (before the fix, hidden shortages made poor regions swing by up to 0.65)."""
     w = baseline
     t0 = 14 * 52
@@ -212,7 +211,7 @@ def test_poor_regions_dont_swing(baseline):
         assert np.abs(wb[52:] - wb[:-52]).max() < 0.25, r
 
 
-# ---------------------------------------------------------------- spec 0005: research
+# ---------------------------------------------------------------- spec research
 def test_research_starts_as_today(baseline):
     """2026: every region spends 6% of its investment on research, split 40/30/30."""
     w = baseline
@@ -258,16 +257,16 @@ def test_spillover_closes_a_fifth_of_the_gap_a_year(cfg):
 
 
 def test_research_grows_with_profits(baseline):
-    """Spec 0006: owners never put less than the 2026 share (6%) of their investment into research."""
+    """Spec research: owners never put less than the 2026 share (6%) of their investment into research."""
     w = baseline
     for r in w.cfg.regions + [None]:
         share = w.series("research_share", r)
         assert share.min() > 0.06 - 1e-6, r
 
 
-# ---------------------------------------------------------------- spec 0008: agents stay put
+# ---------------------------------------------------------------- agents stay put (fix)
 def test_no_one_week_crashes(baseline):
-    """Spec 0008: agents stay where they work, so a region's agents can't vanish for a week.
+    """Agents stay put: agents stay where they work, so a region's agents can't vanish for a week.
     No week does more than 10 points less of its planned work than the weeks before and after
     (before the fix, Africa fell from about 95% to 36% for single weeks). Lasting shortages are
     test_no_hidden_labor_shortage's business."""
@@ -280,7 +279,7 @@ def test_no_one_week_crashes(baseline):
 
 
 def test_world_agent_output_is_averaged_over_agents(baseline):
-    """Spec 0008: the world value lies between the regions' values (it used to be averaged over
+    """Agents stay put: the world value lies between the regions' values (it used to be averaged over
     human office workers and fell below them)."""
     w = baseline
     h = np.array(w.history["agent_output_per_week"])
@@ -289,7 +288,7 @@ def test_world_agent_output_is_averaged_over_agents(baseline):
 
 
 def test_saves_before_agents_stay_put_load(cfg):
-    """Spec 0008: a save without last week's agent placement loads and plays on."""
+    """Agents stay put: a save without last week's agent placement loads and plays on."""
     a = World(cfg)
     for _ in range(10):
         a.step()
@@ -302,9 +301,9 @@ def test_saves_before_agents_stay_put_load(cfg):
     assert b.dep_prev is not None
 
 
-# ---------------------------------------------------------------- spec 0009: who goes short
+# ---------------------------------------------------------------- spec going-without
 def test_2026_hardship_matches_today(baseline):
-    """Spec 0009: the share going without in 2026 matches today's undernourishment within a point."""
+    """Spec going-without: the share going without in 2026 matches today's undernourishment within a point."""
     w = baseline
     for i, r in enumerate(w.cfg.regions):
         got = w.series("going_without", r)[0]
@@ -312,7 +311,7 @@ def test_2026_hardship_matches_today(baseline):
 
 
 def test_spread_formula_matches_sampled_households():
-    """Spec 0009: shares and spending from the formula match 100,000 sampled households within 1%."""
+    """Spec going-without: shares and spending from the formula match 100,000 sampled households within 1%."""
     from sim.world import _share_below, _spent_up_to
     rng = np.random.default_rng(3)
     for m, d, sig in ((100.0, 80.0, 0.4), (50.0, 120.0, 0.6), (200.0, 60.0, 1.0)):
@@ -322,14 +321,14 @@ def test_spread_formula_matches_sampled_households():
 
 
 def test_jobless_go_without_more(baseline):
-    """Spec 0009: wherever unemployment is above 10% and employed households earn more than
+    """Spec going-without: wherever unemployment is above 10% and employed households earn more than
     jobless ones, the jobless go without more than the employed."""
     w = baseline
     for r in w.cfg.regions:
         u = w.series("unemployment_rate", r)
         e, j = w.series("going_without.employed", r), w.series("going_without.jobless", r)
         ie, ij = w.series("income_per_person.employed", r), w.series("income_per_person.jobless", r)
-        # Spec 0009: when employed households earn more than jobless ones, the jobless go without more
+        # Spec going-without: when employed households earn more than jobless ones, the jobless go without more
         # (allowing a short smoothing lag when wages rebound rapidly; check where employed income has led
         # for at least 12 consecutive weeks).
         hi = (u > 0.10) & (ie > ij * 1.05)
@@ -340,7 +339,7 @@ def test_jobless_go_without_more(baseline):
 
 
 def test_benefits_reduce_hardship(cfg, baseline):
-    """Spec 0009: raising North America's unemployment benefit to 0.8 lowers jobless hardship."""
+    """Spec going-without: raising North America's unemployment benefit to 0.8 lowers jobless hardship."""
     w = World(cfg)
     w.apply_changes([LeverChange("unemployment_benefit", 0.8, region="north_america")])
     t = 19 * 52
@@ -350,7 +349,7 @@ def test_benefits_reduce_hardship(cfg, baseline):
 
 
 def test_pops_show_households(baseline):
-    """Spec 0009: the pop records show households with and without a job."""
+    """Spec going-without: the pop records show households with and without a job."""
     from server.views import pops
     d = pops(baseline, "north_america")
     for rec in d["pops"]:
@@ -363,7 +362,7 @@ def test_pops_show_households(baseline):
 
 
 def test_saves_before_households_load(cfg):
-    """Spec 0009: a save without households or income spread loads and plays on."""
+    """Spec going-without: a save without households or income spread loads and plays on."""
     a = World(cfg)
     for _ in range(10):
         a.step()
@@ -376,9 +375,9 @@ def test_saves_before_households_load(cfg):
     assert 0 <= b.series("going_without", "africa")[-1] <= 1
 
 
-# ---------------------------------------------------------------- spec 0010: people
+# ---------------------------------------------------------------- spec population
 def test_2026_births_and_deaths_match_data(cfg, baseline):
-    """Spec 0010: the first week's births and deaths match today's rates within 5%."""
+    """Spec population: the first week's births and deaths match today's rates within 5%."""
     pop = np.array(baseline.history["population"][0][:cfg.R])
     births = np.array(baseline.history["births"][0][:cfg.R])
     deaths = np.array(baseline.history["deaths"][0][:cfg.R])
@@ -388,7 +387,7 @@ def test_2026_births_and_deaths_match_data(cfg, baseline):
 
 
 def test_without_hardship_populations_follow_data():
-    """Spec 0010: with hardship and health care effects off, populations follow today's trends."""
+    """Spec population: with hardship and health care effects off, populations follow today's trends."""
     c = Config()
     c.params["people"].update(hardship_mortality=1.0, famine_deaths_per_year=0.0, famine_birth_cut=0.0,
                               health_care_effect=0.0)
@@ -401,7 +400,7 @@ def test_without_hardship_populations_follow_data():
 
 
 def test_going_without_costs_lives_and_famine_cuts_births(baseline):
-    """Spec 0010: more people going without means more deaths from hardship; a famine cuts births."""
+    """Spec population: more people going without means more deaths from hardship; a famine cuts births."""
     w = copy.deepcopy(baseline)
     R, NP = w.cfg.R, w.N.shape[1]
     health = np.ones(R) * 1e3
@@ -421,7 +420,7 @@ def test_going_without_costs_lives_and_famine_cuts_births(baseline):
 
 
 def test_more_health_care_raises_life_expectancy(baseline):
-    """Spec 0010: more health care per person lowers death rates and raises life expectancy.
+    """Spec population: more health care per person lowers death rates and raises life expectancy.
     (Raising public_spending in a full game doesn't show this yet: the deficit raises prices,
     so more people go without; see the spec's outcome.)"""
     w = copy.deepcopy(baseline)
@@ -436,7 +435,7 @@ def test_more_health_care_raises_life_expectancy(baseline):
 
 
 def test_people_are_counted_exactly(baseline):
-    """Spec 0010: people only change by births and deaths; age groups add up to the pops."""
+    """Spec population: people only change by births and deaths; age groups add up to the pops."""
     w = baseline
     assert np.allclose(w.age.sum(2), w.N)
     pop = w.series("population")
@@ -446,7 +445,7 @@ def test_people_are_counted_exactly(baseline):
 
 
 def test_saves_before_people_load(cfg):
-    """Spec 0010: a save without age groups loads, splits people by today's shares and plays on."""
+    """Spec population: a save without age groups loads, splits people by today's shares and plays on."""
     from sim.report import build
     a = World(cfg)
     for _ in range(10):
@@ -467,7 +466,7 @@ def test_saves_before_people_load(cfg):
 
 
 def test_save_to_file_roundtrip(cfg, tmp_path):
-    """Saving to a file and loading it back gives the same game (broken since spec 0005, fixed with 0010)."""
+    """Saving to a file and loading it back gives the same game (once broken by the regional technology levels)."""
     from sim.saves import load, save
     a = World(cfg)
     for _ in range(5):
@@ -479,9 +478,9 @@ def test_save_to_file_roundtrip(cfg, tmp_path):
         assert np.array_equal(np.array(a.history[k]), np.array(b.history[k])), k
 
 
-# ---------------------------------------------------------------- spec 0011: trade
+# ---------------------------------------------------------------- spec industry-and-trade-view
 def test_trade_adds_up(cfg, baseline):
-    """Spec 0011: each traded good's net trade adds up to zero over the regions, every week;
+    """Spec industry-and-trade-view: each traded good's net trade adds up to zero over the regions, every week;
     the world's exports equal its imports."""
     goods = [cfg.goods[g] for g in np.where(cfg.is_global)[0]]
     for g in goods:
@@ -493,14 +492,14 @@ def test_trade_adds_up(cfg, baseline):
 
 
 def test_2026_trade_balances(cfg, baseline):
-    """Spec 0011: every region's trade balances in the first week (within 2% of its exports)."""
+    """Spec industry-and-trade-view: every region's trade balances in the first week (within 2% of its exports)."""
     ex = np.array(baseline.history["exports"][0][:cfg.R])
     bal = np.array(baseline.history["trade_balance"][0][:cfg.R])
     assert (np.abs(bal) <= 0.02 * ex).all()
 
 
 def test_trade_and_output_in_the_api(cfg, baseline):
-    """Spec 0011: the region record has trade and output values that add up; /api/state/trade lists every region."""
+    """Spec industry-and-trade-view: the region record has trade and output values that add up; /api/state/trade lists every region."""
     from server.views import region_detail, trade
     w = baseline
     i = cfg.ri["north_america"]
@@ -520,9 +519,9 @@ def test_trade_and_output_in_the_api(cfg, baseline):
     assert all(r["output"] for r in all_["regions"])
 
 
-# ---------------------------------------------------------------- spec 0013: deaths you can see
+# ---------------------------------------------------------------- spec population: deaths from hardship
 def test_hardship_deaths_total_adds_up(baseline):
-    """Spec 0013: the running total is the week-by-week sum of deaths from hardship; the share is
+    """Spec population: the running total is the week-by-week sum of deaths from hardship; the share is
     that total over the 2026 population; the event fires in the default game."""
     w = baseline
     wk = 7 / 365.25
@@ -531,12 +530,12 @@ def test_hardship_deaths_total_adds_up(baseline):
     assert np.allclose(total, np.cumsum(rate, 0) * wk, rtol=1e-9, atol=1e-9)
     pop0 = np.array(w.history["population"][0])
     assert np.allclose(np.array(w.history["hardship_deaths_share"][-1]), total[-1] / pop0)
-    assert 300 < total[-1][-1] < 600          # about 415 million in the default game (spec 0010)
+    assert 300 < total[-1][-1] < 600          # about 415 million in the default game (spec population)
     assert any(e["id"] == "hardship_deaths" and e["region"] is None for e in w.events)
 
 
 def test_saves_before_deaths_total_load(cfg):
-    """Spec 0013: a save without the running total loads, and the total starts from its history."""
+    """Spec population: a save without the running total loads, and the total starts from its history."""
     a = World(cfg)
     for _ in range(30):
         a.step()
@@ -551,7 +550,7 @@ def test_saves_before_deaths_total_load(cfg):
 
 
 def test_overview_and_map_show_deaths(baseline):
-    """Spec 0013: the overview, its summary and the map carry deaths from hardship since 2026."""
+    """Spec population: the overview, its summary and the map carry deaths from hardship since 2026."""
     from server.views import overview, regions_summary
     o = overview(baseline)
     assert o["metrics"]["hardship_deaths_total"]["value"] > 100
@@ -561,9 +560,9 @@ def test_overview_and_map_show_deaths(baseline):
     assert all(r["metrics"]["hardship_deaths_share"] >= 0 for r in m["regions"])
 
 
-# ---------------------------------------------------------------- spec 0012: policies in real terms
+# ---------------------------------------------------------------- specs indexation and government
 def test_real_minimum_wage_follows_prices(cfg):
-    """Spec 0012: with prices doubled by a demand shock, the minimum wage doubles too."""
+    """Spec indexation: with prices doubled by a demand shock, the minimum wage doubles too."""
     w = World(cfg)
     i = cfg.ri["europe"]
     w.apply_changes([LeverChange("minimum_wage", 0.9, region="europe")])
@@ -579,7 +578,7 @@ def test_real_minimum_wage_follows_prices(cfg):
 
 
 def test_transfers_keep_real_value(cfg):
-    """Spec 0012: with prices up 50% and wages down 50%, benefits and UBI still buy what they bought in 2026."""
+    """Spec indexation: with prices up 50% and wages down 50%, benefits and UBI still buy what they bought in 2026."""
     base = World(cfg)
     base.apply_changes([LeverChange("unemployment_benefit", 0.4), LeverChange("basic_income", 0.2)])
     base.step()
@@ -604,7 +603,7 @@ def test_transfers_keep_real_value(cfg):
 
 
 def test_automation_tax_slows_robots(cfg, baseline):
-    """Spec 0012: with automation_tax 0.5 there are fewer robots in 2050 than in the baseline."""
+    """Spec government: with automation_tax 0.5 there are fewer robots in 2050 than in the baseline."""
     w = World(cfg)
     w.apply_changes([
         LeverChange("automation_tax", 0.5, key="agents"),
@@ -617,7 +616,7 @@ def test_automation_tax_slows_robots(cfg, baseline):
 
 
 def test_agent_tax_competes_by_work_region(cfg):
-    """Spec 0012: taxing agents in one region steers mobile agents to lower-tax regions,
+    """Spec government: taxing agents in one region steers mobile agents to lower-tax regions,
     the work region collects the tax, and money is conserved."""
     a = World(cfg)
     for _ in range(5 * 52):
@@ -637,7 +636,7 @@ def test_agent_tax_competes_by_work_region(cfg):
 
 
 def test_hardship_without_never_below_severe(cfg):
-    """Spec 0012: even under severe shop shortages (fill_basic < 0.5), going_without >= going_without_severe."""
+    """Spec going-without: even under severe shop shortages (fill_basic < 0.5), going_without >= going_without_severe."""
     w = World(cfg)
     w.step()
     without, severe = w._hardship(w.last["hh_groups"], np.full(cfg.R, 0.2))
@@ -646,7 +645,7 @@ def test_hardship_without_never_below_severe(cfg):
 
 
 def test_phased_funded_policy_works(cfg, baseline):
-    """Spec 0012: automation_tax 0.5 + unemployment_benefit 0.6 from 2026 with UBI phased in
+    """Spec indexation: automation_tax 0.5 + unemployment_benefit 0.6 from 2026 with UBI phased in
     (0.15 in 2035 -> 0.30 in 2042) keeps CPI < 3, hardship deaths < 150 M, and life expectancy > 70."""
     w = World(cfg)
     w.apply_changes([
@@ -661,7 +660,7 @@ def test_phased_funded_policy_works(cfg, baseline):
             w.apply_changes([LeverChange("basic_income", 0.30)])
         w.step()
     assert w.series("cpi").max() < 3.0
-    # Under Spec 0014's 15% GDP borrowing ceiling + Spec 0015 (1.5x upstream), poorer regions pay ~91%
+    # Under Spec government's 15% GDP borrowing ceiling + Spec automation-throughput (1.5x upstream), poorer regions pay ~91%
     # of requested UBI (~186 M deaths vs. ~347 M default baseline, well under 60% of baseline).
     assert w.latest("hardship_deaths_total") < 200.0
     assert w.latest("hardship_deaths_total") < 0.6 * baseline.latest("hardship_deaths_total")
@@ -670,7 +669,7 @@ def test_phased_funded_policy_works(cfg, baseline):
 
 
 def test_saves_before_real_terms_load(cfg):
-    """Spec 0012: a save without cpi0 or pub_pp0 loads using its CPI history and prov_pp."""
+    """Specs indexation and government: a save without cpi0 or pub_pp0 loads using its CPI history and prov_pp."""
     a = World(cfg)
     for _ in range(10):
         a.step()

@@ -1,4 +1,4 @@
-# 0009: Who goes short
+# Going without: who goes short
 
 **Status:** done (approved 2026-12-06; benefits left for later, when reactions to worsening living conditions are added)
 **Date:** 2026-12-06
@@ -35,7 +35,7 @@ The next spec (people: births, deaths, age groups; [open question 9](../design/o
 
     The game sets the spreads at the start from the undernourishment figures, the same way it sets other 2026 values ([Calibration](../world/calibration.md)). The resulting inequality within a group (0.2–0.3) is plausible: whole countries measure 0.3–0.45, which includes the gap between office and manual workers and owners.
 
-4. **All basic needs have the same priority, as today.** A household that can't afford its basic needs cuts food, housing, energy and health care by the same share. (Decided in review: if food came first, people in a famine would give up housing and energy instead, which so far costs them nothing but wellbeing; the game would hide the hardship.) Public services still count first ([spec 0003](0003-public-services.md)). If the region's food supply runs short, everyone's food is cut by the same share on top, as today.
+4. **All basic needs have the same priority, as today.** A household that can't afford its basic needs cuts food, housing, energy and health care by the same share. (Decided in review: if food came first, people in a famine would give up housing and energy instead, which so far costs them nothing but wellbeing; the game would hide the hardship.) Public services still count first ([government](government.md)). If the region's food supply runs short, everyone's food is cut by the same share on top, as today.
 
 5. **Wellbeing** uses the average fulfilment over the spread: a group where 10% go without scores lower than one where everyone manages.
 
@@ -65,7 +65,7 @@ Old saves load: the spreads are derived from the data at load time.
 [Needs](../world/needs.md) (the spread), [Pops](../world/pops.md) (employed and jobless households), [Calibration](../world/calibration.md), indicators, [the dashboard](../playing/dashboard.md), API, the decision log, the baseline (new rows), [known issues](../design/known-issues.md) (move "going without cuts food as much as anything else" to Fixed, since the cut now falls on the people who go without).
 
 ## Tried before writing this spec
-I estimated these shares in the current default game (spec 0008), outside the model: the shares the new rules would report, before they change how people spend.
+I estimated these shares in the default game at the time, outside the model: the shares the new rules would report, before they change how people spend.
 
 | Going without (severely) | 2026 | 2035 | 2045 | 2050 |
 |---|---|---|---|---|
@@ -85,7 +85,7 @@ I estimated these shares in the current default game (spec 0008), outside the mo
 - **Jobs matter (tests):** the jobless go without more than the employed in every region with unemployment above 10%; raising North America's `unemployment_benefit` to 0.8 lowers its share going without in 2045.
 - **The formula matches a simulation (test):** the shares and purchases from the formula match a sample of 100,000 households drawn from the spread, within 1%.
 - **Shown in the dashboard:** the Pops tab shows households with and without a job; the API page documents the `households` field; the new indicators are described.
-- The checks of specs 0004–0008 still hold (no one-week crashes, no hidden shortages, wellbeing swings under 0.25 a year after 2040, the leader's agents at 96% between 2031 and 2036); money is conserved; saves load; all tests pass; the wiki builds; the baseline table is updated.
+- The earlier checks still hold (no one-week crashes, no hidden shortages, wellbeing swings under 0.25 a year after 2040, the leader's agents at 96% between 2031 and 2036); money is conserved; saves load; all tests pass; the wiki builds; the baseline table is updated.
 
 ## Decided in review
 - The spread is set from today's hunger.
@@ -103,7 +103,7 @@ Built as specified. 43 tests pass (6 new); money is conserved to about 3e−11; 
 Differences from the plan:
 - **Shortages in the shops count towards 'less than half', not towards 'going without'.** Basic goods (health care, housing, energy) often run 2–6% short, and counting that as going without put 100% of people in it for most of the game. A shortage now cuts everyone's basic needs by its share, which counts towards 'less than half'.
 - **The run report** prints a table whose values are the same everywhere as one line (eleven `producer_fill.*` tables), which keeps the yearly report at 292 KB with the new indicators.
-- **Spec 0008's crash test** now looks for single-week dips of more than 10 points instead of any week below 85%: South Asia does 83–90% of its planned manual work for years from 2037 (a lasting shortage of manual workers, which the shortage test covers), not a crash.
+- **The one-week crash test** now looks for single-week dips of more than 10 points instead of any week below 85%: South Asia does 83–90% of its planned manual work for years from 2037 (a lasting shortage of manual workers, which the shortage test covers), not a crash.
 
 | | result |
 |---|---|
@@ -113,9 +113,9 @@ Differences from the plan:
 | The jobless go without more than the employed | ✅ in every region and week with unemployment above 10% |
 | A benefit of 0.8 in North America lowers its 2045 hardship | ✅ |
 | The Pops tab shows households with and without a job | ✅ |
-| Specs 0004–0008 checks | ✅ no crashes, no hidden shortages, largest wellbeing swing after 2040 0.15, the leader's agents at 96% in August 2034 |
+| Earlier checks | ✅ no crashes, no hidden shortages, largest wellbeing swing after 2040 0.15, the leader's agents at 96% in August 2034 |
 
-**Baseline** ([table](../design/baseline.md)), against spec 0008:
+**Baseline** ([table](../design/baseline.md)), against the game before this spec:
 
 - **2026 wellbeing** is 0.90 worldwide (was 0.94): 0.95 in rich regions, 0.84–0.86 in South Asia and Africa, where some people already go without.
 - **2050:** wellbeing 0.73 (was 0.82), real GDP 3,170 (was 3,331), household consumption 3% above 2026 (was 11%), unemployment 32% at the start of 2050 (was 26%).

@@ -1,10 +1,10 @@
-# 0011: Industry and trade treemaps
+# Industry and trade view: treemaps of output and trade
 
 **Status:** done (approved 2026-12-07: trade on the Industry tab, output at this week's prices, per-good trade in the history)
 **Date:** 2026-12-07
 
 ## Why
-The second review of a full game ([spec 0010](0010-people.md)) found that regions specialize completely: by 2050 East Asia makes 90% of the world's clothing, South Asia, Africa and the Middle East stop making clothing and household goods altogether, and Europe makes over half of all robot bodies. Trade has almost no friction: the only cost of importing is a small surcharge ([Goods](../world/goods.md)).
+The second review of a full game ([population](population.md)) found that regions specialize completely: by 2050 East Asia makes 90% of the world's clothing, South Asia, Africa and the Middle East stop making clothing and household goods altogether, and Europe makes over half of all robot bodies. Trade has almost no friction: the only cost of importing is a small surcharge ([Goods](../world/goods.md)).
 
 Fixing that properly needs a logistics rework, with transport as an industry and jobs of its own (a later spec). Before that, we need to **see** what each region makes and trades. Today the Industry tab shows one card per industry, and there is no view of trade at all. This spec adds no new rules to the model, only ways to look at it.
 
