@@ -1,6 +1,6 @@
 # 0011: Industry and trade treemaps
 
-**Status:** draft
+**Status:** done (approved 2026-12-07: trade on the Industry tab, output at this week's prices, per-good trade in the history)
 **Date:** 2026-12-07
 
 ## Why
@@ -86,3 +86,21 @@ Each region's net trade in a default game, outside the dashboard (bn credits a w
 - The trade treemaps go on the Industry tab, below what the region makes.
 - The output treemap is sized by value at this week's prices.
 - Per-good trade goes into the history as well (`net_exports.<good>`), and into the run report.
+
+## Outcome
+Built as specified. 53 tests pass (3 new); the game plays exactly as before (only new indicators were added).
+
+| | result |
+|---|---|
+| Trade adds up | ✅ every good, every week, to 1e−9; the world's exports equal its imports |
+| 2026 trade balances | ✅ within 1.5% of exports (North America +0.5 on 33 bn) |
+| Industry output adds up | ✅ |
+| The API has `trade`, `output_value` and `/api/state/trade` | ✅ documented |
+| The yearly run report stays under 300 KB | ✅ 271 KB (was 242 KB) |
+
+Differences from the plan:
+
+- **2026 trade balances within 1.5%, not 1%.** The starting data balance each region's trade only roughly; North America starts with a small surplus (0.5 bn on 33 bn of exports). The test allows 2%.
+- **`/api/state/trade` also returns what each region makes** (`output`, by industry and good), which the world's output treemap needs.
+
+With the per-good history, a reviewer can now see, for example, that South Asia first imports clothing in October 2042.

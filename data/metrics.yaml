@@ -173,6 +173,27 @@ metrics:
     unit: 0–1
     world: computed over all regions' pops together
 
+  # --- trade (spec 0011)
+  exports:
+    group: Trade
+    description: Value of the region's net exports, at world prices. For each of the ten goods traded on the world market, what the region sells to it minus what it receives from it, where that is positive. Only net trade is known (a region either exports or imports each good).
+    unit: bn credits / week
+    world: sum
+  imports:
+    group: Trade
+    description: Value of the region's net imports, at world prices (without the import surcharge). For each traded good, what the region receives from the world market minus what it sells to it, where that is positive.
+    unit: bn credits / week
+    world: sum
+  trade_balance:
+    group: Trade
+    description: Exports minus imports. Positive is a surplus.
+    unit: bn credits / week
+    world: sum (zero)
+  net_exports.*:
+    group: Trade
+    description: The region's net trade in one good traded on the world market, in quantity. Positive when it exports the good, negative when it imports it.
+    unit: bn units / week
+    world: sum (zero)
   # --- people (spec 0010)
   population:
     group: People

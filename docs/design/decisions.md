@@ -22,6 +22,10 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
+## Spec 0011: industry and trade treemaps (2026-12-07)
+40. **Trade is counted net, at world prices.** The world market is one pool, so the game can't tell whether a region both imports and exports a good; two-way trade can come with a logistics rework.
+41. **One indicator per traded good** (`net_exports.<good>`, positive for exports) instead of separate exports and imports keeps the history and the run report small.
+
 ## Spec 0010: people are born, age and die (2026-12-06)
 34. **Three age groups per pop, and the workforce follows them.** The fixed `participation` became working-age share × labor force share, so aging regions have more mouths per wage.
 35. **Death rates are set so 2026's deaths match the data with today's hunger included;** only hardship beyond today's adds deaths. Otherwise Africa and South Asia, where 15–20% go without today, would lose people from the first week.

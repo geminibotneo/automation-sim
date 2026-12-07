@@ -71,6 +71,12 @@ async def pops(region: str | None = None):
     return views.pops(game.world, _region(region))
 
 
+@app.get("/api/state/trade")
+async def trade():
+    """Every region's net trade in the goods traded on the world market, and what it makes."""
+    return views.trade(game.world)
+
+
 @app.get("/api/state/markets")
 async def markets():
     return views.markets(game.world)

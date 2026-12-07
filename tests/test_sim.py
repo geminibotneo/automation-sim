@@ -462,3 +462,43 @@ def test_save_to_file_roundtrip(cfg, tmp_path):
     b.step([])
     for k in a.history:
         assert np.array_equal(np.array(a.history[k]), np.array(b.history[k])), k
+
+
+# ---------------------------------------------------------------- spec 0011: trade
+def test_trade_adds_up(cfg, baseline):
+    """Spec 0011: each traded good's net trade adds up to zero over the regions, every week;
+    the world's exports equal its imports."""
+    goods = [cfg.goods[g] for g in np.where(cfg.is_global)[0]]
+    for g in goods:
+        net = np.array(baseline.history[f"net_exports.{g}"])
+        assert np.abs(net[:, :cfg.R].sum(1)).max() < 1e-9, g
+    ex, im = baseline.series("exports"), baseline.series("imports")
+    assert np.allclose(ex, im, rtol=1e-9, atol=1e-9)
+    assert np.allclose(baseline.series("trade_balance"), 0, atol=1e-9)
+
+
+def test_2026_trade_balances(cfg, baseline):
+    """Spec 0011: every region's trade balances in the first week (within 2% of its exports)."""
+    ex = np.array(baseline.history["exports"][0][:cfg.R])
+    bal = np.array(baseline.history["trade_balance"][0][:cfg.R])
+    assert (np.abs(bal) <= 0.02 * ex).all()
+
+
+def test_trade_and_output_in_the_api(cfg, baseline):
+    """Spec 0011: the region record has trade and output values that add up; /api/state/trade lists every region."""
+    from server.views import region_detail, trade
+    w = baseline
+    i = cfg.ri["north_america"]
+    d = region_detail(w, "north_america")
+    t = d["trade"]
+    assert t["exports"] == pytest.approx(w.latest("exports", "north_america"), rel=1e-3)
+    assert t["balance"] == pytest.approx(t["exports"] - t["imports"], rel=1e-3, abs=1e-3)
+    ps = w._seller_prices()[i]
+    made = sum(w.last["Q"][i, l] * ps[cfg.line_output[l]] for l in range(cfg.L))
+    assert abs(sum(ind["output_value"] for ind in d["industries"]) - made) < 1e-3 * made
+    for g in t["goods"]:
+        sign = 1 if g["direction"] == "export" else -1
+        assert sign * g["quantity"] == pytest.approx(w.latest(f"net_exports.{g['good']}", "north_america"), rel=1e-3)
+    all_ = trade(w)
+    assert [r["region"] for r in all_["regions"]] == list(cfg.regions)
+    assert all(r["output"] for r in all_["regions"])

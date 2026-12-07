@@ -149,23 +149,28 @@ def region_detail(w: World, region: str) -> dict:
 
     A = w._coefs()[i]
     industries = []
+    ps = w._seller_prices()[i]
     for b, bname in enumerate(c.buildings):
         ls = [l for l in range(c.L) if c.line_building[l] == b]
         cap = w.cap[i, b]
         ind = {"building": bname, "capacity": r(cap), "outputs": []}
         out_total = 0.0
+        out_value = 0.0
         kjobs = mjobs = 0.0
         for l in ls:
             q = float(last["Q"][i, l]) if last else float(cap * w.util[i, l] * w.mix[i, l])
             out_total += q
+            out_value += q * ps[c.line_output[l]]
             kjobs += q * A[l, c.KWG] / (c.prod_k[i] * 1e-3)
             mjobs += q * A[l, c.MWG] / (c.prod_m[i] * 1e-3)
-            o = {"good": c.goods[c.line_output[l]], "output": r(q), "mix": r(w.mix[i, l])}
+            o = {"good": c.goods[c.line_output[l]], "output": r(q), "output_value": r(q * ps[c.line_output[l]]),
+                 "mix": r(w.mix[i, l])}
             if last is not None and w.mrel0 is not None:
                 o["margin"] = r(last["mrel"][i, l])
                 o["normal_margin"] = r(w.mrel0[i, l])
             ind["outputs"].append(o)
         ind["output"] = r(out_total)
+        ind["output_value"] = r(out_value)
         ind["utilization"] = r(out_total / cap) if cap > 0 else 0.0
         ind["knowledge_jobs_m"] = r(kjobs)
         ind["manual_jobs_m"] = r(mjobs)
@@ -183,7 +188,7 @@ def region_detail(w: World, region: str) -> dict:
     out = {
         **clock_info(w), "region": region, "name": c.region_names[i], "population_m": r(pop_total),
         "pops": pops, "automated": automated, "labor": labor, "industries": industries,
-        "prices": prices, "government": gov,
+        "prices": prices, "government": gov, "trade": region_trade(w, i),
         "levers": {k: r(v[i]) for k, v in w.levers.resolved().items()},
         "lever_overrides": overrides,
     }
@@ -198,6 +203,66 @@ def region_detail(w: World, region: str) -> dict:
                       f"{w.N[i, MW]:.0f}M in manual-worker households ({em:.0%} with a job); "
                       f"owners hold {w.agents[i]:.4g}M agents and {w.robots[i]:.4g}M robots.")
     return out
+
+
+def region_trade(w: World, i: int) -> dict | None:
+    """One region's net trade in the goods traded on the world market (spec 0011)."""
+    last = getattr(w, "last", None)
+    if not last or "trade_q" not in last:
+        return None
+    c = w.cfg
+    gl = np.where(c.is_global)[0]
+    tq, tp, sur = last["trade_q"][i], last["trade_p"], last["trade_sur"][i]
+    made = last["S"][i, gl]
+    used = (last["Din"] * last["Fin"] + (last["D"] - last["Din"]) * last["F"])[i, gl]
+    goods = []
+    for k, gi in enumerate(gl):
+        q = float(tq[k])
+        if abs(q) < 1e-9:
+            continue
+        rec = {"good": c.goods[gi], "kind": c.good_kind[gi], "direction": "export" if q > 0 else "import",
+               "quantity": r(abs(q)), "value": r(abs(q) * tp[k])}
+        if q > 0:
+            rec["share_of_production"] = r(q / made[k]) if made[k] > 0 else None
+        else:
+            rec["share_of_use"] = r(-q / used[k]) if used[k] > 0 else None
+            rec["value_with_surcharge"] = r(-q * tp[k] * (1 + sur[k]))
+        goods.append(rec)
+    goods.sort(key=lambda g: -g["value"])
+    ex = sum(g["value"] for g in goods if g["direction"] == "export")
+    im = sum(g["value"] for g in goods if g["direction"] == "import")
+    return {"exports": r(ex), "imports": r(im), "balance": r(ex - im), "goods": goods}
+
+
+def _output_by_good(w: World, i: int) -> list[dict]:
+    """What a region makes this week, by industry and good, at this week's prices."""
+    c = w.cfg
+    Q = w.last["Q"][i]
+    ps = w._seller_prices()[i]
+    out = []
+    for b, bname in enumerate(c.buildings):
+        goods = [{"good": c.goods[c.line_output[l]], "output_value": r(Q[l] * ps[c.line_output[l]])}
+                 for l in range(c.L) if c.line_building[l] == b and Q[l] > 0]
+        if goods:
+            out.append({"building": bname, "goods": goods})
+    return out
+
+
+def trade(w: World) -> dict:
+    """Every region's net trade, for the world view (spec 0011)."""
+    c = w.cfg
+    regions = []
+    for i, reg in enumerate(c.regions):
+        t = region_trade(w, i)
+        if t is not None:
+            regions.append({"region": reg, "name": c.region_names[i], **t, "output": _output_by_good(w, i)})
+    if not regions:
+        return {**clock_info(w), "summary": "No week simulated yet.", "regions": []}
+    tot = sum(x["exports"] for x in regions)
+    big = sorted(regions, key=lambda x: -x["balance"])
+    summary = (f"World trade: {tot:.4g} bn credits a week of net exports. Largest surplus: {big[0]['name']} "
+               f"({big[0]['balance']:+.3g}); largest deficit: {big[-1]['name']} ({big[-1]['balance']:+.3g}).")
+    return {**clock_info(w), "summary": summary, "regions": regions}
 
 
 MAP_METRICS = ["unemployment_rate", "automated_share", "gdp_per_capita", "wellbeing", "wage_share",

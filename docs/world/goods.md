@@ -35,6 +35,11 @@ p · (1 + 0.03 · import share · average distance)
 
 where the import share is how much of the region's demand it doesn't produce itself, and the distance comes from `data/regions.yaml`. The surcharge is income for the importing region's owners (logistics), so no money disappears ([decision 7](../design/decisions.md)).
 
+## Trade
+Ten goods are traded on one world market (`scope: global` in `data/goods.yaml`): food, energy, raw materials, chips, compute, clothing, electronics, household goods, machines and robot bodies. Services, health care, housing and construction stay in their region.
+
+A region's **trade** in a good is what it sells to the world market minus what it receives from it ([spec 0011](../specs/0011-industry-and-trade-treemaps.md)): more sold, it **exports** the difference; less, it **imports** it. Values are at world prices; imports also pay the surcharge above. The world market is one pool, so only **net** trade is known: a region either exports or imports each good, never both. Indicators: `exports`, `imports`, `trade_balance` and `net_exports.<good>`. In 2026 every region's trade balances within about 1.5%.
+
 ## Consumer prices and inflation
 `cpi` is the price of the basic and everyday basket against 2026 (1.0 = 2026 prices). `inflation` compares it with 52 weeks earlier. Machines make goods cheaper to produce, but prices also depend on demand: in the baseline they fall to about 0.6–0.8 of 2026 in the 2040s and swing from year to year.
 

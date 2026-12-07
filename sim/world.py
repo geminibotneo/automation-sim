@@ -848,6 +848,10 @@ class World:
         # import surcharges are earned by the importing region's owners (logistics)
         gl = c.is_global
         logistics = ((Din * Fin + (D - Din) * F)[:, gl] * self.pg[gl] * self.sur[:, gl]).sum(1)
+        # net trade per traded good (spec 0011): sold to the world market minus received from it
+        trade_q = (S * SR - (Din * Fin + (D - Din) * F))[:, gl]
+        trade_p = self.pg[gl].copy()
+        trade_sur = self.sur[:, gl].copy()
         op = line_rev - line_inputs - line_labor + agent_rev + robot_rev - tax_auto - upkeep + logistics
         tax_cap = pol["income_tax.capitalists"] * np.maximum(op, 0)
         net_cap = op - tax_cap
@@ -1006,7 +1010,7 @@ class World:
             new_rob = (rb_val / pb[:, grb] * F[:, grb]) / (self.body_cost * K)
             self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
         # 10 indicators and events -------------------------------------------
-        self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rdk_units", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "op",
+        self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rdk_units", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "trade_q", "trade_p", "trade_sur", "op",
                                                                      "qc", "qprov", "tiers", "demo_out", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross_k", "gross_m", "tax_k", "tax_m", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
         if self.tick >= 0:
             self._record(locals())
@@ -1200,6 +1204,16 @@ class World:
         for l, (bn, out) in enumerate(c.lines):
             if c.multi_output[l]:
                 put(f"output.{bn}.{out}", Q[:, l])
+        # trade (spec 0011): net, at world prices
+        if "trade_q" in v:
+            tq, tp = v["trade_q"], v["trade_p"]
+            ex = (np.maximum(tq, 0) * tp).sum(1)
+            im = (np.maximum(-tq, 0) * tp).sum(1)
+            put("exports", ex)
+            put("imports", im)
+            put("trade_balance", ex - im)
+            for k, gi in enumerate(np.where(c.is_global)[0]):
+                put(f"net_exports.{c.goods[gi]}", tq[:, k])
         put("money_check", np.zeros(R), self.total_money() - self.money0)
         if not provisional:
             self._check_events()

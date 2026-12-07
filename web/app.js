@@ -87,6 +87,11 @@ const ICONS = { farm: '🌾', mine: '⛏️', power_plant: '⚡', chip_fab: '�
                 medical_centre: '🏥', service_hub: '🏬', construction_yard: '🏗️', house: '🏠' };
 const BUILDING_NAMES = { farm: 'Farms', mine: 'Mines', power_plant: 'Power plants', chip_fab: 'Chip fabs', data_centre: 'Data centres',
   factory: 'Factories', medical_centre: 'Medical centres', service_hub: 'Services', construction_yard: 'Construction', house: 'Housing' };
+const IND_COLORS = { farm: '#5fd08a', mine: '#c99a6b', power_plant: '#ffc14d', chip_fab: '#4fd1c5', data_centre: '#b98cff',
+  factory: '#6fb3ff', medical_centre: '#ff7a8a', service_hub: '#e083c6', construction_yard: '#ff9f4d', house: '#9aa7b8' };
+const KIND_COLORS = { consumer: '#5fd08a', input: '#ffc14d', capital: '#b98cff' };
+const KIND_NAMES = { consumer: 'consumer goods', input: 'inputs', capital: 'capital goods' };
+const REGION_COLORS = ['#6fb3ff', '#3f7fd0', '#5fd08a', '#ffc14d', '#ff7a66', '#b98cff', '#e083c6'];
 const POP_COLORS = { capitalists: '#5fd08a', knowledge_workers: '#6fb3ff', manual_workers: '#3f7fd0', agents: '#b98cff', robots: '#ffc14d' };
 const POP_NAMES = { capitalists: 'Owners', knowledge_workers: 'Knowledge workers', manual_workers: 'Manual workers', agents: 'Agents', robots: 'Robots' };
 
@@ -391,7 +396,7 @@ const TABS = {
   async pops() { return popsTab(); },
 
   async industry() {
-    if (!S.region) return `<p class="muted">Select a region on the map to see its industries.</p>` + await worldIndustry();
+    if (!S.region) return await worldTrade() + `<p class="muted">Select a region on the map to see its industries.</p>` + await worldIndustry();
     const d = await getDetail();
     const maxCap = Math.max(...d.industries.filter(i => i.building !== 'house').map(i => i.capacity));
     const card = i => {
@@ -399,7 +404,7 @@ const TABS = {
       const out = i.outputs;
       const m = out.length === 1 && out[0].margin != null ? out[0] : null;
       const mixColors = ['#6fb3ff', '#b98cff', '#5fd08a', '#ffc14d', '#ff7a66'];
-      return `<div class="ind">
+      return `<div class="ind" id="ind-${i.building}">
         <div class="ih"><span class="icon">${ICONS[i.building]}</span><div><b>${BUILDING_NAMES[i.building]}</b>
           <small>${out.map(o => pretty(o.good)).join(', ')}</small></div></div>
         <div class="meter" style="margin-top:6px" title="capacity relative to the region's largest industry"><span style="width:${i.building === 'house' ? 100 : 100 * i.capacity / maxCap}%;background:var(--accent)"></span></div>
@@ -413,7 +418,10 @@ const TABS = {
           <div class="keyrow">${out.map((o, k) => `<span><i style="background:${mixColors[k % 5]}"></i>${pretty(o.good)}</span>`).join('')}</div>` : ''}
       </div>`;
     };
-    return `<p class="summary">Output capacity is in billions of credits per week at 2026 prices. Jobs are millions of worker-equivalents (humans, agents and robots).</p>
+    const made = d.industries.filter(i => i.output_value > 0).map(i => ({ building: i.building,
+      goods: i.outputs.filter(o => o.output_value > 0).map(o => ({ good: o.good, output_value: o.output_value })) }));
+    return `${outputTreemap(made, d.name)}${d.trade ? tradeSection(d.trade) : ''}
+      <h4>Industries</h4><p class="summary">Output capacity is in billions of credits per week at 2026 prices. Jobs are millions of worker-equivalents (humans, agents and robots).</p>
       <div class="indGrid">${d.industries.map(card).join('')}</div>`;
   },
 
@@ -488,6 +496,88 @@ async function worldPops() {
     <h4>Agents and robots by owner region</h4>
     ${(() => { const m2 = Math.max(...rows.map(r => r.agents_m + r.robots_m), 1e-9); return rows.map(r => hbar(esc(r.name.replace(' & North Africa', '')),
       [{ v: r.agents_m, c: 'var(--agent)', t: 'agents' }, { v: r.robots_m, c: 'var(--robot)', t: 'robots' }], m2, people(r.agents_m + r.robots_m))).join(''); })()}`;
+}
+
+// ---------------------------------------------------------------- industry and trade treemaps (spec 0011)
+// groups: [{name, color, items: [{v, label, sub, color, title, attr}]}]; two levels, squarified
+function boxTreemap(groups, aspect = 2.6, H = 230) {
+  const W = H * aspect;
+  const total = groups.reduce((t, g) => t + g.items.reduce((a, it) => a + it.v, 0), 0);
+  if (!(total > 0)) return '';
+  const gs = groups.map(g => ({ ...g, a: g.items.reduce((a, it) => a + it.v, 0) / total * W * H })).filter(g => g.a > 0);
+  let html = '';
+  for (const g of squarify(gs, 0, 0, W, H)) {
+    for (const t of squarify(g.items.filter(it => it.v > 0).map(it => ({ ...it, a: it.v / total * W * H })), g.x, g.y, g.w, g.h)) {
+      const big = t.w > 0.24 * H && t.h > 0.15 * H;
+      html += `<div class="tm" ${t.attr || ''} title="${esc(t.title || t.label)}"
+        style="left:${100 * t.x / W}%;top:${100 * t.y / H}%;width:${100 * t.w / W}%;height:${100 * t.h / H}%;background:${t.color || g.color}">
+        ${big ? `${esc(t.label)}${t.sub ? `<small>${t.sub}</small>` : ''}` : ''}</div>`;
+    }
+    if (g.name && g.w > 0.3 * H && g.h > 0.12 * H) html += `<div class="grp" style="left:${100 * g.x / W}%;top:${100 * g.y / H}%">${esc(g.name)}</div>`;
+  }
+  return `<div class="treemap" style="height:auto;aspect-ratio:${aspect}">${html}</div>`;
+}
+
+// made: [{building, goods: [{good, output_value}]}]
+function outputTreemap(made, where) {
+  const total = made.reduce((t, b) => t + b.goods.reduce((a, g) => a + g.output_value, 0), 0);
+  if (!(total > 0)) return `<p class="muted">Nothing made yet: run the game for a week.</p>`;
+  const groups = made.map(b => ({ name: BUILDING_NAMES[b.building], color: IND_COLORS[b.building],
+    items: b.goods.map(g => ({ v: g.output_value, label: pretty(g.good), sub: pct(g.output_value / total),
+      title: `${BUILDING_NAMES[b.building]}: ${pretty(g.good)}, ${num(g.output_value)} bn / week (${pct(g.output_value / total)})`,
+      attr: `data-ind="${b.building}"` })) }));
+  return `<h4>What ${esc(where)} makes · ${num(total)} bn / week</h4>${boxTreemap(groups)}
+    <p class="muted" style="font-size:12px">Output by value at this week's prices, grouped by industry.${S.region ? ' Click a tile to see its industry below.' : ''}</p>`;
+}
+
+function kindKey() {
+  return `<div class="keyrow">${Object.keys(KIND_COLORS).map(k => `<span><i style="background:${KIND_COLORS[k]}"></i>${KIND_NAMES[k]}</span>`).join('')}</div>`;
+}
+
+// one region's exports and imports, a tile per good
+function tradeSection(t) {
+  const side = dir => {
+    const gs = t.goods.filter(g => g.direction === dir);
+    const tot = gs.reduce((a, g) => a + g.value, 0);
+    const title = dir === 'export' ? 'Exports' : 'Imports';
+    if (!gs.length) return `<div><h5>${title}</h5><p class="muted">No net ${dir}s.</p></div>`;
+    const items = gs.map(g => ({ v: g.value, label: pretty(g.good), sub: num(g.value), color: KIND_COLORS[g.kind],
+      title: `${pretty(g.good)}: ${num(g.value)} bn credits / week, ${num(g.quantity)} bn units; ` + (dir === 'export'
+        ? `${pct(g.share_of_production)} of what the region makes`
+        : `${pct(g.share_of_use)} of what the region uses; ${num(g.value_with_surcharge)} with the import surcharge`) }));
+    return `<div><h5>${title} · ${num(tot)} bn / week</h5>${boxTreemap([{ items }], 1.5, 200)}</div>`;
+  };
+  const bal = t.balance;
+  return `<h4>Trade</h4><p class="summary">Exports ${num(t.exports)} bn / week, imports ${num(t.imports)} bn / week,
+      ${bal >= 0 ? 'surplus' : 'deficit'} ${num(Math.abs(bal))} bn / week.</p>
+    <div class="tmPair">${side('export')}${side('import')}</div>${kindKey()}
+    <p class="muted" style="font-size:12px">Net trade in the ten goods traded on the world market, at world prices: what the region sells to the market minus what it receives. The game knows only net trade, so a region either exports or imports each good.</p>`;
+}
+
+// the world: what is made, and who exports and imports what
+async function worldTrade() {
+  const t = await api('/api/state/trade');
+  if (!t.regions.length) return '';
+  const made = {};
+  for (const r of t.regions) for (const b of r.output) for (const g of b.goods) {
+    made[b.building] = made[b.building] || {};
+    made[b.building][g.good] = (made[b.building][g.good] || 0) + g.output_value;
+  }
+  const world = Object.entries(made).map(([building, gs]) => ({ building, goods: Object.entries(gs).map(([good, output_value]) => ({ good, output_value })) }));
+  const side = dir => {
+    const key = dir === 'export' ? 'exports' : 'imports';
+    const groups = t.regions.map((r, i) => ({ name: r.name.replace(' & North Africa', ''), color: REGION_COLORS[i],
+      items: r.goods.filter(g => g.direction === dir).map(g => ({ v: g.value, label: pretty(g.good), sub: num(g.value), color: KIND_COLORS[g.kind],
+        title: `${r.name} ${dir}s ${pretty(g.good)}: ${num(g.value)} bn credits / week` })) }));
+    const tot = t.regions.reduce((a, r) => a + r[key], 0);
+    return `<div><h5>Who ${dir}s what · ${num(tot)} bn / week</h5>${boxTreemap(groups, 1.5, 200)}</div>`;
+  };
+  const bal = t.regions.map((r, i) => `<span><i style="background:${REGION_COLORS[i]}"></i>${esc(r.name.replace(' & North Africa', ''))} ${r.balance >= 0 ? '+' : '−'}${num(Math.abs(r.balance))}</span>`).join('');
+  return `${outputTreemap(world, 'the world')}
+    <h4>Trade</h4><p class="summary">${esc(t.summary)}</p>
+    <div class="tmPair">${side('export')}${side('import')}</div>${kindKey()}
+    <div class="keyrow">Trade balance (bn / week): ${bal}</div>
+    <p class="muted" style="font-size:12px">Blocks are regions, tiles are goods (colored by kind). Net trade at world prices.</p>`;
 }
 
 async function worldIndustry() {
@@ -604,6 +694,13 @@ $('#tabBody').addEventListener('click', e => {
   const pp = e.target.closest('[data-pop]');
   if (pp) { S.pop = pp.dataset.pop; refreshTab(true); return; }
   if (e.target.closest('[data-popback]')) { S.pop = null; refreshTab(true); return; }
+  const ind = e.target.closest('[data-ind]');       // output treemap tile -> its industry card (spec 0011)
+  const card = ind && document.getElementById('ind-' + ind.dataset.ind);
+  if (card) {
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 1200);
+    return;
+  }
   const a = e.target.closest('[data-sel]');
   if (a) { e.preventDefault(); selectRegion(a.dataset.sel); }
 });

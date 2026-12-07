@@ -109,6 +109,7 @@ table.t th { color: var(--muted); font-weight: 500; font-size: 11.5px; }
 
 .indGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ind { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.ind.flash { outline: 2px solid var(--accent); }
 .ind .ih { display: flex; align-items: center; gap: 8px; }
 .ind .icon { font-size: 22px; width: 30px; text-align: center; }
 .ind .ih b { font-size: 13px; text-transform: capitalize; }
@@ -164,6 +165,9 @@ table.t th { color: var(--muted); font-weight: 500; font-size: 11.5px; }
 .treemap .tm small { display: block; font-weight: 500; opacity: .8; }
 .treemap .grp { position: absolute; pointer-events: none; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
   color: rgba(255,255,255,.75); text-shadow: 0 1px 2px #000; padding: 2px 6px; z-index: 3; }
+.tmPair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tmPair h5 { margin: 4px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted, #9aa7b8); }
+@media (max-width: 700px) { .tmPair { grid-template-columns: 1fr; } }
 .popList { margin-top: 8px; }
 .popList .pr { display: grid; grid-template-columns: 14px 1fr 64px 70px 14px; gap: 8px; align-items: center; padding: 6px 6px;
   border-radius: 7px; cursor: pointer; font-variant-numeric: tabular-nums; }
