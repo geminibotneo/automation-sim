@@ -26,6 +26,7 @@ The tabs show the world, or the selected region.
 | **Industry** | **what the region makes**: a treemap of output by value at this week's prices, a block per industry with a tile per good (click a tile to jump to its card); **trade**: exports and imports treemaps, a tile per good colored by kind (consumer goods, inputs, capital goods), with totals and the balance; then a card per building type: capacity, output, utilization. For the world: what the world makes, who exports what and who imports what (a block per region, its goods inside), each region's trade balance, and where things are made |
 | **Charts** | people and machines, employment rate, wages, GDP with real GDP and real consumption, income shares, wellbeing, who can't afford all basic needs (everyone, households with and without a job, less than half), income per person with and without a job, population by age group, births and deaths (and deaths from hardship), life expectancy, deaths from hardship since 2026, the share of work done by machines, prices per good (log scale), inflation |
 | **Markets** | price, supply and demand per good |
+| **Budget** | weekly tax receipts, requested and actual outlays, borrowing and lending, treasury cash, debt and interest arrears. The funding notice shows cuts to planned spending. Market shortages can also reduce what a region receives. |
 | **Policy** | the [levers](levers.md), with per-region overrides |
 | **Events** | the event log (see [Indicators and events](../indicators.md#events)) |
 

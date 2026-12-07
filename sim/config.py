@@ -77,15 +77,20 @@ class Config:
         self.depreciation = np.array([b[x]["depreciation"] for x in self.buildings], float)
         self.lines: list[tuple[str, str]] = []
         rows = []
+        tmax_rows = []
         for bname in self.buildings:
+            tmax_cfg = b[bname].get("throughput_max", 1.0)
             for out, recipe in b[bname]["outputs"].items():
                 self.lines.append((bname, out))
                 row = np.zeros(self.G)
                 for g, v in recipe.items():
                     row[self.gi[g]] = v
                 rows.append(row)
+                tmax = float(tmax_cfg.get(out, 1.0)) if isinstance(tmax_cfg, dict) else float(tmax_cfg)
+                tmax_rows.append(tmax)
         self.L = len(self.lines)
         self.A0 = np.array(rows)  # (L, G) inputs per unit output
+        self.line_throughput_max = np.array(tmax_rows, float)
         self.line_building = np.array([self.buildings.index(bn) for bn, _ in self.lines])
         self.line_output = np.array([self.gi[g] for _, g in self.lines])
         self.multi_output = np.array([len(b[bn]["outputs"]) > 1 for bn, _ in self.lines])

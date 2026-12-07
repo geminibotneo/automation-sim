@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from sim import fiscal
 from sim.config import CAP, KW, MW, POP_TYPES
 from sim.world import World
 
@@ -76,6 +77,25 @@ def _idx(w: World, region: str | None) -> int:
 def clock_info(w: World) -> dict:
     return {"tick": w.tick, "date": w.date.isoformat(), "end_date": w.cfg.end_date.isoformat(),
             "finished": w.finished}
+
+
+def budget(w: World, region: str | None = None) -> dict:
+    i = _idx(w, region)
+    names = (*fiscal.METRICS, "gov_revenue", "gov_spending", "gov_balance", "gov_debt", "debt_to_gdp")
+    values = {name: float(w.history[name][-1][i]) if w.history.get(name) else None for name in names}
+    if not w.history.get("gov_treasury_cash"):
+        # A migrated save has opening stocks before it has any new weekly flows.
+        annual_gdp = w.annual_gdp()
+        headroom = fiscal.credit_available(w, annual_gdp, w.M_cap) if w.fiscal_active else np.zeros(w.cfg.R)
+        stocks = dict(treasury_cash=np.maximum(w.M_gov, 0), legacy_debt=w.legacy_debt, debt=fiscal.debt(w),
+                      reserve_loans=w.reserve_loans, interest_arrears=w.interest_arrears,
+                      annual_gdp=annual_gdp, borrowing_headroom=headroom, cb_money=w.cb_money)
+        values.update({f"gov_{name}": float(a.sum() if region is None else a[i]) for name, a in stocks.items()})
+        gdp = values["gov_annual_gdp"]
+        values["debt_to_gdp"] = values["gov_debt"] / gdp if gdp > 0 else None
+    return {**clock_info(w), "region": region, "provisional": w.provisional,
+            "itemized_flows_available": bool(w.history.get("gov_worker_tax")),
+            "financing_active": w.fiscal_active, "metrics": values}
 
 
 def overview(w: World, region: str | None = None) -> dict:
@@ -155,6 +175,7 @@ def region_detail(w: World, region: str) -> dict:
         }
 
     A = w._coefs()[i]
+    prod = getattr(w, "prod_last", np.ones((c.R, c.L)))[i]
     industries = []
     ps = w._seller_prices()[i]
     for b, bname in enumerate(c.buildings):
@@ -162,23 +183,27 @@ def region_detail(w: World, region: str) -> dict:
         cap = w.cap[i, b]
         ind = {"building": bname, "capacity": r(cap), "outputs": []}
         out_total = 0.0
+        eff_cap = 0.0
         out_value = 0.0
         kjobs = mjobs = 0.0
         for l in ls:
-            q = float(last["Q"][i, l]) if last else float(cap * w.util[i, l] * w.mix[i, l])
+            p_l = float(prod[l])
+            q = float(last["Q"][i, l]) if last else float(cap * w.util[i, l] * w.mix[i, l] * p_l)
             out_total += q
+            eff_cap += cap * w.mix[i, l] * p_l
             out_value += q * ps[c.line_output[l]]
             kjobs += q * A[l, c.KWG] / (c.prod_k[i] * 1e-3)
             mjobs += q * A[l, c.MWG] / (c.prod_m[i] * 1e-3)
             o = {"good": c.goods[c.line_output[l]], "output": r(q), "output_value": r(q * ps[c.line_output[l]]),
-                 "mix": r(w.mix[i, l])}
+                 "mix": r(w.mix[i, l]), "throughput": r(p_l)}
             if last is not None and w.mrel0 is not None:
                 o["margin"] = r(last["mrel"][i, l])
-                o["normal_margin"] = r(w.mrel0[i, l])
+                o["normal_margin"] = r(w.mrel0[i, l] / p_l)
             ind["outputs"].append(o)
         ind["output"] = r(out_total)
         ind["output_value"] = r(out_value)
-        ind["utilization"] = r(out_total / cap) if cap > 0 else 0.0
+        ind["throughput"] = r(eff_cap / cap) if cap > 0 else 1.0
+        ind["utilization"] = r(out_total / eff_cap) if eff_cap > 0 else 0.0
         ind["knowledge_jobs_m"] = r(kjobs)
         ind["manual_jobs_m"] = r(mjobs)
         if w.history.get(f"capacity.{bname}") and len(w.history[f"capacity.{bname}"]) > 52:
@@ -187,7 +212,8 @@ def region_detail(w: World, region: str) -> dict:
 
     pb = w._buyer_prices()[i]
     prices = {g: r(pb[gi]) for gi, g in enumerate(c.goods) if not c.is_labor[gi]}
-    gov = {"balance_cash": r(w.M_gov[i]), "debt": r(max(0.0, -w.M_gov[i])), "revenue_week": r(w.gov_rev_s[i]),
+    gov = {"balance_cash": r(w.M_gov[i]), "treasury_cash": r(max(w.M_gov[i], 0)),
+           "debt": r(fiscal.debt(w)[i]), "revenue_week": r(w.gov_rev_s[i]),
            "transfers_week": r(w.transfers_s[i]),
            "public_services_per_person_week": r(w.latest("public_provision_per_person", region)) if w.history["public_provision_per_person"] else None,
            "public_share_of_needs": r(w.latest("public_share_of_needs", region)) if w.history["public_share_of_needs"] else None}

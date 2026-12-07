@@ -9,6 +9,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import fiscal
 from .config import Config
 from .world import World
 
@@ -20,9 +21,11 @@ STATE_ATTRS = [
     "sigma_k", "sigma_m", "M_pop", "M_cap", "M_gov", "transport_loss", "inc_s", "gov_rev_s", "transfers_s",
     "avg_wage", "sell_last", "fill_last", "compute_fill", "agent_marg", "agent_room", "agent_best_v",
     "rob_marg", "wellbeing", "wb_slow", "rd_units_last", "rd0", "mrel0", "mix0", "roi0", "roi_s",
-    "wage0_k", "wage0_m", "avg_wage0", "money0", "action_log", "events", "fin_last", "provisional", "prov_pp", "pub_share0",
+    "wage0_k", "wage0_m", "avg_wage0", "money0", "cpi0", "pub_pp0", "action_log", "events", "fin_last", "provisional", "prov_pp", "pub_share0",
     "rd_split", "bill_s", "bill0", "rd_budget0", "dep_prev", "inc_pp_s", "spread",
     "age", "lfp", "part", "demo", "pop_peak",
+    "fiscal_active", "bonds", "legacy_debt", "interest_arrears", "reserve_loans", "cb_money",
+    "auto_share_prev", "prod_last",
 ]
 
 
@@ -74,7 +77,11 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.provisional = False
     w.prov_pp = np.zeros((cfg.R, cfg.G))   # saves made before spec 0003 keep the old budget rule
     w.pub_share0 = None
+    w.cpi0 = None
+    w.pub_pp0 = None
     w.dep_prev = None                      # saves made before spec 0008: agents placed afresh once
+    w.auto_share_prev = np.zeros((cfg.R, 2))  # saves made before spec 0015
+    w.prod_last = np.ones((cfg.R, cfg.L))
     for k, v in d["state"].items():
         setattr(w, k, _dec(v))
     _upgrade_regional_tech(w, cfg)
@@ -83,6 +90,11 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.rng = np.random.default_rng(w.seed)
     w._fired = {tuple(k) for k in d["fired"]}
     w.history = defaultdict(list, {k: [np.array(row) for row in v] for k, v in d["history"].items()})
+    _upgrade_real_terms(w, cfg)
+    if not hasattr(w, "fiscal_active") or not w.fiscal_active:
+        fiscal.initialize(w)
+    elif not hasattr(w, "cb_money"):
+        w.cb_money = np.zeros(cfg.R)
     w.data_hash_saved = d.get("data_hash")
     w._auto_params()
     return w
@@ -129,6 +141,25 @@ def _upgrade_households(w: World, cfg: Config) -> None:
         rest = np.maximum(w.inc_s[:, k] - ben[:, k] * jobless[:, k] * K, 0)
         w.inc_pp_s[:, k, 0] = rest / np.maximum(w.emp[:, k] * K, 1e-300)
     w.inc_pp_s[:, CAP, 0] = w.inc_s[:, CAP] / np.maximum(w.N[:, CAP] * K, 1e-300)
+
+
+def _upgrade_real_terms(w: World, cfg: Config) -> None:
+    """Saves made before spec 0012 have no 2026 CPI or real public provision per person:
+    take 2026 CPI from the first week of history, and public provision per person from prov_pp."""
+    if w.cpi0 is None:
+        cpis = w.history.get("cpi")
+        if cpis:
+            w.cpi0 = np.array(cpis[0][:cfg.R], float)
+        else:
+            w.cpi0 = w._cpi(w._buyer_prices())
+    if w.pub_pp0 is None:
+        ps = w.levers.resolved()["public_spending"]
+        if w.prov_pp.sum() > 0 and (ps > 0).all():
+            w.pub_pp0 = w.prov_pp / ps[:, None]
+        else:
+            fallback = World(cfg, warmup=False).prov_pp
+            w.pub_pp0 = np.where((ps > 0)[:, None] & (w.prov_pp.sum(1, keepdims=True) > 0),
+                                 w.prov_pp / np.where(ps > 0, ps, 1.0)[:, None], fallback)
 
 
 def save(w: World, path: str | Path) -> Path:

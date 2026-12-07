@@ -11,6 +11,7 @@ prices:
 wages:
   eta: 0.02
   clip: 0.3
+  price_link: 0.7            # share of each week's CPI change passed into wages (0 = none, 1 = full)
   unemployed_pressure: 1.0   # weight of jobless workers (above the 2026 rate) in labor supply for wage setting
 
 production:
@@ -43,6 +44,18 @@ households:
   owner_balance_draw: 0.02  # share of owners' cash spent per week on top of income
   income_smoothing: 0.15
   wellbeing_smoothing: 0.05
+
+fiscal:
+  enabled: true              # Spec 0014 government financing and central bank liquidity
+  bond_rate: 0.03
+  debt_limit_gdp: 0.15
+  owner_buffer_weeks: 0.25
+  treasury_buffer_weeks: 0.10
+  reserve_rate: 0.01
+  reserve_term_weeks: 1040
+  reserve_limit_income_weeks: 520
+  cb_speed: 0.15             # central bank liquidity response to log(cpi0 / cpi)
+  cb_max_weekly_rate: 0.05   # max weekly liquidity change as a share of weekly nominal GDP
 
 # People are born, age and die (spec 0010). Rates per year.
 people:

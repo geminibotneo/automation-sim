@@ -405,8 +405,50 @@ const TABS = {
         ${tile('Revenue / wk', num(g.revenue_week) + ' bn')}${tile('Transfers / wk', num(g.transfers_week) + ' bn')}
         ${g.public_services_per_person_week != null ? tile('Public services / person', num(g.public_services_per_person_week) + ' /wk') : ''}
         ${g.public_share_of_needs != null ? tile('Needs met publicly', pct(g.public_share_of_needs)) : ''}
-        ${tile(g.balance_cash >= 0 ? 'Cash' : 'Debt', num(Math.abs(g.balance_cash)) + ' bn')}
+        ${tile('Treasury cash', num(g.treasury_cash) + ' bn')}${tile('Debt', num(g.debt) + ' bn')}
       </div>`;
+  },
+
+  async budget() {
+    const suffix = S.region ? `?region=${encodeURIComponent(S.region)}` : '';
+    const b = await api('/api/state/budget' + suffix);
+    const m = b.metrics;
+    const amount = k => m[k] == null ? '–' : f2(m[k]);
+    const rows = entries => entries.map(([label, key]) =>
+      `<tr><td>${label}</td><td>${amount('gov_' + key)}</td></tr>`).join('');
+    const spending = [
+      ['Public services', 'public_services'], ['Public R&D', 'public_rd'],
+      ['Unemployment benefits', 'unemployment_benefits'], ['Basic income', 'basic_income']
+    ].map(([label, key]) =>
+      `<tr><td>${label}</td><td>${amount('gov_requested.' + key)}</td><td>${amount('gov_actual.' + key)}</td></tr>`).join('');
+    return `
+      ${!b.itemized_flows_available ? '<p class="muted">Itemized flows appear after one simulated week.</p>' : ''}
+      ${!b.financing_active ? '<p class="muted">This run uses the existing cash-balance rules. Bond and reserve-loan flows apply in financing trials.</p>' : ''}
+      ${b.provisional ? '<p class="muted">Opening budget based on the 2026 calibration.</p>' : ''}
+      ${m.gov_funding_reduction > 0 ? `<p class="summary">Available funding reduced primary spending orders by ${amount('gov_funding_reduction')} bn credits this week.</p>` : ''}
+      <h4>Revenue <small>bn credits / week</small></h4>
+      <table class="t"><tbody>${rows([
+        ['Worker income tax', 'worker_tax'], ['Owner income tax', 'owner_tax'],
+        ['Agent earnings tax', 'agent_tax'], ['Robot earnings tax', 'robot_tax'],
+        ['Interest received on reserve loans', 'reserve_interest'], ['Total revenue', 'revenue']
+      ])}</tbody></table>
+      <h4>Spending <small>bn credits / week</small></h4>
+      <table class="t"><thead><tr><th></th><th>Requested</th><th>Actual</th></tr></thead>
+        <tbody>${spending}<tr><td>Interest</td><td>${amount('gov_interest_due')}</td><td>${amount('gov_interest_paid')}</td></tr></tbody></table>
+      <h4>Balances and financing <small>bn credits / week</small></h4>
+      <table class="t"><tbody>${rows([
+        ['Primary balance', 'primary_balance'], ['Overall balance (including interest due)', 'balance'],
+        ['New borrowing', 'borrowing'], ['Debt principal repaid', 'principal_repaid'],
+        ['Reserve loans issued', 'reserve_lent'], ['Reserve loan principal repaid', 'reserve_principal_repaid'],
+        ['Central bank liquidity issued', 'cb_issuance']
+      ])}</tbody></table>
+      <h4>Treasury and debt <small>bn credits</small></h4>
+      <table class="t"><tbody>${rows([
+        ['Treasury cash', 'treasury_cash'], ['Public debt', 'debt'], ['Of which legacy debt', 'legacy_debt'],
+        ['Borrowing headroom', 'borrowing_headroom'], ['Interest arrears', 'interest_arrears'],
+        ['Outstanding reserve loans', 'reserve_loans'], ['Central bank liquidity (cumulative)', 'cb_money'],
+        ['Trailing annual GDP', 'annual_gdp']
+      ])}<tr><td>Debt / trailing annual GDP</td><td>${m.debt_to_gdp == null ? '–' : pct(m.debt_to_gdp)}</td></tr></tbody></table>`;
   },
 
   async pops() { return popsTab(); },
@@ -426,6 +468,7 @@ const TABS = {
         <div class="meter" style="margin-top:6px" title="capacity relative to the region's largest industry"><span style="width:${i.building === 'house' ? 100 : 100 * i.capacity / maxCap}%;background:var(--accent)"></span></div>
         <div class="rows">
           <span>Capacity /wk</span><span>${num(i.capacity)}${i.capacity_change_1y != null ? ` <em class="${i.capacity_change_1y >= 0 ? 'up' : 'down'}" style="font-style:normal">${i.capacity_change_1y >= 0 ? '+' : ''}${(100 * i.capacity_change_1y).toFixed(0)}%</em>` : ''}</span>
+          ${i.throughput && i.throughput > 1.005 ? `<span>Throughput</span><span>${i.throughput.toFixed(2)}×</span>` : ''}
           <span>Utilization</span><span>${pct(util)}</span>
           <span>Jobs K / M</span><span>${people(i.knowledge_jobs_m)} / ${people(i.manual_jobs_m)}</span>
           ${m ? `<span>Margin (normal)</span><span class="${m.margin >= m.normal_margin ? 'up' : 'down'}">${pct(m.margin)} <span class="muted">(${pct(m.normal_margin)})</span></span>` : ''}

@@ -15,26 +15,31 @@ buildings:
   mine:
     build_cost: 150
     depreciation: 0.0008
+    throughput_max: 1.5
     outputs:
       raw_materials: {manual_work: 0.25, knowledge_work: 0.03, energy: 0.15, machines: 0.10}
   power_plant:
     build_cost: 300
     depreciation: 0.0006
+    throughput_max: 1.5
     outputs:
       energy: {raw_materials: 0.30, manual_work: 0.12, knowledge_work: 0.04, machines: 0.06}
   chip_fab:
     build_cost: 250
     depreciation: 0.0012
+    throughput_max: 1.5
     outputs:
       chips: {raw_materials: 0.10, energy: 0.10, knowledge_work: 0.20, manual_work: 0.10, machines: 0.15}
   data_centre:
     build_cost: 150
     depreciation: 0.0015
+    throughput_max: 1.5
     outputs:
       compute: {energy: 0.20, chips: 0.25, knowledge_work: 0.08, manual_work: 0.02, machines: 0.02}
   factory:
     build_cost: 100
     depreciation: 0.0008
+    throughput_max: {machines: 1.5}
     outputs:
       clothing: {raw_materials: 0.25, energy: 0.05, manual_work: 0.30, knowledge_work: 0.05, machines: 0.05}
       electronics: {raw_materials: 0.12, chips: 0.25, energy: 0.04, manual_work: 0.15, knowledge_work: 0.10, machines: 0.05}
@@ -56,6 +61,7 @@ buildings:
   construction_yard:
     build_cost: 60
     depreciation: 0.0008
+    throughput_max: 1.5
     outputs:
       construction_points: {raw_materials: 0.30, machines: 0.10, energy: 0.05, manual_work: 0.30, knowledge_work: 0.05}
   house:

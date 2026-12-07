@@ -20,6 +20,7 @@ from collections import defaultdict
 
 import numpy as np
 
+from . import fiscal
 from .config import CAP, KW, MW, NP, POP_TYPES, K, Config
 from .levers import LeverChange, Levers
 
@@ -73,6 +74,7 @@ class World:
         if warmup:
             while self.tick < 0:
                 self.step()
+        fiscal.initialize(self)
         self._mark_start()
         if warmup:
             # Record the calibrated start as a provisional week 0, so indicators exist
@@ -126,6 +128,8 @@ class World:
         self.fin_last = np.ones((R, G))     # share of producers' input needs met last week
         self.prov_pp = np.zeros((R, G))     # public services per person (units / week), spec 0003
         self.pub_share0 = None              # 2026 share of revenue for public purchases, set at the start
+        self.pub_pp0 = None                 # 2026 real public services & health care per person (spec 0012)
+        self.cpi0 = None                    # 2026 consumer price level per region (spec 0012)
         self.compute_fill = 1.0
         self.agent_marg = 0.0
         self.agent_room = 0.0
@@ -139,6 +143,8 @@ class World:
         self.bill_s = None              # smoothed bills research could cut (knowledge, manual, inputs)
         self.bill0 = None               # the same in 2026
         self.dep_prev = None            # last week's agent placement, owner x work region (spec 0008)
+        self.auto_share_prev = np.zeros((R, 2))  # last week's regional [knowledge, manual] automation shares (spec 0015)
+        self.prod_last = np.ones((R, L))         # effective throughput per unit of capacity (spec 0015)
         # Households with and without a job (spec 0009): smoothed net income per person,
         # (region, pop, [employed, jobless]); and how spread out budgets are within a group.
         self.inc_pp_s = np.zeros((R, NP, 2))
@@ -182,6 +188,17 @@ class World:
         A[:, :, c.MWG] *= self.sigma_m[:, None]
         return A
 
+    def _productivity(self, A: np.ndarray, frozen: bool) -> np.ndarray:
+        """Effective throughput per unit of installed capacity (R, L), spec 0015."""
+        c = self.cfg
+        prod = np.ones((c.R, c.L))
+        if frozen or not np.any(c.line_throughput_max > 1.0):
+            return prod
+        work = A[:, :, [c.KWG, c.MWG]]
+        auto = (work * self.auto_share_prev[:, None, :]).sum(2) / np.maximum(work.sum(2), 1e-12)
+        prod += (c.line_throughput_max[None, :] - 1.0) * auto
+        return prod
+
     def _buyer_prices(self) -> np.ndarray:
         c = self.cfg
         pb = self.preg.copy()
@@ -193,6 +210,11 @@ class World:
         ps = self.preg.copy()
         ps[:, c.is_global] = self.pg[c.is_global]
         return ps
+
+    def _cpi(self, pb: np.ndarray) -> np.ndarray:
+        """Consumer price level per region (basic + everyday needs basket, 2026 ≈ 1)."""
+        basket = self.cfg.need_basic + self.cfg.need_everyday
+        return (pb * basket).sum(1) / basket.sum()
 
     def workers(self):
         """Employed workers (millions) in knowledge and manual work."""
@@ -288,6 +310,7 @@ class World:
         without = _share_below(m, d1, sig)
         t2 = d1 - c1 * (1 - 0.5 / fb)
         severe = _share_below(m, np.maximum(t2, 0), sig)
+        without = np.maximum(without, severe)
         return without, severe
 
     def _demography(self, without, severe, health_pp):
@@ -378,7 +401,7 @@ class World:
         self.spread = (lo + hi) / 2
 
     # ---------------------------------------------------------------- markets
-    def _labor(self, Q, A, rdk_units, pb):
+    def _labor(self, Q, A, rdk_units, pb, pol):
         c = self.cfg
         wk = self.preg[:, c.KWG]
         wm = self.preg[:, c.MWG]
@@ -386,25 +409,27 @@ class World:
         Dm = (Q * A[:, :, c.MWG]).sum(1)
         Dk = Dk_lines + rdk_units
         # agents: owned by a region and carrying its agent technology; each owner's agents
-        # work wherever in the world they earn most (spec 0005)
+        # work wherever in the world they earn most after the work region's tax (specs 0005, 0012)
         R = c.R
         avail = self.agents * self.compute_fill
         cost_a = self.ca * self.pg[c.gi["compute"]] + self.ea * self.pg[c.gi["energy"]]   # per owner
-        v = self.qa[:, None] * (c.prod_k * wk)[None, :]           # value of one agent: owner x work region
-        per = self.qa[:, None] * c.prod_k[None, :] * K             # work units one agent does
+        ta = pol["automation_tax.agents"]                                                 # by work region
+        v = self.qa[:, None] * (c.prod_k * wk)[None, :]           # gross value of one agent: owner x work region
+        v_net = v * (1.0 - ta[None, :])                           # after work-region tax
+        per = self.qa[:, None] * c.prod_k[None, :] * K            # work units one agent does
         # Deployment ramps up with the margin over running cost (tasks and machines differ),
         # instead of switching every machine in a region on or off at once.
         ramp = c.tech["deploy_ramp"]
-        s_a = np.clip((v / np.maximum(cost_a, 1e-12)[:, None] - 1) / ramp, 0.0, 1.0)
+        s_a = np.clip((v_net / np.maximum(cost_a, 1e-12)[:, None] - 1) / ramp, 0.0, 1.0)
         lim = self.phi_a[:, None] * Dk[None, :] * s_a              # work an owner's agents may take in a region
-        prof = v > cost_a[:, None]
+        prof = v_net > cost_a[:, None]
         used = np.zeros(R)
         dep_oj = np.zeros((R, R))
         rem = avail.copy()
         marg = 0.0
         # Agents stay where they worked last week (spec 0008): each owner keeps all but
         # agent_move_per_week of its agents in a region, while they are profitable there and
-        # the work is there. The rest are placed below, wherever they earn most.
+        # the work is there. The rest are placed below, wherever they earn most after tax.
         if self.dep_prev is not None:
             keep = 1.0 - c.tech["agent_move_per_week"]
             for o in range(R):
@@ -416,7 +441,7 @@ class World:
                     dep_oj[o, j] += take
                     used[j] += take * per[o, j]
                     rem[o] -= take
-        for idx in np.argsort(-(v - cost_a[:, None]).ravel(), kind="stable"):
+        for idx in np.argsort(-(v_net - cost_a[:, None]).ravel(), kind="stable"):
             o, j = divmod(int(idx), R)
             if not prof[o, j]:
                 break
@@ -428,25 +453,30 @@ class World:
             used[j] += take * per[o, j]
             rem[o] -= take
             if rem[o] <= 1e-12 and take * per[o, j] < room - 1e-12 and marg == 0.0:
-                marg = float(v[o, j])
+                marg = float(v_net[o, j])
         A_units = used
         dep = dep_oj.sum(0)
-        agent_rev_owner = (dep_oj * per * wk[None, :]).sum(1)     # what each owner's agents earned
+        earn_oj = dep_oj * per * wk[None, :]
+        agent_rev_owner = earn_oj.sum(1)                                 # gross earnings of each owner's agents
+        agent_rev_net_owner = (earn_oj * (1.0 - ta[None, :])).sum(1)     # after work-region tax, paid to owner
+        agent_tax_work = earn_oj.sum(0) * ta                             # tax collected by each work region
         # room for more agents: profitable work nobody does, minus idle agents
         work_avail = np.where(prof, lim, 0.0).max(0)
         unfilled = np.maximum(work_avail - used, 0).sum()
         room_ratio = unfilled / max(used.sum(), 1e-12) - rem.sum() / max(avail.sum(), 1e-12)
-        best_v = np.where(prof, v, 0.0).max(1)
-        # robots: regional
+        best_v = np.where(prof, v_net, 0.0).max(1)
+        # robots: regional (owners count automation_tax.robots in deployment and returns, spec 0012)
         avail_r = self.robots * self.compute_fill
+        tr = pol["automation_tax.robots"]
         vr = self.qr * c.prod_m * wm
+        vr_net = vr * (1.0 - tr)
         cost_r = self.cr * self.pg[c.gi["compute"]] + self.er * pb[:, c.gi["energy"]] + self.mr * pb[:, c.gi["machines"]]
         capR = self.phi_r * Dm / (self.qr * c.prod_m * K)
-        capR = capR * np.clip((vr / np.maximum(cost_r, 1e-12) - 1) / ramp, 0.0, 1.0)
+        capR = capR * np.clip((vr_net / np.maximum(cost_r, 1e-12) - 1) / ramp, 0.0, 1.0)
         depR = np.minimum(avail_r, capR)
         R_units = depR * self.qr * c.prod_m * K
-        room_r = np.where(vr > cost_r, (capR - avail_r) / np.maximum(avail_r, 1e-9), -1.0)
-        rob_marg = vr * np.clip(room_r / 0.10, 0.0, 1.0)
+        room_r = np.where(vr_net > cost_r, (capR - avail_r) / np.maximum(avail_r, 1e-9), -1.0)
+        rob_marg = vr_net * np.clip(room_r / 0.10, 0.0, 1.0)
         # humans fill the rest
         Wk, Wm = self.workers()
         Hk = Wk * c.prod_k * K
@@ -459,6 +489,7 @@ class World:
                     empk=empk, empm=empm, fk=np.minimum(fk, 1), fm=np.minimum(fm, 1),
                     agents_dep=dep, robots_dep=depR, agent_marg=marg, cost_a=cost_a,
                     agent_room=room_ratio, agent_best_v=best_v, agent_rev_owner=agent_rev_owner,
+                    agent_rev_net_owner=agent_rev_net_owner, agent_tax_work=agent_tax_work,
                     rob_marg=rob_marg, cost_r=cost_r, dep_oj=dep_oj)
 
     def _clear(self, Q, A, fixed, upkeep):
@@ -641,12 +672,20 @@ class World:
         self.wage0_m = self.preg[:, c.MWG].copy()
         self.avg_wage0 = self.avg_wage.copy()      # credits per worker per week in 2026
         self.money0 = self.total_money()
-        # Public spending from 2026 on: a share of all revenue, 1 = each region's 2026 share (spec 0003)
+        self.cpi0 = self._cpi(self._buyer_prices())  # 2026 consumer prices per region (spec 0012)
+        self.pub_pp0 = self.prov_pp.copy()           # 2026 real services & health care per person (spec 0012)
+        # Kept for compatibility; post-2026 public spending uses real units per person (pub_pp0)
         rd = self.levers.resolved()["rd_funding"] * self.gov_rev_s
         self.pub_share0 = np.maximum(self.gov_rev_s - self.transfers_s - rd, 0) / np.maximum(self.gov_rev_s, 1e-12)
 
     def total_money(self) -> float:
-        return float(self.M_pop.sum() + self.M_cap.sum() + self.M_gov.sum() + self.transport_loss)
+        legacy_cash = self.legacy_debt.sum() if hasattr(self, "legacy_debt") else 0.0
+        cb_cash = self.cb_money.sum() if hasattr(self, "cb_money") else 0.0
+        return float(self.M_pop.sum() + self.M_cap.sum() + self.M_gov.sum() + self.transport_loss - legacy_cash - cb_cash)
+
+    def annual_gdp(self):
+        rows = self.history.get("gdp", [])[-52:]
+        return np.mean(rows, axis=0)[:self.cfg.R] * 52 if rows else np.zeros(self.cfg.R)
 
     # ------------------------------------------------------------------- tick
     def apply_changes(self, changes):
@@ -681,6 +720,7 @@ class World:
         pb = self._buyer_prices()
         ps = self._seller_prices()
         # 3 owner decisions -------------------------------------------------
+        productivity = self._productivity(A, frozen)
         unit_cost = (A * pb[:, None, :]).sum(-1)
         out_price = ps[:, c.line_output]
         margin = out_price - unit_cost
@@ -690,9 +730,12 @@ class World:
         if self.mrel0 is None:          # "normal" margin of each line = margin at calibration
             self.mrel0 = mrel.copy()
             self.mix0 = self.mix.copy()
-        # supply curve: produce more when the margin is above normal, less when below
+        # supply curve: produce more when the margin is above normal, less when below.
+        # Scale normal per-unit margin by 1 / productivity (spec 0015) so higher throughput
+        # per unit of capacity does not falsely throttle utilization or factory mix.
+        mrel_ref = self.mrel0 / productivity
         u0 = pp["calibration_utilization"]
-        target = np.clip(u0 + pp["supply_slope"] * (mrel - self.mrel0), 0.02, 1.0)
+        target = np.clip(u0 + pp["supply_slope"] * (mrel - mrel_ref), 0.02, 1.0)
         self.util = np.clip(self.util + pp["util_lambda"] * (target - self.util), 0.01, 1.0)
         for b in range(c.B):
             ls = [l for l in range(L) if c.line_building[l] == b]
@@ -701,7 +744,7 @@ class World:
             # Margin above / below normal, plus a pull towards outputs that other
             # producers are short of (e.g. machines), before their price catches up.
             short = 1 - self.fin_last[:, c.line_output[ls]]
-            score = np.clip((mrel[:, ls] - self.mrel0[:, ls]) / pp["mix_sigma"] + pp["shortage_weight"] * short, -5, 5)
+            score = np.clip((mrel[:, ls] - mrel_ref[:, ls]) / pp["mix_sigma"] + pp["shortage_weight"] * short, -5, 5)
             tgt = np.maximum(self.mix0[:, ls], 0.01) * np.exp(score)
             tgt /= tgt.sum(1, keepdims=True)
             self.mix[:, ls] += pp["mix_lambda"] * (tgt - self.mix[:, ls])
@@ -753,7 +796,7 @@ class World:
         kval = np.zeros((R, c.B + 1))
         for b in range(c.B):
             ls = [l for l in range(L) if c.line_building[l] == b]
-            best = (margin[:, ls] * sell_out[:, ls] ** 2).max(1)
+            best = (margin[:, ls] * sell_out[:, ls] ** 2 * productivity[:, ls]).max(1)
             roi[:, b] = best * 52 / (c.build_cost[b] * pb[:, gcp])
             kval[:, b] = self.cap[:, b] * c.build_cost[b]
         cost_r = self.cr * self.pg[c.gi["compute"]] + self.er * pb[:, c.gi["energy"]] + self.mr * pb[:, c.gi["machines"]]
@@ -782,98 +825,139 @@ class World:
                 continue
             cp_val[r] = spend * w[: c.B]
             rb_val[r] = spend * w[c.B]
-        # government plan
-        rd_gov = pol["rd_funding"] * np.maximum(self.gov_rev_s, 0)
-        if self.pub_share0 is None:     # settle-in: balanced budget after transfers
-            pub = pol["public_spending"] * np.maximum(self.gov_rev_s - self.transfers_s - rd_gov, 0)
-        else:                           # from 2026: a share of all revenue (spec 0003)
-            pub = pol["public_spending"] * self.pub_share0 * np.maximum(self.gov_rev_s, 0)
-        rd_val = rd_cap + rd_gov
+        # Government's requested primary spending at this week's prices.
+        rd_requested = pol["rd_funding"] * np.maximum(self.gov_rev_s, 0)
         kshare = ip["rd_knowledge_share"]
-        rdk_units = rd_val * kshare / self.preg[:, c.KWG]
-        # fixed (non-production) demand
         qc, tiers, qprov, hh_groups = self._consume(budget, pb, self.prov_pp)
-        fixed = qc.sum(1)
+        private_demand = qc.sum(1)
         gs, gh = c.gi["services"], c.gi["health_care"]
         gc, ge, gm = c.gi["compute"], c.gi["energy"], c.gi["machines"]
-        q_pub = np.zeros((R, G))
-        q_pub[:, gs] = 0.6 * pub / pb[:, gs]
-        q_pub[:, gh] = 0.4 * pub / pb[:, gh]
+        q_pub_requested = np.zeros((R, G))
+        if self.pub_pp0 is None:        # settle-in: balanced budget after transfers
+            pub = pol["public_spending"] * np.maximum(self.gov_rev_s - self.transfers_s - rd_requested, 0)
+            q_pub_requested[:, gs] = 0.6 * pub / pb[:, gs]
+            q_pub_requested[:, gh] = 0.4 * pub / pb[:, gh]
+        else:
+            q_pub_requested = pol["public_spending"][:, None] * self.pub_pp0 * (self.N.sum(1) * K)[:, None]
+        cpi_now = self._cpi(pb)
+        ref_wage = self.avg_wage0 * (cpi_now / self.cpi0) if self.cpi0 is not None else self.avg_wage
+        part = self.part
+        ben_requested = pol["unemployment_benefit"][:, None] * ref_wage[:, None] * self.unemployed_workers() * K
+        ubi_requested = (pol["basic_income"] * ref_wage * K)[:, None] * part[:, [KW, MW]] * self.N[:, [KW, MW]]
+        requested = dict(zip(fiscal.SPENDING, ((q_pub_requested * pb).sum(1), rd_requested,
+                                               ben_requested.sum(1), ubi_requested.sum(1))))
         q_inv = np.zeros((R, G))
         q_inv[:, gcp] = cp_val.sum(1) / pb[:, gcp]
         q_inv[:, grb] = rb_val / pb[:, grb]
-        q_rd = np.zeros((R, G))
-        q_rd[:, gc] = rd_val * (1 - kshare) / pb[:, gc]
         q_up = np.zeros((R, G))
         q_up[:, gc] = (self.agents * self.ca + self.robots * self.cr) * K
         q_up[:, ge] = (self.agents * self.ea + self.robots * self.er) * K
         q_up[:, gm] = self.robots * self.mr * K
-        fixed = fixed + q_pub + q_inv + q_rd    # machine upkeep (q_up) is served with producers
-        # 4/5 labor, goods, production (a few passes so input shortages limit output)
-        Q0 = self.cap[:, c.line_building] * self.util * self.mix
-        Q = Q0
-        need = A > 0
-        # The scarcest input limits output. Goods: limit from the latest pass. Labor: its supply
-        # is fixed this week, so keep the tightest labor limit seen (otherwise output flips
-        # between the plan and near zero when workers are short).
-        lab_lim = np.ones_like(Q0)
-        for _ in range(3):
-            lab = self._labor(Q, A, rdk_units, pb)
+        scale = np.ones(R)
+        annual_gdp = self.annual_gdp()
+        financed = not frozen and self.fiscal_active
+        if financed:
+            opening_credit = fiscal.credit_available(self, annual_gdp, self.M_cap)
+            interest_due = self.bonds * fiscal.weekly_rate(P["fiscal"]["bond_rate"])
+
+        # Clear trial orders before committing any payments. Tax receipts and
+        # actual fills from a trial can fund only that same trial's outlays.
+        max_trials = 12
+        for attempt in range(max_trials):
+            rd_gov = rd_requested * scale
+            rd_val = rd_cap + rd_gov
+            rdk_units = rd_val * kshare / self.preg[:, c.KWG]
+            q_rd = np.zeros((R, G))
+            q_rd[:, gc] = rd_val * (1 - kshare) / pb[:, gc]
+            q_pub = q_pub_requested * scale[:, None]
+            fixed = private_demand + q_pub + q_inv + q_rd
+            # 4/5 labor, goods, production (a few passes so input shortages limit output)
+            Q0 = self.cap[:, c.line_building] * self.util * self.mix * productivity
+            Q = Q0
+            need = A > 0
+            # The scarcest input limits output. Goods: limit from the latest pass. Labor: its supply
+            # is fixed this week, so keep the tightest labor limit seen (otherwise output flips
+            # between the plan and near zero when workers are short).
+            lab_lim = np.ones_like(Q0)
+            for _ in range(3):
+                lab = self._labor(Q, A, rdk_units, pb, pol)
+                D, Din, S, F, SR, Fin = self._clear(Q, A, fixed, q_up)
+                Fg = np.where(c.is_labor[None, :], 1.0, Fin)
+                Fl = np.ones_like(F)
+                Fl[:, c.KWG] = lab["fk"]
+                Fl[:, c.MWG] = lab["fm"]
+                lim_g = np.where(need, Fg[:, None, :], 1.0).min(-1)
+                fl = np.where(need, Fl[:, None, :], 1.0).min(-1)
+                lab_lim = np.minimum(lab_lim, np.where(fl < 1, fl * Q / np.maximum(Q0, 1e-15), 1.0))
+                Q = Q0 * np.minimum(lim_g, lab_lim)
+            # labor wanted if only goods (not workers) limited output: sets vacancies
+            lab_plan = self._labor(Q0 * lim_g, A, rdk_units, pb, pol)
+            lab = self._labor(Q, A, rdk_units, pb, pol)
             D, Din, S, F, SR, Fin = self._clear(Q, A, fixed, q_up)
-            Fg = np.where(c.is_labor[None, :], 1.0, Fin)
-            Fl = np.ones_like(F)
-            Fl[:, c.KWG] = lab["fk"]
-            Fl[:, c.MWG] = lab["fm"]
-            lim_g = np.where(need, Fg[:, None, :], 1.0).min(-1)
-            fl = np.where(need, Fl[:, None, :], 1.0).min(-1)
-            lab_lim = np.minimum(lab_lim, np.where(fl < 1, fl * Q / np.maximum(Q0, 1e-15), 1.0))
-            Q = Q0 * np.minimum(lim_g, lab_lim)
-        # labor wanted if only goods (not workers) limited output: sets vacancies
-        lab_plan = self._labor(Q0 * lim_g, A, rdk_units, pb)
-        lab = self._labor(Q, A, rdk_units, pb)
+            fk, fm = lab["fk"], lab["fm"]
+            wk, wm = self.preg[:, c.KWG], self.preg[:, c.MWG]
+            # 7 money flows ---------------------------------------------------
+            nonlab = ~c.is_labor
+            spend_goods = lambda q: (q * F * pb)[:, nonlab].sum(1)
+            line_rev = (S * SR * ps)[:, nonlab].sum(1)
+            line_inputs = ((Din - q_up) * Fin * pb)[:, nonlab].sum(1)
+            line_labor = lab["Dk_lines"] * fk * wk + lab["Dm"] * fm * wm
+            agent_rev = lab["agent_rev_owner"]
+            robot_rev = lab["R_units"] * wm
+            tax_robots = pol["automation_tax.robots"] * robot_rev
+            tax_auto = lab["agent_tax_work"] + tax_robots
+            upkeep = (q_up * Fin * pb)[:, nonlab].sum(1)
+            # import surcharges are earned by the importing region's owners (logistics)
+            gl = c.is_global
+            logistics = ((Din * Fin + (D - Din) * F)[:, gl] * self.pg[gl] * self.sur[:, gl]).sum(1)
+            # net trade per traded good (spec 0011): sold to the world market minus received from it
+            trade_q = (S * SR - (Din * Fin + (D - Din) * F))[:, gl]
+            trade_p = self.pg[gl].copy()
+            trade_sur = self.sur[:, gl].copy()
+            op = line_rev - line_inputs - line_labor + lab["agent_rev_net_owner"] + robot_rev - tax_robots - upkeep + logistics
+            tax_cap = pol["income_tax.capitalists"] * np.maximum(op, 0)
+            net_cap = op - tax_cap
+            cons = np.stack([spend_goods(qc[:, k]) for k in range(NP)], 1)
+            inv_spent_cp = q_inv[:, gcp] * F[:, gcp] * pb[:, gcp]
+            inv_spent_rb = q_inv[:, grb] * F[:, grb] * pb[:, grb]
+            rd_k_spent = rdk_units * fk * wk
+            rd_c_spent = q_rd[:, gc] * F[:, gc] * pb[:, gc]
+            rd_spent = rd_k_spent + rd_c_spent
+            cap_share_rd = np.where(rd_val > 0, rd_cap / np.maximum(rd_val, 1e-12), 0)
+            rd_spent_cap = rd_spent * cap_share_rd
+            rd_spent_gov = rd_spent - rd_spent_cap
+            pub_spent = spend_goods(q_pub)
+            gross_k = lab["empk"] * wk
+            gross_m = lab["empm"] * wm
+            tax_k = pol["income_tax.knowledge_workers"] * gross_k
+            tax_m = pol["income_tax.manual_workers"] * gross_m
+            ben_p = ben_requested * scale[:, None]
+            ben = ben_p.sum(1)
+            ubi = ubi_requested * scale[:, None]
+            transfers = ben + ubi.sum(1)
+            primary = transfers + rd_spent_gov + pub_spent
+            gov_rev = tax_k + tax_m + tax_cap + tax_auto
+            owner_change = net_cap - cons[:, CAP] - inv_spent_cp - inv_spent_rb - rd_spent_cap
+            if not financed:
+                break
+            credit = np.minimum(opening_credit, fiscal.credit_available(self, annual_gdp, self.M_cap + owner_change))
+            funds = np.maximum(self.M_gov + gov_rev + credit - self.interest_arrears - interest_due, 0)
+            short = primary > funds + 1e-12
+            if not short.any():
+                break
+            if attempt == max_trials - 2:
+                # A cut in one region can reduce another's receipts. This
+                # fallback commits no primary outlays if trials don't converge.
+                scale[:] = 0
+            else:
+                scale[short] *= 0.98 * funds[short] / primary[short]
         self.dep_prev = lab["dep_oj"]
-        D, Din, S, F, SR, Fin = self._clear(Q, A, fixed, q_up)
-        fk, fm = lab["fk"], lab["fm"]
-        wk, wm = self.preg[:, c.KWG], self.preg[:, c.MWG]
-        # 7 money flows ---------------------------------------------------
-        nonlab = ~c.is_labor
-        spend_goods = lambda q: (q * F * pb)[:, nonlab].sum(1)
-        line_rev = (S * SR * ps)[:, nonlab].sum(1)
-        line_inputs = ((Din - q_up) * Fin * pb)[:, nonlab].sum(1)
-        line_labor = lab["Dk_lines"] * fk * wk + lab["Dm"] * fm * wm
-        agent_rev = lab["agent_rev_owner"]
-        robot_rev = lab["R_units"] * wm
-        tax_auto = pol["automation_tax.agents"] * agent_rev + pol["automation_tax.robots"] * robot_rev
-        upkeep = (q_up * Fin * pb)[:, nonlab].sum(1)
-        # import surcharges are earned by the importing region's owners (logistics)
-        gl = c.is_global
-        logistics = ((Din * Fin + (D - Din) * F)[:, gl] * self.pg[gl] * self.sur[:, gl]).sum(1)
-        # net trade per traded good (spec 0011): sold to the world market minus received from it
-        trade_q = (S * SR - (Din * Fin + (D - Din) * F))[:, gl]
-        trade_p = self.pg[gl].copy()
-        trade_sur = self.sur[:, gl].copy()
-        op = line_rev - line_inputs - line_labor + agent_rev + robot_rev - tax_auto - upkeep + logistics
-        tax_cap = pol["income_tax.capitalists"] * np.maximum(op, 0)
-        net_cap = op - tax_cap
-        cons = np.stack([spend_goods(qc[:, k]) for k in range(NP)], 1)
-        inv_spent_cp = q_inv[:, gcp] * F[:, gcp] * pb[:, gcp]
-        inv_spent_rb = q_inv[:, grb] * F[:, grb] * pb[:, grb]
-        rd_k_spent = rdk_units * fk * wk
-        rd_c_spent = q_rd[:, gc] * F[:, gc] * pb[:, gc]
-        rd_spent = rd_k_spent + rd_c_spent
-        cap_share_rd = np.where(rd_val > 0, rd_cap / np.maximum(rd_val, 1e-12), 0)
-        rd_spent_cap = rd_spent * cap_share_rd
-        rd_spent_gov = rd_spent - rd_spent_cap
-        pub_spent = spend_goods(q_pub)
-        gross_k = lab["empk"] * wk
-        gross_m = lab["empm"] * wm
-        tax_k = pol["income_tax.knowledge_workers"] * gross_k
-        tax_m = pol["income_tax.manual_workers"] * gross_m
-        part = self.part
-        # benefits go to working-age people without a job; they stay in their pop
-        ben_p = pol["unemployment_benefit"][:, None] * self.avg_wage[:, None] * self.unemployed_workers() * K
-        ben = ben_p.sum(1)
-        ubi = (pol["basic_income"] * self.avg_wage * K)[:, None] * part[:, [KW, MW]] * self.N[:, [KW, MW]]
+        if not frozen:
+            self.auto_share_prev = np.stack([
+                lab["A_units"] / np.maximum(lab["Dk"], 1e-12),
+                lab["R_units"] / np.maximum(lab["Dm"], 1e-12),
+            ], axis=1)
+        self.prod_last = productivity
         net = np.zeros((R, NP))
         net[:, CAP] = net_cap
         net[:, KW] = gross_k - tax_k + ben_p[:, KW] + ubi[:, 0]
@@ -888,11 +972,14 @@ class World:
         pp = np.where(people_hh > 0, net_hh / np.maximum(people_hh * K, 1e-300), self.inc_pp_s)
         self.M_pop[:, KW] += net[:, KW] - cons[:, KW]
         self.M_pop[:, MW] += net[:, MW] - cons[:, MW]
-        self.M_cap += net_cap - cons[:, CAP] - inv_spent_cp - inv_spent_rb - rd_spent_cap
-        gov_rev = tax_k + tax_m + tax_cap + tax_auto
-        transfers = ben + ubi.sum(1)
-        gov_spend = transfers + rd_spent_gov + pub_spent
-        self.M_gov += gov_rev - gov_spend
+        self.M_cap += owner_change
+        if not financed:
+            self.M_gov += gov_rev - primary
+            financing = None
+        else:
+            financing = fiscal.settle(self, annual_gdp, credit, interest_due, gov_rev, primary)
+        gov_spend = primary + (interest_due if financed else 0)
+        actual = dict(zip(fiscal.SPENDING, (pub_spent, rd_spent_gov, ben, ubi.sum(1))))
         g = c.is_global
         # smoothed incomes
         a = hh["income_smoothing"]
@@ -931,10 +1018,13 @@ class World:
         # demand is the planned work, so a shortage that cut output still raises wages (spec 0004)
         exk = np.clip((lab_plan["Dk"] - sk) / np.maximum(sk, 1e-9), -wp["clip"], wp["clip"])
         exm = np.clip((lab_plan["Dm"] - sm) / np.maximum(sm, 1e-9), -wp["clip"], wp["clip"])
-        self.preg[:, c.KWG] = np.maximum(wk * (1 + wp["eta"] * exk), pr_["min_price"])
-        self.preg[:, c.MWG] = np.maximum(wm * (1 + wp["eta"] * exm), pr_["min_price"])
-        if hasattr(self, "avg_wage0"):   # minimum wage (not during the settle-in before 2026)
-            floor = pol["minimum_wage"] * self.avg_wage0
+        cpi_next = self._cpi(self._buyer_prices())
+        pl = wp.get("price_link", 0.0) if not frozen else 0.0
+        dcpi = cpi_next / np.maximum(cpi_now, 1e-12) - 1.0
+        self.preg[:, c.KWG] = np.maximum(wk * (1 + wp["eta"] * exk + pl * dcpi), pr_["min_price"])
+        self.preg[:, c.MWG] = np.maximum(wm * (1 + wp["eta"] * exm + pl * dcpi), pr_["min_price"])
+        if hasattr(self, "avg_wage0"):   # minimum wage follows prices (not during the settle-in before 2026)
+            floor = pol["minimum_wage"] * self.avg_wage0 * (cpi_next / self.cpi0)
             self.preg[:, c.KWG] = np.maximum(self.preg[:, c.KWG], floor / c.prod_k)
             self.preg[:, c.MWG] = np.maximum(self.preg[:, c.MWG], floor / c.prod_m)
         # 6 import surcharge
@@ -1158,10 +1248,29 @@ class World:
         self.wb_slow += 0.01 * (wb_avg - self.wb_slow)
         disc = np.clip((0.8 - wb_avg) / 0.8 + 3 * np.maximum(self.wb_slow - wb_avg, 0), 0, 1)
         put("discontent", disc, (disc * pop).sum() / pop.sum())
-        put("gov_revenue", v["gov_rev"])
+        financing = v["financing"]
+        if financing is None:
+            financing = dict.fromkeys((*fiscal.FLOWS, *fiscal.STOCKS), np.zeros(R))
+            annual_gdp = gdp * 52 if provisional else v["annual_gdp"]
+            financing.update(treasury_cash=np.maximum(self.M_gov, 0), legacy_debt=self.legacy_debt,
+                             annual_gdp=annual_gdp)
+            if self.fiscal_active:
+                financing["borrowing_headroom"] = fiscal.credit_available(self, annual_gdp, self.M_cap)
+        revenue = v["gov_rev"] + financing["reserve_interest"]
+        put("gov_revenue", revenue)
         put("gov_spending", v["gov_spend"])
         put("gov_transfers", v["transfers"])
-        put("gov_balance", v["gov_rev"] - v["gov_spend"])
+        put("gov_balance", revenue - v["gov_spend"])
+        for name, value in zip(fiscal.TAXES, (v["tax_k"] + v["tax_m"], v["tax_cap"],
+                                              v["lab"]["agent_tax_work"], v["tax_robots"])):
+            put(f"gov_{name}", value)
+        for kind in ("requested", "actual"):
+            for name, value in v[kind].items():
+                put(f"gov_{kind}.{name}", value)
+        financing["primary_balance"] = revenue - v["primary"]
+        financing["funding_reduction"] = sum(v["requested"].values()) * (1 - v["scale"])
+        for name, value in financing.items():
+            put(f"gov_{name}", value)
         # public services people received (spec 0003), and their share of basic + everyday needs
         prov_val = (v["qprov"] * v["pb"][:, None, :]).sum((1, 2))
         need = (c.need_basic + c.need_everyday)[None, None, :] * self.N[:, :, None] * c.living_standard[:, None, None] \
@@ -1169,12 +1278,12 @@ class World:
         need_val = (need * v["pb"][:, None, :]).sum((1, 2))
         put("public_provision_per_person", prov_val / (pop * K), prov_val.sum() / (pop.sum() * K))
         put("public_share_of_needs", prov_val / np.maximum(need_val, 1e-12), prov_val.sum() / max(need_val.sum(), 1e-12))
-        debt = np.maximum(-self.M_gov, 0)
+        debt = fiscal.debt(self)
         put("gov_debt", debt)
-        put("debt_to_gdp", debt / np.maximum(gdp * 52, 1e-9), debt.sum() / max(gdp.sum() * 52, 1e-9))
+        annual_gdp = financing["annual_gdp"]
+        put("debt_to_gdp", debt / np.maximum(annual_gdp, 1e-9), debt.sum() / max(annual_gdp.sum(), 1e-9))
         pb = v["pb"]
-        basket = c.need_basic + c.need_everyday
-        cpi = (pb * basket).sum(1) / basket.sum()
+        cpi = self._cpi(pb)
         put("cpi", cpi, (cpi * pop).sum() / pop.sum())
         cpis = h["cpi"]
         infl = cpis[-1] / cpis[max(0, len(cpis) - 53)] - 1                # vs. one year ago (less in the first year)

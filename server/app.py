@@ -49,6 +49,11 @@ async def overview(region: str | None = None):
     return views.overview(game.world, _region(region))
 
 
+@app.get("/api/state/budget")
+async def budget(region: str | None = None):
+    return views.budget(game.world, _region(region))
+
+
 @app.get("/api/state/regions")
 async def regions():
     c = game.cfg

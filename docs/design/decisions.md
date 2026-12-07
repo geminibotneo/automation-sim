@@ -2,6 +2,16 @@
 
 Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them.
 
+## Spec 0015: automation throughput (2026-12-07)
+
+- **Automation raises output per unit of installed capacity in six upstream lines** (`energy`, `raw_materials`, `chips`, `compute`, `machines`, `construction_points`) up to `1.5×`, scaled by prior-week regional automation shares (`auto_share_prev`).
+- **Utilization and factory mix use `mrel_ref = mrel0 / productivity`.** Because a higher-throughput building needs proportionally less margin per unit of output to earn its normal return on capital, scaling the benchmark prevents false throttling.
+
+## Spec 0014: government budget, debt, and surpluses (2026-12-07)
+
+- **The budget separates taxes, spending, and financing.** Taxes enter general revenue, policy commitments appear alongside actual outlays, and principal transactions reconcile through the treasury and the counterpart ledger.
+- **The financing rules use existing regional owner cash plus central-bank liquidity accommodation.** Bonds transfer cash to the government, reserve loans transfer treasury surpluses back to owners, and regional central banks adjust owner liquidity in response to `log(cpi0 / cpi)` (tracked in `cb_money` for exact double-entry conservation) so real growth does not force structural deflation. Enabled by default (`fiscal.enabled: true`).
+
 ## Build 1
 1. **New sector `service_hub` → services.** Most human jobs are there; without it the start couldn't employ the calibrated workforce.
 2. **Calibration solves the start** ([Calibration](../world/calibration.md)). Without pinning owner income there is a whole family of solutions, one of them with zero profit.
@@ -21,6 +31,11 @@ Why the model is the way it is. Each entry records a decision made while buildin
 14. **Producers get inputs first:** spreading shortages over everyone shut factories when households demanded more.
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
+
+## Spec 0012: policies in real terms, and an automation tax that taxes automation (2026-12-07)
+42. **Public spending is in real units per person (1 = 2026 real level).** Previously `public_spending` spent a fixed ~83–92% of *all* government revenue, swallowing almost every new automation-tax dollar into capped services and health care instead of freeing budget for transfers. Keeping revenue and spending separate in the general budget fixes this and prepares for a full government budget & debt system.
+43. **Minimum wage, benefits and basic income follow 2026 wages × CPI, and wages follow prices partly (`price_link = 0.7`).** Transfers keep their real buying power when wages fall or prices move; unfunded 2026 UBI is expected to inflate rather than being silently eroded.
+44. **Automation tax enters machine decisions and taxes agents by work region.** Owners count `(1 − automation_tax)` in both deployment (`_labor`) and new-robot returns, and agents are taxed where they work rather than where their owner lives — enabling regional tax competition and letting importing regions collect revenue while keeping `money_check` exact.
 
 ## Spec 0011: industry and trade treemaps (2026-12-07)
 40. **Trade is counted net, at world prices.** The world market is one pool, so the game can't tell whether a region both imports and exports a good; two-way trade can come with a logistics rework.

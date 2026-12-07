@@ -12,25 +12,25 @@ Levers are the player's only controls. They are defined in `data/levers.yaml`; t
 Tax on the income of each human pop: wages and benefits for workers, **profit** for owners (capitalists). It is the government's main revenue at the start.
 
 ### `automation_tax`
-Tax on what agents and robots earn, taken **before** the earnings reach their owners. Agents work wherever they earn most, but their earnings are shared out to the regions that own them (in proportion to how many agents each region owns), and the tax is paid there. A high automation tax makes machines less profitable to deploy, so it also slows automation at the margin (see the [deployment ramp](../world/labor.md#machines)).
+Tax on what agents and robots earn, taken **before** the earnings reach their owners. Agents are taxed in the region where they **work** (not where their owner lives), so a region with a lower tax attracts mobile agents and importing regions collect revenue when foreign agents displace local workers. Owners count the tax when deciding where and whether to deploy or build machines ([spec 0012](../specs/0012-policies-in-real-terms.md)).
 
 ### `unemployment_benefit`
-A weekly benefit for each jobless worker, as a share of the region's **current** average wage. When automation pushes wages down, benefits fall with them. ([Open question 4](../design/open-questions.md) asks whether it should be tied to the 2026 wage instead.)
+A weekly benefit for each jobless worker, as a share of the region's **2026** average wage, adjusted for consumer prices ([spec 0012](../specs/0012-policies-in-real-terms.md)). It keeps its buying power when wages fall or prices move.
 
 ### `minimum_wage`
-The lowest wage anyone may be paid, as a share of the region's **2026** average wage. Wages never fall below it. Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment** rather than as a wage collapse. Set it to 0 to see the other outcome. See [Labor, wages and jobs](../world/labor.md#minimum-wage).
+The lowest wage anyone may be paid, as a share of the region's **2026** average wage, adjusted for consumer prices ([spec 0012](../specs/0012-policies-in-real-terms.md)). Wages never fall below it. Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment** rather than as a wage collapse. Set it to 0 to see the other outcome. See [Labor, wages and jobs](../world/labor.md#minimum-wage).
 
 ### `basic_income`
-A weekly payment to every person in the worker pops, as a share of the region's average wage, times participation (so it is roughly per worker, spread over households). It is paid whether or not people have a job.
+A weekly payment to every person in the worker pops, as a share of the region's **2026** average wage (adjusted for consumer prices) times participation (so it is roughly per worker, spread over households). It is paid whether or not people have a job.
 
 ### `rd_funding`
 Government research spending, as a share of tax revenue. It adds to the owners' own R&D **in its own region**, is split over the [technology](../world/technology.md) tracks like the owners' research, and reaches other regions only through spillover.
 
 ### `public_spending`
-Public services and health care (60% services, 40% health care), bought from tax revenue and **delivered to everyone per person**, where they count toward people's needs. **1 = the same share of revenue as the region spent in 2026** (83–92%). Transfers and R&D don't reduce it, so a basic income or rising benefits run a deficit instead; debt has no cost yet. See [Government](../world/government.md).
+Public services and health care (60% services, 40% health care), **delivered to everyone per person**, where they count toward people's needs. **1 = each region's 2026 real services and health care per person**, scaled by population ([spec 0012](../specs/0012-policies-in-real-terms.md)). Because it is set in real terms rather than as a share of revenue, new tax revenue (such as an automation tax) frees up budget for transfers instead of being spent automatically on extra services. See [Government](../world/government.md).
 
 ### `retraining_subsidy`
 Speeds up retraining: jobless workers switching between knowledge and manual work when the other kind has open jobs (0 = normal speed, 1 = four times as fast; the factor is `1 + retrain_subsidy_boost × lever`, with the boost in `data/params.yaml`). See [retraining](../world/labor.md#hiring-layoffs-and-retraining).
 
 ## How the budget fits together
-Revenue (income tax + automation tax) pays for transfers (benefits and basic income), R&D funding and public services. Public services are a fixed share of revenue, so when transfers grow the government runs a deficit; negative cash is debt. See [Government](../world/government.md).
+Revenue (income tax + automation tax) pays for transfers (benefits and basic income), R&D funding and public services. Public services are set in real units per person and transfers are indexed to consumer prices, so spending and revenue stay independent in the general budget; negative cash is debt. See [Government](../world/government.md).

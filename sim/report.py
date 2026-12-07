@@ -256,7 +256,7 @@ def build(w: World, resolution: str = "year") -> dict:
 
 
 # ------------------------------------------------------------------ markdown
-def _fmt(x) -> str:
+def _fmt(x, *, digits=4) -> str:
     if x is None:
         return "–"
     if x == 0:
@@ -265,7 +265,7 @@ def _fmt(x) -> str:
     if a >= 1e5:
         return f"{x:,.0f}"
     if a >= 1:
-        return f"{x:.4g}"
+        return f"{x:.{digits}g}"
     return f"{x:.3g}"
 
 
@@ -337,11 +337,14 @@ def to_markdown(rep: dict) -> str:
     regions = list(rep["about"]["regions"])
     cols = regions + ["world"]
     yearly = a["resolution"] == "year"
+    digits = 3 if yearly else 4
     labels = [d[:4] if yearly and k < len(hist["dates"]) - 1 else d for k, d in enumerate(hist["dates"])]
     L += ["## History", "",
           "One table per indicator; columns are regions and the world. "
           + ("Rows are years (the first week of the year), and the last row is the last week reached."
              if yearly else f"Rows are the first week of each {a['resolution']}, and the last week reached."), ""]
+    if yearly:
+        L += ["Yearly values are rounded to three significant digits, with large counts shown as whole numbers.", ""]
     group = None
     for name, s in hist["series"].items():
         g = rep["indicators"][name]["group"]
@@ -350,14 +353,14 @@ def to_markdown(rep: dict) -> str:
             group = g
         unit = rep["indicators"][name]["unit"]
         L += [f"#### {name}" + (f" ({unit})" if unit else ""), ""]
-        cells = {_fmt(s[cname][k]) for cname in cols for k in range(len(labels))}
+        cells = {_fmt(s[cname][k], digits=digits) for cname in cols for k in range(len(labels))}
         if len(cells) == 1:                     # the same value everywhere: one line instead of a table
             L += [f"The same in every region and every row: {cells.pop()}.", ""]
             continue
-        # compact rows (no padding around the bars) keep the yearly report under 300 KB
-        L += ["|Date|" + "|".join(cols) + "|", "|---" * (len(cols) + 1) + "|"]
+        # Leading and trailing bars are optional in Markdown tables.
+        L += ["Date|" + "|".join(cols), "|".join(["---"] * (len(cols) + 1))]
         for k, date in enumerate(labels):
-            L.append(f"|{date}|" + "|".join(_fmt(s[cname][k]) for cname in cols) + "|")
+            L.append(f"{date}|" + "|".join(_fmt(s[cname][k], digits=digits) for cname in cols))
         L.append("")
     L += ["## How the model works", "", "The model's rules, as the game describes them (`GET /api/rules`):", "", "```text",
           rep["rules"].rstrip(), "```", ""]

@@ -9,29 +9,29 @@ levers:
     unit: share
     default: {capitalists: 0.30, knowledge_workers: 0.22, manual_workers: 0.15}
   automation_tax:
-    description: Tax on what agents / robots earn, before it reaches their owners.
+    description: Tax on what agents / robots earn, before it reaches their owners. Agents are taxed in the region where they work; owners count the tax when deciding where and whether to deploy or build machines.
     keys: [agents, robots]
     min: 0.0
     max: 0.9
     unit: share
     default: {agents: 0.0, robots: 0.0}
   unemployment_benefit:
-    description: Weekly benefit per jobless worker, as a share of the region's current average wage.
+    description: Weekly benefit per jobless worker, as a share of the region's 2026 average wage, adjusted for consumer prices.
     min: 0.0
     max: 1.5
-    unit: share of average wage
+    unit: share of 2026 wage (real)
     default: 0.4
   minimum_wage:
-    description: Lowest weekly wage anyone may be paid, as a share of the region's 2026 average wage. Below it, jobless people stay jobless instead of undercutting agents and robots.
+    description: Lowest weekly wage anyone may be paid, as a share of the region's 2026 average wage, adjusted for consumer prices. Below it, jobless people stay jobless instead of undercutting agents and robots.
     min: 0.0
     max: 1.0
-    unit: share of 2026 average wage
+    unit: share of 2026 wage (real)
     default: 0.3
   basic_income:
-    description: Weekly payment to every person in the worker pops, as a share of the region's average wage times participation.
+    description: Weekly payment to every person in the worker pops, as a share of the region's 2026 average wage (adjusted for consumer prices) times participation.
     min: 0.0
     max: 1.5
-    unit: share of average wage
+    unit: share of 2026 wage (real)
     default: 0.0
   rd_funding:
     description: Government research spending, as a share of tax revenue.
@@ -40,10 +40,10 @@ levers:
     unit: share of revenue
     default: 0.02
   public_spending:
-    description: Public services and health care, delivered to everyone per person, paid from tax revenue. 1 = the same share of revenue as the region spent in 2026; transfers no longer cut it, so they can run a deficit.
+    description: Public services and health care, delivered to everyone per person. 1 = each region's 2026 real services and health care per person, scaled by population.
     min: 0.0
     max: 3.0
-    unit: × 2026 share of revenue
+    unit: × 2026 real per person
     default: 1.0
   retraining_subsidy:
     description: Speeds up retraining of jobless workers into the other kind of work (0 = normal speed, 1 = four times as fast).

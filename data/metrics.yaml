@@ -305,12 +305,12 @@ metrics:
   # --- government
   gov_revenue:
     group: Government
-    description: Income tax plus automation tax.
+    description: Income tax, automation tax and interest received on reserve loans.
     unit: bn credits / week
     world: sum
   gov_spending:
     group: Government
-    description: Transfers, R&D funding and public spending.
+    description: Transfers, R&D funding, public services and accrued public bond interest.
     unit: bn credits / week
     world: sum
   gov_transfers:
@@ -335,14 +335,130 @@ metrics:
     world: total / total
   gov_debt:
     group: Government
-    description: Government debt (negative cash); zero while the government has savings.
+    description: Outstanding public bond and legacy debt principal in financing trials. In other runs, debt is the negative government cash balance.
     unit: bn credits
     world: sum
   debt_to_gdp:
     group: Government
-    description: Debt against one year of GDP.
+    description: Debt relative to trailing annual nominal GDP.
     unit: ratio
     world: total / total
+
+  "gov_worker_tax":
+    group: Government
+    description: Income tax paid by knowledge and manual workers.
+    unit: bn credits / week
+    world: sum
+  "gov_owner_tax":
+    group: Government
+    description: Income tax paid by owners.
+    unit: bn credits / week
+    world: sum
+  "gov_agent_tax":
+    group: Government
+    description: Tax on agent earnings, collected in the work region.
+    unit: bn credits / week
+    world: sum
+  "gov_robot_tax":
+    group: Government
+    description: Tax on robot earnings.
+    unit: bn credits / week
+    world: sum
+  "gov_primary_balance":
+    group: Government
+    description: Revenue less primary spending, before public bond interest.
+    unit: bn credits / week
+    world: sum
+  "gov_interest_due":
+    group: Government
+    description: Interest accrued on this week's opening bond principal.
+    unit: bn credits / week
+    world: sum
+  "gov_interest_paid":
+    group: Government
+    description: Bond interest paid this week, including payments against arrears.
+    unit: bn credits / week
+    world: sum
+  "gov_borrowing":
+    group: Government
+    description: New owner-financed bond principal.
+    unit: bn credits / week
+    world: sum
+  "gov_principal_repaid":
+    group: Government
+    description: Public bond and legacy debt principal repaid.
+    unit: bn credits / week
+    world: sum
+  "gov_reserve_lent":
+    group: Government
+    description: New principal lent to regional owners from treasury surpluses.
+    unit: bn credits / week
+    world: sum
+  "gov_reserve_principal_repaid":
+    group: Government
+    description: Principal repaid by owners on outstanding reserve loans.
+    unit: bn credits / week
+    world: sum
+  "gov_reserve_interest":
+    group: Government
+    description: Interest collected by the treasury on reserve loans.
+    unit: bn credits / week
+    world: sum
+  "gov_funding_reduction":
+    group: Government
+    description: Reduction in requested primary spending orders due to the funding constraint, valued at current prices.
+    unit: bn credits / week
+    world: sum
+  "gov_treasury_cash":
+    group: Government
+    description: Cash held in the treasury at week end.
+    unit: bn credits
+    world: sum
+  "gov_legacy_debt":
+    group: Government
+    description: Outstanding principal carried over from signed government cash.
+    unit: bn credits
+    world: sum
+  "gov_interest_arrears":
+    group: Government
+    description: Accrued public bond interest still unpaid at week end.
+    unit: bn credits
+    world: sum
+  "gov_borrowing_headroom":
+    group: Government
+    description: Additional bonds that closing owner cash and this week's GDP-based ceiling could fund.
+    unit: bn credits
+    world: sum
+  "gov_reserve_loans":
+    group: Government
+    description: Outstanding reserve loan principal owed by owners to the treasury.
+    unit: bn credits
+    world: sum
+  "gov_annual_gdp":
+    group: Government
+    description: Trailing nominal GDP used for the current week's debt ceiling, annualized if fewer than 52 weeks are available.
+    unit: bn credits
+    world: sum
+  "gov_cb_issuance":
+    group: Government
+    description: Weekly central bank liquidity added to (positive) or withdrawn from (negative) regional owner cash to keep consumer prices near 2026 levels.
+    unit: bn credits / week
+    world: sum
+  "gov_cb_money":
+    group: Government
+    description: Cumulative net liquidity issued by the regional central bank (counterpart liability in monetary conservation).
+    unit: bn credits
+    world: sum
+  "gov_requested.*":
+    group: Government
+    description: Primary spending requested by current policies, before funding limits and market shortages.
+    unit: bn credits / week
+    world: sum
+  "gov_actual.*":
+    group: Government
+    description: Primary spending settled after funding limits and market shortages.
+    unit: bn credits / week
+    world: sum
 
   # --- prices and markets
   cpi:

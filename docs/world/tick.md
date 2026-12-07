@@ -20,7 +20,7 @@ Markets clear (producers first), output is limited by the scarcest input, unsold
 ### 6. Income and government
 - **Workers:** wages of the employed minus income tax, unemployment benefit, basic income.
 - **Owners:** sales − input costs − wages + agents' and robots' earnings − automation tax − machine running costs + logistics income, minus income tax on profit. Agents' earnings are shared out by where agents are owned.
-- **Government:** revenue minus spending changes its cash.
+- **Government:** the treasury records tax receipts and outlays. In financing trials, trial orders clear before commitments are made so actual receipts and available credit can cover payments. The treasury then settles debt and reserve loans. → [Government](government.md#balance-and-debt)
 - **Money check:** total money stays constant to rounding. → [Units](units.md#money-is-conserved)
 
 ### 7. Prices and wages
