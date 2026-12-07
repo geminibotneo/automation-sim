@@ -67,6 +67,8 @@ nav:
       - Decision log: design/decisions.md
   - Specs:
       - specs/index.md
+      - "0013 Deaths you can see": specs/0013-deaths-you-can-see.md
+      - "0012 Policies in real terms (draft)": specs/0012-policies-in-real-terms.md
       - "0011 Industry and trade treemaps": specs/0011-industry-and-trade-treemaps.md
       - "0010 People are born, age and die": specs/0010-people.md
       - "0009 Who goes short": specs/0009-who-goes-short.md

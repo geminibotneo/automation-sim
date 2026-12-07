@@ -1124,7 +1124,20 @@ class World:
         z = np.zeros(R)
         put("births", do["births"] if do else z)
         put("deaths", do["deaths"] if do else z)
-        put("deaths_from_hardship", do["hardship"] if do else z)
+        hard = do["hardship"] if do else z
+        # deaths from hardship since 2026 (spec 0013): running total, and as a share of the 2026 population
+        wk = 7 / 365.25
+        tot = h["hardship_deaths_total"]
+        if tot and np.isfinite(tot[-1][0]):
+            prev = tot[-1][:R]
+        else:                           # first week, or a save from before spec 0013: start from its history
+            old = [row[:R] for row in h["deaths_from_hardship"] if np.all(np.isfinite(row[:R]))]
+            prev = np.sum(old, 0) * wk if old else z
+        put("deaths_from_hardship", hard)
+        total = prev + hard * wk
+        pop0 = next((row[:R] for row in h["population"] if np.all(np.isfinite(row[:R]))), pop)
+        put("hardship_deaths_total", total)
+        put("hardship_deaths_share", total / np.maximum(pop0, 1e-300), total.sum() / max(pop0.sum(), 1e-300))
         le = do["life_expectancy"] if do else self.cfg.life_expectancy
         put("life_expectancy", le, (le * pop).sum() / pop.sum())
         # who goes short (spec 0009): people going without their basic needs

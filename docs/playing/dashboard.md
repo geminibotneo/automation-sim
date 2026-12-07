@@ -12,17 +12,19 @@ Stylised regions, coloured by an indicator you choose. Each region shows:
 - a ring split into employed humans, jobless humans, agents and robots;
 - icons of its biggest industries.
 
-Hover for details, click to select. Selecting a region switches the side panel to that region.
+The views include **Deaths** (the share of the 2026 population who died from hardship since 2026) and **Life exp.** (life expectancy). The default view, unemployment, counts only the living: after a famine it can look calm while the deaths view shows what happened ([spec 0013](../specs/0013-deaths-you-can-see.md)).
+
+Hover for details (including the population against its peak, deaths from hardship since 2026 and life expectancy), click to select. Selecting a region switches the side panel to that region.
 
 ## Side panel tabs
 The tabs show the world, or the selected region.
 
 | Tab | Shows |
 |---|---|
-| **Overview** | headline numbers (including real GDP and inflation), how the work is split between machines and humans, wages, government; a **"work not done"** warning when a labor shortage leaves more than 5% of the planned work undone; **going without basics**: the share of people who can't afford all their basic needs, and how many get less than half, with a warning when that is more than a point above 2026, which becomes a **famine** warning (with deaths from hardship) when more than 1% get less than half; **population** (with its change over a year), **life expectancy** and **deaths from hardship** a year; technology levels (a region's own against the leader; for the world, the leader and how far the furthest region is behind) and how research is split |
+| **Overview** | headline numbers (including real GDP and inflation), how the work is split between machines and humans, wages, government; a **"work not done"** warning when a labor shortage leaves more than 5% of the planned work undone; **going without basics**: the share of people who can't afford all their basic needs, and how many get less than half, with a warning when that is more than a point above 2026, which becomes a **famine** warning (with deaths from hardship) when more than 1% get less than half; **population** (with its change over a year), **life expectancy**, **deaths from hardship** a year and **died from hardship since 2026** (with the share of the 2026 population), plus a standing warning once those deaths pass 0.5% of the 2026 population, which stays after a famine ends; technology levels (a region's own against the leader; for the world, the leader and how far the furthest region is behind) and how research is split |
 | **Pops** | a treemap of every pop, humans and machines, grouped into *Humans* and *Machines* (small pops get a minimum tile size so they stay visible); a clickable list with shares; and a page per pop |
 | **Industry** | **what the region makes**: a treemap of output by value at this week's prices, a block per industry with a tile per good (click a tile to jump to its card); **trade**: exports and imports treemaps, a tile per good colored by kind (consumer goods, inputs, capital goods), with totals and the balance; then a card per building type: capacity, output, utilization. For the world: what the world makes, who exports what and who imports what (a block per region, its goods inside), each region's trade balance, and where things are made |
-| **Charts** | people and machines, employment rate, wages, GDP with real GDP and real consumption, income shares, wellbeing, who can't afford all basic needs (everyone, households with and without a job, less than half), income per person with and without a job, population by age group, births and deaths (and deaths from hardship), life expectancy, the share of work done by machines, prices per good (log scale), inflation |
+| **Charts** | people and machines, employment rate, wages, GDP with real GDP and real consumption, income shares, wellbeing, who can't afford all basic needs (everyone, households with and without a job, less than half), income per person with and without a job, population by age group, births and deaths (and deaths from hardship), life expectancy, deaths from hardship since 2026, the share of work done by machines, prices per good (log scale), inflation |
 | **Markets** | price, supply and demand per good |
 | **Policy** | the [levers](levers.md), with per-region overrides |
 | **Events** | the event log (see [Indicators and events](../indicators.md#events)) |

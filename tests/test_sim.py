@@ -502,3 +502,44 @@ def test_trade_and_output_in_the_api(cfg, baseline):
     all_ = trade(w)
     assert [r["region"] for r in all_["regions"]] == list(cfg.regions)
     assert all(r["output"] for r in all_["regions"])
+
+
+# ---------------------------------------------------------------- spec 0013: deaths you can see
+def test_hardship_deaths_total_adds_up(baseline):
+    """Spec 0013: the running total is the week-by-week sum of deaths from hardship; the share is
+    that total over the 2026 population; the event fires in the default game."""
+    w = baseline
+    wk = 7 / 365.25
+    rate = np.array(w.history["deaths_from_hardship"])
+    total = np.array(w.history["hardship_deaths_total"])
+    assert np.allclose(total, np.cumsum(rate, 0) * wk, rtol=1e-9, atol=1e-9)
+    pop0 = np.array(w.history["population"][0])
+    assert np.allclose(np.array(w.history["hardship_deaths_share"][-1]), total[-1] / pop0)
+    assert 300 < total[-1][-1] < 600          # about 415 million in the default game (spec 0010)
+    assert any(e["id"] == "hardship_deaths" and e["region"] is None for e in w.events)
+
+
+def test_saves_before_deaths_total_load(cfg):
+    """Spec 0013: a save without the running total loads, and the total starts from its history."""
+    a = World(cfg)
+    for _ in range(30):
+        a.step()
+    d = to_dict(a)
+    for k in ("hardship_deaths_total", "hardship_deaths_share"):
+        del d["history"][k]
+    b = from_dict(d, cfg)
+    a.step()
+    b.step()
+    assert np.allclose(b.history["hardship_deaths_total"][-1], a.history["hardship_deaths_total"][-1])
+    assert np.isnan(b.history["hardship_deaths_total"][0][0])
+
+
+def test_overview_and_map_show_deaths(baseline):
+    """Spec 0013: the overview, its summary and the map carry deaths from hardship since 2026."""
+    from server.views import overview, regions_summary
+    o = overview(baseline)
+    assert o["metrics"]["hardship_deaths_total"]["value"] > 100
+    assert "died from hardship since 2026" in o["summary"]
+    m = regions_summary(baseline)
+    assert "hardship_deaths_share" in m["map_metrics"] and "life_expectancy" in m["map_metrics"]
+    assert all(r["metrics"]["hardship_deaths_share"] >= 0 for r in m["regions"])

@@ -44,6 +44,12 @@ events:
     direction: up
     thresholds: [0.01, 0.05, 0.2]
     message: "Famine: {value:.0%} of people get less than half of their basic needs{where}."
+  - id: hardship_deaths
+    metric: hardship_deaths_share
+    scope: both
+    direction: up
+    thresholds: [0.001, 0.01, 0.05, 0.1, 0.2]
+    message: "Deaths from hardship since 2026 passed {threshold:.1%} of the 2026 population{where}."
   - id: population_fall
     metric: population_vs_peak
     scope: both

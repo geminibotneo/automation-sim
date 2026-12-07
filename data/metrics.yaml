@@ -240,6 +240,16 @@ metrics:
     description: Deaths a year above what 2026's conditions would give, from people going without their basic needs (death rates × 1.5) and from famine (8% a year of those getting less than half).
     unit: million people / year
     world: sum
+  hardship_deaths_total:
+    group: People
+    description: Deaths from hardship since the start of 2026, added up week by week (spec 0013). Unemployment and the going-without shares count only the people still alive, so they can look better after many deaths.
+    unit: million people
+    world: sum
+  hardship_deaths_share:
+    group: People
+    description: Deaths from hardship since the start of 2026 as a share of the region's 2026 population (spec 0013).
+    unit: share
+    world: world total over the world's 2026 population
   life_expectancy:
     group: People
     description: Life expectancy at birth from this week's death rates by age group (health care, going without and famine included).

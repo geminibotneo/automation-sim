@@ -34,6 +34,9 @@ OVERVIEW_METRICS = [
     ("births", "Births (millions a year)"),
     ("deaths", "Deaths (millions a year)"),
     ("deaths_from_hardship", "Deaths from hardship (millions a year)"),
+    ("hardship_deaths_total", "Deaths from hardship since 2026 (millions)"),
+    ("hardship_deaths_share", "Deaths from hardship since 2026, share of the 2026 population"),
+    ("population_vs_peak", "Population as a share of its peak"),
     ("dependency_ratio", "Children and retired per working-age person"),
     ("discontent", "Discontent (0-1)"),
     ("gov_balance", "Government balance (bn/week)"),
@@ -101,6 +104,10 @@ def overview(w: World, region: str | None = None) -> dict:
                f"{m['robots']['value']:.4g}M robots ({m['automated_share']['value']:.2f} per human worker); "
                f"unemployment {m['unemployment_rate']['value']:.1%}; GDP {m['gdp']['value']:.4g} bn/week; "
                f"wellbeing {m['wellbeing']['value']:.2f}; owners take {m['owner_income_share']['value']:.0%} of income.")
+    dead = m.get("hardship_deaths_total", {}).get("value")
+    if dead and dead >= 0.1:            # spec 0013: deaths from hardship stay in the summary
+        summary += (f" {dead:.4g}M people have died from hardship since 2026 "
+                    f"({m['hardship_deaths_share']['value']:.1%} of the 2026 population).")
     return {**clock_info(w), "region": region, "summary": summary, "metrics": metrics, "tech": tech,
             "capability": {"agents": r(w.phi_a.max() if world else w.phi_a[i]),
                            "robots": r(w.phi_r.max() if world else w.phi_r[i])},
@@ -266,7 +273,8 @@ def trade(w: World) -> dict:
 
 
 MAP_METRICS = ["unemployment_rate", "automated_share", "gdp_per_capita", "wellbeing", "wage_share",
-               "owner_income_share", "discontent", "gini", "debt_to_gdp", "agents", "robots", "gdp"]
+               "owner_income_share", "discontent", "gini", "debt_to_gdp", "agents", "robots", "gdp",
+               "hardship_deaths_share", "life_expectancy", "hardship_deaths_total", "population_vs_peak"]
 
 
 def regions_summary(w: World) -> dict:

@@ -44,11 +44,23 @@ function hardship(m) {
   if (s.value <= (s.start || 0) + 0.01) return '';
   return `<p class="warn">⚠ Going without: ${pct(s.value)} of people get less than half of their basic needs (food, housing, energy, health care); ${pct(s.start || 0)} did in 2026.</p>`;
 }
+// Deaths from hardship since 2026 (spec 0013): a standing warning once they pass 0.5% of the 2026
+// population, because fewer living people also makes unemployment and going without look smaller.
+function deathsNote(m) {
+  const t = m.hardship_deaths_total, s = m.hardship_deaths_share, pk = m.population_vs_peak;
+  if (!t || t.value == null || !s || s.value == null || s.value < 0.005) return '';
+  const fall = pk && pk.value != null && pk.value < 0.99 ? ` The population is ${pct(1 - pk.value)} below its peak.` : '';
+  return `<p class="warn">⚠ ${people(t.value)} people have died from hardship since 2026 (${pct(s.value)} of the 2026 population).${fall}`
+    + ` Unemployment and the going-without shares count only the people still alive.</p>`;
+}
 // Population tiles (spec 0010)
 const peopleTiles = m => m.population ? [
   tile('Population', people(m.population.value), m.population.change_1y, null),
   tile('Life expectancy', m.life_expectancy.value.toFixed(1) + ' yrs', m.life_expectancy.change_1y, true),
   tile('Deaths from hardship', people(m.deaths_from_hardship.value) + ' <small>a year</small>', m.deaths_from_hardship.change_1y, false),
+  m.hardship_deaths_total && m.hardship_deaths_total.value != null
+    ? tile('Died from hardship since 2026', people(m.hardship_deaths_total.value)
+      + ` <small>${pct(m.hardship_deaths_share.value)} of 2026 population</small>`, m.hardship_deaths_total.change_1y, false) : '',
 ].join('') : '';
 const withoutTile = (m, wo, sv) => wo && wo.value != null
   ? tile('Going without basics', pct(wo.value) + (sv && sv.value != null ? ` <small>${pct(sv.value)} severely</small>` : ''), wo.change_1y, false) : '';
@@ -107,6 +119,8 @@ const METRICS = {
   gini:               { label: 'Inequality', title: 'Inequality (Gini)', fmt: f2, kind: 'bad', range: [0.5, 0.95] },
   discontent:         { label: 'Discontent', fmt: f2, kind: 'bad', range: [0, 0.6] },
   debt_to_gdp:        { label: 'Debt', title: 'Government debt / annual GDP', fmt: pct, kind: 'bad', range: [0, 2] },
+  hardship_deaths_share: { label: 'Deaths', title: 'Died from hardship since 2026 (share of the 2026 population)', fmt: pct, kind: 'bad', range: [0, 0.2] },
+  life_expectancy:    { label: 'Life exp.', title: 'Life expectancy (years)', fmt: v => v == null ? '–' : Number(v).toFixed(1) + ' yrs', kind: 'good', range: [40, 85] },
 };
 const PALETTES = { bad: ['#26475a', '#e0b04a', '#e2533f'], good: ['#b8463d', '#c9a646', '#3fae74'], auto: ['#25324d', '#6a5bc0', '#d2a8ff'] };
 
@@ -235,7 +249,9 @@ function showTip(id, e) {
   const m = r.metrics || {}, p = r.people;
   const tip = $('#tooltip');
   tip.innerHTML = `<b>${esc(r.name)}</b><table>
-    <tr><td>Population</td><td>${people(r.population_m)}</td></tr>
+    <tr><td>Population</td><td>${people(r.population_m)}${m.population_vs_peak != null && m.population_vs_peak < 0.99 ? ` <span class="muted">(${pct(1 - m.population_vs_peak)} below peak)</span>` : ''}</td></tr>
+    ${m.hardship_deaths_total ? `<tr><td>Died from hardship</td><td>${people(m.hardship_deaths_total)} since 2026 (${pct(m.hardship_deaths_share)})</td></tr>` : ''}
+    <tr><td>Life expectancy</td><td>${m.life_expectancy != null ? Number(m.life_expectancy).toFixed(1) + ' yrs' : '–'}</td></tr>
     <tr><td>With / without a job</td><td>${people(r.employed_m)} / ${people(r.unemployed_m)}</td></tr>
     <tr><td>Agents / robots</td><td>${people(r.agents_m)} / ${people(r.robots_m)}</td></tr>
     <tr><td>Unemployment</td><td>${pct(m.unemployment_rate)}</td></tr>
@@ -336,7 +352,7 @@ const TABS = {
           ${tile('Public services / person', num(m.public_provision_per_person.value) + ' /wk', m.public_provision_per_person.change_1y, true)}
           ${tile('Debt / GDP', pct(m.debt_to_gdp.value), m.debt_to_gdp.change_1y, false)}
         </div>
-        ${shortage(m)}${hardship(m)}
+        ${shortage(m)}${hardship(m)}${deathsNote(m)}
         <h4>Automation race</h4>
         ${regs.map(r => hbar(`<a href="#" data-sel="${r.region}" style="display:inline">${esc(r.name.replace(' & North Africa', ''))}</a>`,
           [{ v: r.metrics.automated_share, c: 'linear-gradient(90deg,#6a5bc0,#d2a8ff)' }], maxA, f2(r.metrics.automated_share))).join('')}
@@ -380,7 +396,7 @@ const TABS = {
         ${peopleTiles(m)}
         ${tile('Discontent', val('discontent', f2), chg('discontent'), false)}
       </div>
-      ${shortage(m)}${hardship(m)}
+      ${shortage(m)}${hardship(m)}${deathsNote(m)}
       ${labor}
       ${d.technology ? `<h4>Technology</h4>${techSection(d.technology.level, d.technology.frontier, d.technology.research)}
         <div class="tiles">${tile("This region's agents can do", pct(d.technology.capability.agents))}${tile("Its robots can do", pct(d.technology.capability.robots))}</div>` : ''}
@@ -475,7 +491,7 @@ const TABS = {
     const ev = await api('/api/events?limit=500');
     const reg = S.region;
     const list = ev.filter(e => !reg || e.region === reg || e.region == null).reverse();
-    const colors = { automation_share: 'var(--agent)', unemployment_high: 'var(--unemp)', wellbeing_low: 'var(--warn)', debt_high: 'var(--warn)', wage_collapse: 'var(--bad)', manual_wage_collapse: 'var(--bad)' };
+    const colors = { automation_share: 'var(--agent)', unemployment_high: 'var(--unemp)', wellbeing_low: 'var(--warn)', debt_high: 'var(--warn)', wage_collapse: 'var(--bad)', manual_wage_collapse: 'var(--bad)', famine: 'var(--bad)', hardship_deaths: 'var(--bad)', population_fall: 'var(--bad)' };
     if (!list.length) return `<p class="muted">No events yet${reg ? ' for this region' : ''}.</p>`;
     return list.map(e => `<div class="event"><span>${e.date}</span><div><i class="dot" style="background:${colors[e.id] || 'var(--accent)'}"></i>${esc(e.message)}</div></div>`).join('');
   },
@@ -615,6 +631,7 @@ const CHARTS = [
   { title: 'Births and deaths (millions a year)', fmt: people, series: [{ m: 'births', n: 'births', c: '#5fd08a' },
     { m: 'deaths', n: 'deaths', c: '#ffffff' }, { m: 'deaths_from_hardship', n: 'of which from hardship', c: '#ff7a66' }] },
   { title: 'Life expectancy (years)', fmt: f2, series: [{ m: 'life_expectancy', n: 'life expectancy', c: '#ffc14d' }] },
+  { title: 'Deaths from hardship since 2026 (millions)', fmt: people, series: [{ m: 'hardship_deaths_total', n: 'died from hardship since 2026', c: '#ff7a66' }] },
   { title: 'Share of work done by machines', fmt: pct, series: [{ m: 'agent_work_share', n: 'knowledge work by agents', c: '#b98cff' },
     { m: 'robot_work_share', n: 'manual work by robots', c: '#ffc14d' }] },
   { title: 'Prices (2026 = 1, log scale)', log: true, fmt: f2, series: [{ m: 'cpi', n: 'consumer prices', c: '#ffffff' },
