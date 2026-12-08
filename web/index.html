@@ -9,7 +9,10 @@
 </head>
 <body>
 <header id="topbar">
-  <div class="brand">AUTOMATION<span>SIM</span></div>
+  <div class="brandBox">
+    <div class="brand">AUTOMATION<span>SIM</span></div>
+    <div id="version" class="version" title="Code version">–</div>
+  </div>
   <div id="date" class="date">–</div>
   <div class="controls">
     <button id="play" class="primary" title="Play / pause (space)">▶</button>
@@ -91,6 +94,12 @@
         <a href="/docs" target="_blank">API documentation ↗</a>
         <a href="/api/rules" target="_blank">Model rules ↗</a>
         <a href="/api/briefing" target="_blank">Briefing (JSON) ↗</a>
+      </div>
+      <div class="menuBox">
+        <h3>Server</h3>
+        <p class="muted">Version <b id="menuVersion">–</b><br>Running since <span id="menuStarted">–</span></p>
+        <p class="muted">Restarting the server loads the code now on disk and starts a new game from 2026. The current game is lost unless you save it.</p>
+        <button id="restartServer" class="danger">Restart server</button>
       </div>
       <div class="menuBox">
         <h3>Run report</h3>

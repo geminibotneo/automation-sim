@@ -3,7 +3,7 @@
 The dashboard (`web/`) is a single page that uses only the public [API](../dev/api.md), the same one the agent uses.
 
 ## Top bar
-Date, play/pause (**space**), 5 speeds, **+1 week**, **+1 year**, world headline numbers, and the **☰ Menu**.
+The code version under the logo (git commit and date; hover for when the server started), date, play/pause (**space**), 5 speeds, **+1 week**, **+1 year**, world headline numbers, and the **☰ Menu**.
 
 ## World map
 Stylised regions, coloured by an indicator you choose. Each region shows:
@@ -48,5 +48,6 @@ Agents and robots have the same kind of page: their earnings, running costs, and
 ## Menu
 - **New game** with a seed (restart).
 - **Save** and **load**.
+- **Server:** the code version, when the server started, and **Restart server**, which loads the code now on disk and starts a new game from 2026 (unsaved progress is lost). Every open dashboard reloads once the server is back ([spec version-and-restart](../specs/version-and-restart.md)).
 - Links to this **wiki**, the API documentation (`/docs`), the model rules text (`/api/rules`) and the briefing (`/api/briefing`).
 - **Run report:** download everything about the game so far in one file, at any time: the levers and every change to them, the game's automatic checks, the events, every indicator for every region year by year, and the model rules. **Download report** gives Markdown (about 300 KB for a full game, small enough for a chatbot), **Download data** the same as JSON, and a quarterly version is there for more detail. See [spec run-report](../specs/run-report.md); the API routes are `/api/report` and `/api/report.json`.

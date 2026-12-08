@@ -23,13 +23,13 @@
 
 ```
 automation-sim/
-  sim/        config.py (data loading, rules text)  world.py (state + tick)  levers.py  saves.py  run.py (batch)
+  sim/        config.py (data loading, rules text)  world.py (state + tick)  levers.py  saves.py  run.py (batch)  version.py (git version)
   server/     app.py (FastAPI routes)  game.py (clock, saves, live updates)  views.py (JSON views)
   web/        index.html  style.css  app.js
   data/       YAML content and parameters (metrics.yaml: indicator descriptions)
   docs/       wiki pages (reference/ and specs/ are generated, not in git)
   tools/      gen_docs.py (generates the reference pages)
-  tests/      test_sim.py  test_docs.py
+  tests/      test_sim.py  test_docs.py  test_server.py  ...
   specs/      change specifications
   deploy/     automation-sim.service
   saves/      (not in git)

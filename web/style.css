@@ -25,6 +25,8 @@ a { color: var(--accent); text-decoration: none; display: block; margin: 4px 0; 
 #topbar { height: 56px; display: flex; align-items: center; gap: 14px; padding: 0 14px; border-bottom: 1px solid var(--line); background: linear-gradient(#141a24, #10151d); }
 .brand { font-weight: 800; letter-spacing: .12em; font-size: 14px; }
 .brand span { color: var(--accent); margin-left: 4px; }
+.brandBox { display: flex; flex-direction: column; gap: 2px; }
+.version { font-size: 10.5px; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .date { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 128px; }
 .controls { display: flex; gap: 6px; align-items: center; }
 .speeds { display: flex; gap: 2px; }

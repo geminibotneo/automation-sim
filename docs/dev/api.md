@@ -44,9 +44,11 @@ The dashboard and the AI agent use the same HTTP + WebSocket API on port 8080. F
 | `POST /api/save` | `{name}` | saves the game |
 | `POST /api/load` | `{name}` | loads a save (for everyone) |
 | `POST /api/new` | `{seed}` | starts a new game (for everyone) |
+| `GET /api/version` | | the code version this server runs: `commit`, `date`, `modified`, `label` and `started_at`, read when the server started ([spec version-and-restart](../specs/version-and-restart.md)) |
+| `POST /api/restart` | | restarts the server process with the code now on disk and a new game from 2026 (for everyone; the game in memory is lost unless saved). 409 if uvicorn didn't start the server |
 
 ## Live updates
-`WS /ws` sends JSON messages: `time`, `tick`, `levers`, `loaded`, `new_game` and `finished`. The dashboard refreshes from them.
+`WS /ws` sends JSON messages: `time`, `tick`, `levers`, `loaded`, `new_game`, `finished` and `restarting`. The dashboard refreshes from them; on `restarting` it waits for the server to come back and reloads the page.
 
 ## MCP for the agent (planned, milestone 5)
 Same concepts as REST: `get_briefing`, `get_overview`, `get_region`, `get_pops`, `get_markets`, `get_history`, `get_levers` / `set_levers`, time control, save / load, `get_rules`, and these wiki pages. Every response is compact JSON with a short `summary`. Open decisions: a shared or a separate game for the agent, whether it may advance time, and how the agent's service connects.

@@ -73,6 +73,7 @@ nav:
       - "Population and hardship": specs/population.md
       - "Research": specs/research.md
       - "Run report": specs/run-report.md
+      - "Version and restart": specs/version-and-restart.md
       - "Wiki": specs/wiki.md
       - "Worker pops and labor": specs/worker-pops.md
   - Reference (generated):
