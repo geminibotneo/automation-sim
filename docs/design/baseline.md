@@ -1,6 +1,6 @@
 # Baseline run
 
-What happens if nobody touches a lever (default levers, minimum wage 0.3). These are **napkin numbers, not a forecast**: the starting data are rough estimates. Updated with specs [indexation](../specs/indexation.md) and [government](../specs/government.md) (levers in real terms, real-terms public spending, and an automation tax that enters machine decisions). Values are at the start of each year; technology is the leading region's level.
+What happens if nobody touches a lever (default levers, minimum wage 0.3). These are **napkin numbers, not a forecast**: the starting data are rough estimates. Updated with [spec government](../specs/government.md) (levers in real terms, real-terms public spending, and an automation tax that enters machine decisions). Values are at the start of each year; technology is the leading region's level.
 
 | | 2027 | 2031 | 2035 | 2039 | 2043 | 2047 | 2050 |
 |---|---|---|---|---|---|---|---|

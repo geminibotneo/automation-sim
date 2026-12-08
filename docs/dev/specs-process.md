@@ -2,11 +2,11 @@
 
 The game is built **spec first**, so the code, the tests and this wiki stay in sync.
 
-**One spec per feature, named for what it does** (`specs/research.md`, `specs/government.md`), not numbered. Specs are **living documents**: when a feature changes, edit its spec so it describes the feature as it is now; git keeps the history. If a change doesn't fit any spec's name, it is either a new feature (a new spec) or a sign that it belongs somewhere else.
+**One living spec per feature, named for what it does** (`specs/research.md`, `specs/government.md`), not numbered. Specs describe how the feature works **now**, in present tense — not as a changelog of diffs or past baseline numbers; git holds the history and [the baseline page](../design/baseline.md) holds current numbers. If a change doesn't fit any spec's scope, it is either a new feature (a new spec) or a sign that it belongs somewhere else.
 
-1. **Write or edit the spec.** A new feature gets a new `specs/<name>.md`, copied from `specs/_template.md`: why, what changes (model, data and parameters, API, dashboard), how we know it's done (tests or expected baseline behaviour), and its status (draft → approved → done). A change to an existing feature edits that feature's spec.
-2. **Review.** The spec (or the change to it) is discussed and approved before anything is built.
-3. **Build it in one commit** carrying the spec (status *done*, with its *Outcome* updated), the code, the tests and the wiki update.
+1. **Write or edit the spec.** A new feature gets a new `specs/<name>.md`, copied from `specs/_template.md` (`Status: draft`). A change to an existing feature edits that feature's spec to describe the target behaviour, using `## Open questions` for any review items.
+2. **Review.** The spec (or the change to it) is discussed and approved (`Status: approved`) before anything is built.
+3. **Build it in one commit** carrying the updated spec (`Status: live`, with `## How it works` matching what was actually built and resolved review items removed), the code, the tests and the wiki update.
 4. **Add a new spec to the wiki** navigation in `mkdocs.yml` under *Specs* (a test checks this).
 5. **Deploy** with `./deploy.sh`.
 

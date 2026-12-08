@@ -2,7 +2,7 @@
 
 Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them; headings name the spec as it is now called.
 
-## Researchers (spec [researchers](../specs/researchers.md), 2026-12-08)
+## Researchers ([spec research](../specs/research.md), 2026-12-08)
 51. **Researchers are their own pop, selling research work.** With all white-collar work as one, the game couldn't show that cheap intelligence means much more research, nor what happens to today's researchers.
 52. **2026 research spending comes from R&D data (share of GDP), not from researchers' wages.** Researchers' wages ÷ 0.7 gave half of real R&D in rich regions and a third to a sixth elsewhere, because R&D also pays technicians, staff and equipment; in four regions the government's 2% of revenue alone cost more than all their researchers. Now researchers and research agents are paid first and the rest of the work spending buys knowledge work (support staff), in each region's 2026 proportion.
 53. **Research difficulty 0.45, not 0.6.** At 0.6 agents reached 96% of research only two years before office work. Four years would need agents doing about 45% of research in 2026, which isn't plausible with one capability curve for all work; 0.45 gives 26% in 2026 and three years' lead. Per-work curve steepness or jagged skills could separate them further ([open question 13](open-questions.md)).
@@ -46,7 +46,7 @@ Why the model is the way it is. Each entry records a decision made while buildin
 15. **Minimum wage lever (default 0.3):** without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, so automation showed up as a wage collapse instead of unemployment.
 16. **Inflation indicator** and per-good price charts.
 
-## Policies in real terms, and an automation tax that taxes automation (specs [indexation](../specs/indexation.md) and [government](../specs/government.md), 2026-12-07)
+## Policies in real terms, and an automation tax that taxes automation ([spec government](../specs/government.md), 2026-12-07)
 42. **Public spending is in real units per person (1 = 2026 real level).** Previously `public_spending` spent a fixed ~83–92% of *all* government revenue, swallowing almost every new automation-tax dollar into capped services and health care instead of freeing budget for transfers. Keeping revenue and spending separate in the general budget fixes this and prepares for a full government budget & debt system.
 43. **Minimum wage, benefits and basic income follow 2026 wages × CPI, and wages follow prices partly (`price_link = 0.7`).** Transfers keep their real buying power when wages fall or prices move; unfunded 2026 UBI is expected to inflate rather than being silently eroded.
 44. **Automation tax enters machine decisions and taxes agents by work region.** Owners count `(1 − automation_tax)` in both deployment (`_labor`) and new-robot returns, and agents are taxed where they work rather than where their owner lives — enabling regional tax competition and letting importing regions collect revenue while keeping `money_check` exact.
@@ -63,7 +63,7 @@ Why the model is the way it is. Each entry records a decision made while buildin
 38. **Life expectancy is reported as today's figure plus the change since 2026.** Worked out from only three age groups, it started 5–6 years too high in rich regions.
 39. **Indicators newer than a save start empty** (no value) in the weeks before it was loaded, so old saves keep a history of equal length.
 
-## Who goes short (spec [going-without](../specs/going-without.md), 2026-12-06)
+## Who goes short ([spec population](../specs/population.md), 2026-12-06)
 30. **Households with and without a job, with incomes spread within each.** A pop was one average household: in 2045 every North American got 56% of their basic needs, when in fact most had almost nothing (the jobless) and a few managed. Splitting the budget and spreading incomes says what *share* of people go without, which deaths will follow in the next spec.
 31. **The spread is set from today's undernourishment.** Basic needs are scaled to each region's 2026 income, so without a spread nobody would go short in 2026, not even in Africa.
 32. **All basic needs keep the same priority.** With food first, people in a famine would give up housing and energy instead, which costs them nothing in the model, so the hardship would hide.

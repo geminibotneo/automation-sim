@@ -1,7 +1,7 @@
 # Labor, wages and jobs
 
 ## Who does the work
-Every production line needs some kinds of work (today knowledge work and manual work, see [Buildings](buildings.md)); research buys research work (from researchers and agents) and knowledge work for support staff ([spec researchers](../specs/researchers.md)). Each kind of work is sold by one [worker pop](pops.md#worker-pops-are-a-list) and is **mental** or **physical**. Each week:
+Every production line needs some kinds of work (today knowledge work and manual work, see [Buildings](buildings.md)); research buys research work (from researchers and agents) and knowledge work for support staff ([spec research](../specs/research.md)). Each kind of work is sold by one [worker pop](pops.md#worker-pops-are-a-list) and is **mental** or **physical**. Each week:
 
 ### Machines
 - **Agents are owned by a region and work worldwide.** Each region's agents carry its [agent technology](technology.md#machines-carry-their-owners-technology), and each goes where it earns most **after the work region's automation tax**: agents do mental work, and an agent picks a region and a kind of mental work, earning `q_agent[owner] · output_per_worker[region, work] · wage[region, work] · (1 − automation_tax.agents[region])` and costs its compute and energy ([spec government](../specs/government.md)). In a region where agents from several owners work, agents can do at most the share of the work the most capable of them can do.
@@ -15,7 +15,7 @@ Every production line needs some kinds of work (today knowledge work and manual 
 - If labor is short, output falls to what the available labor allows ([Buildings](buildings.md#how-much-gets-produced)). The `labor_fill.<work>` indicators show the share of the planned work that got done; the dashboard warns when it drops below 95%.
 
 ## Wages
-Each region has a knowledge wage and a manual wage. They move with the labor market and partly with consumer prices ([spec indexation](../specs/indexation.md)):
+Each region has a knowledge wage and a manual wage. They move with the labor market and partly with consumer prices ([spec worker-pops](../specs/worker-pops.md)):
 
 ```
 w ← w · (1 + 0.02 · clip((D − supply) / supply, −0.3, +0.3) + price_link · ΔCPI / CPI)
@@ -26,13 +26,13 @@ where **D is the planned labor demand**: the work needed for the output that goo
 The wage indices (`wage_index.<work>`) compare wages with 2026.
 
 ## Minimum wage
-Wages never fall below `minimum_wage × the region's 2026 average wage × consumer prices (2026 = 1)` (the [`minimum_wage` lever](../playing/levers.md#minimum_wage), default 0.3; [spec indexation](../specs/indexation.md)). Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment**. Without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, and automation showed up as a wage collapse instead ([decision 15](../design/decisions.md)).
+Wages never fall below `minimum_wage × the region's 2026 average wage × consumer prices (2026 = 1)` (the [`minimum_wage` lever](../playing/levers.md#minimum_wage), default 0.3; [spec government](../specs/government.md)). Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment**. Without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, and automation showed up as a wage collapse instead ([decision 15](../design/decisions.md)).
 
 ## Hiring, layoffs and retraining
 At the end of each week, per worker pop:
 
 - **Layoffs:** 4% a week of employed people beyond the jobs that were actually worked.
 - **Hiring:** 8% a week of open jobs, filled from the pop's own jobless. Open jobs are counted at the output goods allow (ignoring the labor shortage itself), so a labor shortage leads to hiring instead of a permanent cut ([decision 13](../design/decisions.md)).
-- **Retraining:** jobless people move into another worker pop when it has open jobs it can't fill from its own jobless, at that pop's entry rate `retrain_in`: 0.3% a week into knowledge work, 2% into manual work, 0.05% into research ([spec researchers](../specs/researchers.md)). With more than two pops, each pop's jobless and each pop's open jobs are shared out in proportion ([spec worker-pops](../specs/worker-pops.md)). The [`retraining_subsidy`](../playing/levers.md#retraining_subsidy) lever speeds this up to four times. Their savings and age mix move with them. Only humans retrain: machines move between the kinds of work they can do.
+- **Retraining:** jobless people move into another worker pop when it has open jobs it can't fill from its own jobless, at that pop's entry rate `retrain_in`: 0.3% a week into knowledge work, 2% into manual work, 0.05% into research ([spec research](../specs/research.md)). With more than two pops, each pop's jobless and each pop's open jobs are shared out in proportion ([spec worker-pops](../specs/worker-pops.md)). The [`retraining_subsidy`](../playing/levers.md#retraining_subsidy) lever speeds this up to four times. Their savings and age mix move with them. Only humans retrain: machines move between the kinds of work they can do.
 
 Layoff and hiring rates are in `data/params.yaml` under `labor`; entry rates in `data/pops.yaml`.

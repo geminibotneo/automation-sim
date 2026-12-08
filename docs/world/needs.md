@@ -13,7 +13,7 @@ Each person has weekly needs for the reference living standard (North America), 
 Households then buy **tier by tier** until their budget runs out: first the rest of the basic tier, then the everyday tier, then luxury. **All basic needs have the same priority:** a household that can't afford them all cuts food, housing, energy and health care by the same share (with food first, people in a famine would give up housing and energy instead, which so far costs them nothing).
 
 ## Who goes short
-A pop is not one household ([spec going-without](../specs/going-without.md)):
+A pop is not one household ([spec population](../specs/population.md)):
 
 - **Households with and without a job.** Each worker pop's budget is split between its employed households (wages after tax) and its jobless ones (unemployment benefit); both get any basic income, and savings are shared per head. People count with their dependents. Owners are one group. See [Pops](pops.md#human-pops).
 - **Incomes are spread within each group.** Budgets follow a log-normal distribution around the group's average, with one **spread** per region. The game works with the formula, not with individual households, so it costs nothing extra.

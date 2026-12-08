@@ -16,10 +16,10 @@
 
 ## Fixed
 - *Deficits had no interest cost or borrowing limit, and unspent government surpluses drained cash out of circulation*: fixed by [spec government](../specs/government.md) (bonds, borrowing limits, reserve lending, and regional central-bank liquidity accommodation).
-- *Wages didn't follow prices, transfers shrank with wages, `public_spending` ate ~90% of new tax revenue, and `automation_tax` ignored machine decisions*: fixed by specs [indexation](../specs/indexation.md) and [government](../specs/government.md).
+- *Wages didn't follow prices, transfers shrank with wages, `public_spending` ate ~90% of new tax revenue, and `automation_tax` ignored machine decisions*: fixed by [spec government](../specs/government.md) and [spec worker-pops](../specs/worker-pops.md).
 - *Saving a game to a file failed* ("not JSON serializable") once technology became regional: the regional technology levels weren't converted for saving. The dashboard's in-memory saves worked. Fixed; a test now saves to a real file.
 - *The population was fixed*, the same in 2050 as in 2026: fixed by spec [population](../specs/population.md).
-- *Going without was spread evenly:* a pop was one household, so in 2045 every North American got 56% of their basic needs. Fixed by spec [going-without](../specs/going-without.md): households with and without a job, incomes spread within each, and the share going without as an indicator.
+- *Going without was spread evenly:* a pop was one household, so in 2045 every North American got 56% of their basic needs. Fixed by [spec population](../specs/population.md): households with and without a job, incomes spread within each, and the share going without as an indicator.
 - *One-week crashes in poor regions* (Africa down to about half its output for a week, every 2 to 5 weeks): every agent was placed afresh several times a week, and the region where agents earned least lost all of them. Fixed: agents stay where they work.
 - *Research shrank while owners got rich* (from 6% to 2% of investment when it followed only the bills): fixed in spec [research](../specs/research.md), research is at least 6% of investment.
 - *Poor regions swung between normal life and collapse* in the 2040s (wellbeing 0.9 → 0.15 and back): a shortage of agents cut their output, and wages and machine building measured the need for work on the cut-back output, so the shortage hid itself. Fixed: they use planned labor demand.

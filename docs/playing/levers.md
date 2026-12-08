@@ -15,10 +15,10 @@ Tax on the income of each human pop: wages and benefits for workers, **profit** 
 Tax on what agents and robots earn, taken **before** the earnings reach their owners. Agents are taxed in the region where they **work** (not where their owner lives), so a region with a lower tax attracts mobile agents and importing regions collect revenue when foreign agents displace local workers. Owners count the tax when deciding where and whether to deploy or build machines ([spec government](../specs/government.md)).
 
 ### `unemployment_benefit`
-A weekly benefit for each jobless worker, as a share of the region's **2026** average wage, adjusted for consumer prices ([spec indexation](../specs/indexation.md)). It keeps its buying power when wages fall or prices move.
+A weekly benefit for each jobless worker, as a share of the region's **2026** average wage, adjusted for consumer prices ([spec government](../specs/government.md)). It keeps its buying power when wages fall or prices move.
 
 ### `minimum_wage`
-The lowest wage anyone may be paid, as a share of the region's **2026** average wage, adjusted for consumer prices ([spec indexation](../specs/indexation.md)). Wages never fall below it. Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment** rather than as a wage collapse. Set it to 0 to see the other outcome. See [Labor, wages and jobs](../world/labor.md#minimum-wage).
+The lowest wage anyone may be paid, as a share of the region's **2026** average wage, adjusted for consumer prices ([spec government](../specs/government.md)). Wages never fall below it. Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment** rather than as a wage collapse. Set it to 0 to see the other outcome. See [Labor, wages and jobs](../world/labor.md#minimum-wage).
 
 ### `basic_income`
 A weekly payment to every person in the worker pops, as a share of the region's **2026** average wage (adjusted for consumer prices) times participation (so it is roughly per worker, spread over households). It is paid whether or not people have a job.
