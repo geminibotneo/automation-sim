@@ -37,68 +37,62 @@ class Game:
 
     async def _clock(self):
         while True:
-            if self.running and not self.world.finished:
-                async with self.lock:
+            delay = 0.1
+            async with self.lock:
+                if self.running and not self.world.finished:
                     self.world.step()
-                    report = views.tick_report(self.world)
-                self._publish(report)
-                if self.world.finished:
-                    self.running = False
-                    self._publish(self.time_info("finished"))
-                await asyncio.sleep(SPEEDS[self.speed])
-            else:
-                await asyncio.sleep(0.1)
+                    self._publish(views.tick_report(self.world))
+                    if self.world.finished:
+                        self.running = False
+                        self._publish(self.time_info("finished"))
+                    delay = SPEEDS[self.speed]
+            await asyncio.sleep(delay)
 
     def time_info(self, kind: str = "time") -> dict:
         return {"type": kind, **views.clock_info(self.world), "running": self.running, "speed": self.speed,
                 "speeds": {k: f"{v}s per week" for k, v in SPEEDS.items()}}
 
     async def time_action(self, action: str, value: int | None = None) -> dict:
-        if action == "pause":
-            self.running = False
-        elif action == "resume":
-            if self.world.finished:
-                raise GameError("the game has reached its end date")
-            self.running = True
-        elif action == "speed":
-            if value not in SPEEDS:
-                raise GameError(f"speed must be one of {sorted(SPEEDS)}")
-            self.speed = int(value)
-        elif action == "advance":
-            if self.running:
-                raise GameError("pause the clock before advancing")
-            n = int(value or 1)
-            if not 1 <= n <= MAX_ADVANCE:
-                raise GameError(f"advance between 1 and {MAX_ADVANCE} weeks")
-            async with self.lock:
-                await asyncio.to_thread(self._advance, n)
-                report = views.tick_report(self.world)
-            self._publish(report)
-        else:
-            raise GameError("action must be pause, resume, speed or advance")
+        async with self.lock:
+            if action == "pause":
+                self.running = False
+            elif action == "resume":
+                if self.world.finished:
+                    raise GameError("the game has reached its end date")
+                self.running = True
+            elif action == "speed":
+                if value not in SPEEDS:
+                    raise GameError(f"speed must be one of {sorted(SPEEDS)}")
+                self.speed = int(value)
+            elif action == "advance":
+                if self.running:
+                    raise GameError("pause the clock before advancing")
+                n = 1 if value is None else value
+                if not 1 <= n <= MAX_ADVANCE:
+                    raise GameError(f"advance between 1 and {MAX_ADVANCE} weeks")
+                await self._advance(n)
+                self._publish(views.tick_report(self.world))
+            else:
+                raise GameError("action must be pause, resume, speed or advance")
         info = self.time_info()
         self._publish(info)
         return info
 
-    def _advance(self, n: int):
+    async def _advance(self, n: int):
         for _ in range(n):
             if self.world.finished:
                 break
             self.world.step()
+            # Serve dashboard reads between complete weeks.
+            await asyncio.sleep(0)
 
     # ------------------------------------------------------------ levers
     async def set_levers(self, changes: list[dict]) -> dict:
-        parsed = []
-        for d in changes:
-            try:
-                ch = LeverChange.from_dict(d)
-            except KeyError as e:
-                raise GameError(f"each change needs 'lever' (missing {e})")
-            parsed.append(ch)
+        parsed = [LeverChange.from_dict(d) for d in changes]
         async with self.lock:
-            # validate all first so a bad change leaves nothing half-applied
+            # Validate the whole batch before applying any changes.
             for ch in parsed:
-                self.world.levers.validate(LeverChange(**ch.__dict__))
+                self.world.levers.validate(ch)
             self.world.apply_changes(parsed)
         msg = {"type": "levers", "tick": self.world.tick, "changes": [c.to_dict() for c in parsed]}
         self._publish(msg)
@@ -121,9 +115,9 @@ class Game:
         path = self._save_path(name)
         if not path.exists():
             raise GameError(f"no save named '{name}'")
-        self.running = False
         async with self.lock:
             self.world = await asyncio.to_thread(saves.load, path, self.cfg)
+            self.running = False
         self._publish(self.time_info("loaded"))
         return {"ok": True, "name": name, **views.clock_info(self.world)}
 
@@ -133,9 +127,9 @@ class Game:
                 for p in sorted(SAVE_DIR.glob("*.json.gz"), key=lambda p: -p.stat().st_mtime)]
 
     async def new_game(self, seed: int = 1) -> dict:
-        self.running = False
         async with self.lock:
             self.world = await asyncio.to_thread(World, self.cfg, seed)
+            self.running = False
         self._publish(self.time_info("new_game"))
         return {"ok": True, **views.clock_info(self.world)}
 

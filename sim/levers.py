@@ -20,7 +20,9 @@ class LeverChange:
 
     @classmethod
     def from_dict(cls, d: dict) -> "LeverChange":
-        return cls(lever=d["lever"], value=d.get("value"), key=d.get("key"), region=d.get("region"))
+        if "lever" not in d or "value" not in d:
+            raise LeverError("each change needs both a lever and a value")
+        return cls(lever=d["lever"], value=d["value"], key=d.get("key"), region=d.get("region"))
 
     def to_dict(self) -> dict:
         return {k: v for k, v in self.__dict__.items() if v is not None or k == "value"}
@@ -38,7 +40,7 @@ class Levers:
 
     # --- validation -----------------------------------------------------
     def validate(self, ch: LeverChange) -> LeverChange:
-        d = self.defs.get(ch.lever)
+        d = self.defs.get(ch.lever) if isinstance(ch.lever, str) else None
         if d is None:
             raise LeverError(f"unknown lever '{ch.lever}'. Known: {', '.join(self.defs)}")
         keys = d.get("keys")
@@ -49,13 +51,16 @@ class Levers:
                 raise LeverError(f"lever '{ch.lever}' has no key '{ch.key}'. Keys: {keys}")
         elif ch.key is not None:
             raise LeverError(f"lever '{ch.lever}' takes no key")
-        if ch.region is not None and ch.region not in self.cfg.ri:
+        if ch.region is not None and (not isinstance(ch.region, str) or ch.region not in self.cfg.ri):
             raise LeverError(f"unknown region '{ch.region}'. Regions: {', '.join(self.cfg.regions)}")
         if ch.value is None:
             if ch.region is None:
                 raise LeverError("value is required for a global lever (null only removes a regional override)")
         else:
-            v = float(ch.value)
+            try:
+                v = float(ch.value)
+            except (TypeError, ValueError, OverflowError) as e:
+                raise LeverError(f"{ch.lever} requires a numeric value") from e
             if not np.isfinite(v) or v < d["min"] or v > d["max"]:
                 raise LeverError(f"{ch.lever} must be between {d['min']} and {d['max']} (got {ch.value})")
             ch.value = v
@@ -111,7 +116,11 @@ class Levers:
         return {"global": copy.deepcopy(self.global_values), "overrides": copy.deepcopy(self.overrides)}
 
     def load_dict(self, d: dict) -> None:
-        self.global_values = copy.deepcopy(d["global"])
+        # Older saves can predate a lever or a key such as income_tax.researchers.
+        for name, definition in self.defs.items():
+            default = definition["default"]
+            saved = d["global"].get(name, default)
+            self.global_values[name] = {**default, **saved} if isinstance(default, dict) else saved
         self.overrides = copy.deepcopy(d["overrides"])
 
     def describe(self) -> list[dict]:

@@ -13,6 +13,7 @@ def enc(x):
 def without_researchers(d: dict, cfg) -> dict:
     """A save as it looked before spec researchers: researchers merged back into knowledge workers,
     no research work good, no per-region 2026 research share, no researcher indicators."""
+    del d["levers"]["global"]["income_tax"]["researchers"]
     st = d["state"]
     kw, res = 1, cfg.NP - 1
     assert cfg.pop_types[kw] == "knowledge_workers" and cfg.pop_types[res] == "researchers"

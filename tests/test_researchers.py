@@ -95,3 +95,19 @@ def test_saves_before_researchers_load(cfg):
     assert np.isfinite(b.series("unemployment_rate")).all()
     assert len(b.history["wage.research_work"]) == len(b.history["gdp"])
     assert abs(b.series("money_check")[-1]) < 1e-6 * b.series("gdp").max()
+
+
+def test_older_save_without_households_or_researchers(cfg):
+    a = World(cfg)
+    a.step()
+    d = without_researchers(to_dict(a), cfg)
+    for field in ("age", "lfp", "part", "demo", "pop_peak", "inc_pp_s", "spread",
+                  "rd_split", "bill_s", "bill0", "rd_budget0", "fin_last", "prov_pp", "pub_pp0"):
+        del d["state"][field]
+    taxes = d["levers"]["global"]["income_tax"]
+    taxes["knowledge_workers"] = 0.35
+    b = from_dict(d, cfg)
+    b.step()
+    assert np.allclose(b.age.sum(2), b.N)
+    assert b.levers.global_values["income_tax"]["knowledge_workers"] == 0.35
+    assert b.levers.global_values["income_tax"]["researchers"] == cfg.lever_defs["income_tax"]["default"]["researchers"]

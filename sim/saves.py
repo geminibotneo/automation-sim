@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import gzip
 import json
+import tempfile
 from collections import defaultdict
 from pathlib import Path
 
@@ -73,9 +74,7 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     from .levers import Levers
     w.levers = Levers(cfg)
     w.levers.load_dict(d["levers"])
-    w.fin_last = np.ones((cfg.R, cfg.G))   # defaults for saves made before the machines-shortage fix
     w.provisional = False
-    w.prov_pp = np.zeros((cfg.R, cfg.G))   # saves from before public services were delivered keep the old budget rule
     w.pub_share0 = None
     w.cpi0 = None
     w.pub_pp0 = None
@@ -85,14 +84,26 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.rd_units0 = None                     # saves made before spec researchers: research units count from loading
     for k, v in d["state"].items():
         setattr(w, k, _dec(v))
+    # Create missing goods arrays at the saved width before adding any new goods.
+    if not hasattr(w, "fin_last"):
+        w.fin_last = np.ones_like(w.preg)
+    if not hasattr(w, "prov_pp"):
+        w.prov_pp = np.zeros_like(w.preg)
     _upgrade_worker_pops(w, cfg)
-    _upgrade_researchers(w, cfg)
     _upgrade_regional_tech(w, cfg)
     _upgrade_people(w, cfg)
+    _upgrade_researchers(w, cfg)
     _upgrade_households(w, cfg)
     w.rng = np.random.default_rng(w.seed)
     w._fired = {tuple(k) for k in d["fired"]}
     w.history = defaultdict(list, {RENAMED.get(k, k): [np.array(row) for row in v] for k, v in d["history"].items()})
+    # Early regional-tech saves appended a vector for the world value of agent output.
+    for tick, row in enumerate(w.history.get("agent_output_per_week", [])):
+        if len(row) > cfg.R + 1:
+            regional = row[:cfg.R]
+            deployed = w.history["agents_deployed"][tick][:cfg.R]
+            world = np.average(regional, weights=deployed) if deployed.sum() > 0 else regional.mean()
+            w.history["agent_output_per_week"][tick] = np.append(regional, world)
     _upgrade_real_terms(w, cfg)
     if not hasattr(w, "fiscal_active") or not w.fiscal_active:
         fiscal.initialize(w)
@@ -159,8 +170,10 @@ def _upgrade_researchers(w: World, cfg: Config) -> None:
 
         for k in ("N", "emp", "M_pop", "inc_s", "age"):
             setattr(w, k, carve(getattr(w, k)))
-        for k in ("wellbeing", "inc_pp_s", "part"):
+        for k in ("wellbeing", "part"):
             setattr(w, k, copy_col(getattr(w, k), ks))
+        if hasattr(w, "inc_pp_s"):
+            w.inc_pp_s = copy_col(w.inc_pp_s, ks)
         w.sigma = np.concatenate([w.sigma, np.ones((cfg.R, 1))], 1)   # no production line uses research
         w.wage0 = copy_col(w.wage0, j_sup) if w.wage0 is not None else None
         w.auto_share_prev = np.zeros((cfg.R, cfg.NW))
@@ -247,8 +260,14 @@ def _upgrade_real_terms(w: World, cfg: Config) -> None:
 def save(w: World, path: str | Path) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    with gzip.open(path, "wt") as f:
-        json.dump(to_dict(w), f)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as tmp:
+        temp_path = Path(tmp.name)
+    try:
+        with gzip.open(temp_path, "wt") as f:
+            json.dump(to_dict(w), f)
+        temp_path.replace(path)
+    finally:
+        temp_path.unlink(missing_ok=True)
     return path
 
 

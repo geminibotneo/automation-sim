@@ -295,7 +295,12 @@ def test_saves_before_agents_stay_put_load(cfg):
         a.step()
     d = to_dict(a)
     del d["state"]["dep_prev"]
+    output = d["history"]["agent_output_per_week"][0]
+    regional = output[:cfg.R]
+    deployed = d["history"]["agents_deployed"][0][:cfg.R]
+    output[cfg.R:] = [0.0] * cfg.R
     b = from_dict(d, cfg)
+    assert np.allclose(b.history["agent_output_per_week"][0], regional + [np.average(regional, weights=deployed)])
     assert b.dep_prev is None
     for _ in range(5):
         b.step()
@@ -464,6 +469,24 @@ def test_saves_before_people_load(cfg):
         b.step()
     assert b.series("population")[-1] > 0
     build(b)
+
+
+def test_failed_save_preserves_previous_file(cfg, tmp_path, monkeypatch):
+    from sim import saves
+    w = World(cfg)
+    path = saves.save(w, tmp_path / "game.json.gz")
+    previous = path.read_bytes()
+    w.step()
+
+    def fail_mid_write(data, stream):
+        stream.write("{")
+        raise OSError("write failed")
+
+    monkeypatch.setattr(saves.json, "dump", fail_mid_write)
+    with pytest.raises(OSError, match="write failed"):
+        saves.save(w, path)
+    assert path.read_bytes() == previous
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_save_to_file_roundtrip(cfg, tmp_path):
