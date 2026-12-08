@@ -27,11 +27,15 @@ Runaway growth is acceptable ("we are modelling a singularity"); if it gets out 
     research budget = max( 2026 budget × Σ_track base share × (bill / 2026 bill),   6% × investment )
     ```
 
+    *Since [spec researchers](researchers.md): the floor is each region's own 2026 share of investment, which follows R&D data (share of GDP) instead of a world 6%.*
+
     kept between **1% and 30%** of investment; the rest goes to buildings and robots. So owners always put at least the 2026 share of their investment into research (it grows with their profits), and more when the costs research could cut grow faster than that.
 
 3. **Which research.** Each track gets `base share × (bill / 2026 bill)`, normalized. The base shares are 40/30/30, so 2026 is unchanged.
 
 4. **Government research** ([`rd_funding`](../playing/levers.md#rd_funding)) is added to its own region's research and split the same way.
+
+    *Since [spec researchers](researchers.md): research buys research work (researchers or agents) and knowledge work for support staff, not only knowledge work; the government's share is part of each region's 2026 R&D total.*
 
 5. **Regional technology.** Each region has its own level `T` per track, all starting at 1 in 2026:
 
@@ -50,7 +54,7 @@ Knowledge workers work only in their own region, and their output per worker dif
 
 ### Data and parameters
 - `data/tech.yaml`: `spillover_per_year: 0.2`; the track `rd_share` values are the base shares.
-- `data/params.yaml`: `investment.rd_share: 0.06` (the 2026 share and the floor), `rd_min: 0.01`, `rd_max: 0.30`, `rd_bill_smoothing: 0.05` (owners' view of the bills follows them over about 20 weeks).
+- `data/params.yaml`: `investment.rd_share: 0.06` (the 2026 share and the floor; since [spec researchers](researchers.md) only for old saves, the 2026 share follows `rd_gdp_share`), `rd_min: 0.01`, `rd_max: 0.30`, `rd_bill_smoothing: 0.05` (owners' view of the bills follows them over about 20 weeks).
 
 ### Indicators, API, dashboard
 - `tech.*`, `capability.agents`, `capability.robots`: per region; the world value is the frontier.
@@ -61,11 +65,11 @@ Knowledge workers work only in their own region, and their output per worker dif
 Saves with one world level per track copy it to every region on load.
 
 ## Done when
-- **2026 starts as before:** research is 6% of investment and split 40/30/30 in every region.
+- **2026 starts as before:** research is 6% of investment and split 40/30/30 in every region (since [spec researchers](researchers.md): each region's own 2026 share, split 40/30/30).
 - **The leader's pace:** agents can do 96% of knowledge work in the leading region between 2031 and 2036.
 - **Research follows costs (test):** raising Europe's `minimum_wage` to 0.9 raises the robot track's share of Europe's research within two years.
 - **Spillover (test):** a region that does no research closes about 20% of its gap to the frontier in a year.
-- **Floor (test):** research never falls below 6% of investment.
+- **Floor (test):** research never falls below 6% of investment (since [spec researchers](researchers.md): the region's own 2026 share).
 
 ## Decided in review
 - **Rule for the budget size:** the floor (above) beat "budget grows with √bills × √investment", which was worse on every count. In the default game the floor always binds, so the bills decide only the split; policies that raise costs (high minimum wages) can lift research above 6%.

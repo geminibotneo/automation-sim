@@ -10,6 +10,8 @@ from sim import Config, World
 from sim.saves import RENAMED, from_dict, to_dict
 from sim.world import _logistic_phi, retraining
 
+from old_saves import without_researchers
+
 DATA = Path(__file__).resolve().parent.parent / "data"
 
 
@@ -59,7 +61,7 @@ def three_pops(tmp_path_factory):
 def test_a_third_pop_is_data_only(three_pops):
     w = three_pops
     c = w.cfg
-    assert c.pop_types == ["capitalists", "knowledge_workers", "manual_workers", "testers"]
+    assert c.pop_types == ["capitalists", "knowledge_workers", "manual_workers", "researchers", "testers"]
     j = c.works.index("test_work")
     assert abs(w.series("money_check")[-1]) < 1e-6 * w.series("gdp").max()
     assert np.isfinite(w.series("workers.testers")).all() and w.series("workers.testers")[-1] > 0
@@ -113,17 +115,18 @@ def test_saves_before_worker_pops_load(cfg):
     a = World(cfg)
     for _ in range(10):
         a.step()
-    d = to_dict(a)
+    d = without_researchers(to_dict(a), cfg)
     st = d["state"]
     sig, w0 = np.array(st.pop("sigma")["__nd__"]), np.array(st.pop("wage0")["__nd__"])
     enc = lambda x: {"__nd__": x.tolist(), "dtype": "float64"}
+    assert sig.shape[1] == 2
     st.update(sigma_k=enc(sig[:, 0]), sigma_m=enc(sig[:, 1]), wage0_k=enc(w0[:, 0]), wage0_m=enc(w0[:, 1]))
     st["dep_prev"] = enc(np.array(st["dep_prev"]["__nd__"])[:, :, 0])
     st["auto_share_prev"] = enc(np.zeros((cfg.R, 2)))
     old = {v: k for k, v in RENAMED.items()}
     d["history"] = {old.get(k, k): v for k, v in d["history"].items() if not k.startswith("capability.") or k in old}
     b = from_dict(d, cfg)
-    assert np.allclose(b.sigma, sig) and np.allclose(b.wage0, w0) and b.dep_prev.ndim == 3
+    assert np.allclose(b.sigma[:, :2], sig) and np.allclose(b.wage0[:, :2], w0) and b.dep_prev.ndim == 3
     assert "wage.knowledge_work" in b.history and "wage_knowledge" not in b.history
     for _ in range(5):
         b.step()

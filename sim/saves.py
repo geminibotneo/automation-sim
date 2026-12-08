@@ -25,7 +25,7 @@ STATE_ATTRS = [
     "rd_split", "bill_s", "bill0", "rd_budget0", "dep_prev", "inc_pp_s", "spread",
     "age", "lfp", "part", "demo", "pop_peak",
     "fiscal_active", "bonds", "legacy_debt", "interest_arrears", "reserve_loans", "cb_money",
-    "auto_share_prev", "prod_last",
+    "auto_share_prev", "prod_last", "rd_share0", "rd_res_share", "rd_units0",
 ]
 
 
@@ -82,9 +82,11 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.dep_prev = None                      # saves from before agents stayed put: agents placed afresh once
     w.auto_share_prev = np.zeros((cfg.R, cfg.NW))  # saves made before spec automation-throughput
     w.prod_last = np.ones((cfg.R, cfg.L))
+    w.rd_units0 = None                     # saves made before spec researchers: research units count from loading
     for k, v in d["state"].items():
         setattr(w, k, _dec(v))
     _upgrade_worker_pops(w, cfg)
+    _upgrade_researchers(w, cfg)
     _upgrade_regional_tech(w, cfg)
     _upgrade_people(w, cfg)
     _upgrade_households(w, cfg)
@@ -126,6 +128,58 @@ def _upgrade_worker_pops(w: World, cfg: Config) -> None:
         w.dep_prev = np.asarray(w.dep_prev)[:, :, None]
     if hasattr(w, "auto_share_prev") and np.shape(w.auto_share_prev) != (cfg.R, cfg.NW):
         w.auto_share_prev = np.zeros((cfg.R, cfg.NW))
+
+
+def _upgrade_researchers(w: World, cfg: Config) -> None:
+    """Saves made before spec researchers have no researchers, no research work, and one world 2026
+    research share of investment. Researchers are taken out of the pop that sells the support work
+    (knowledge workers) by the 2026 shares: people, jobs, savings and income; the research work good
+    starts at that pop's prices. The 2026 research share and its split come from a fresh calibration."""
+    if np.shape(w.N)[1] == cfg.NP and hasattr(w, "rd_share0"):
+        return
+    fresh = World(cfg, warmup=False)
+    if np.shape(w.N)[1] < cfg.NP:
+        assert np.shape(w.N)[1] == cfg.NP - 1 and cfg.worker_pops[-1] == "researchers", "only researchers can be added"
+        ks = int(cfg.WI[cfg.rd_support])                   # pop index of the support work's pop
+        j_new, j_sup = cfg.NW - 1, cfg.rd_support
+        sh = cfg.worker_share
+        f = sh[:, j_new] / np.maximum(sh[:, j_new] + sh[:, j_sup], 1e-300)          # (R,)
+
+        def carve(a):                                      # extensive: people, money
+            a = np.asarray(a, float)
+            fr = f.reshape((-1,) + (1,) * (a.ndim - 2))
+            new = a[:, ks] * fr
+            a = a.copy()
+            a[:, ks] = a[:, ks] * (1 - fr)
+            return np.concatenate([a, new[:, None]], 1)
+
+        def copy_col(a, col):                              # intensive: shares, per person, per unit
+            a = np.asarray(a, float)
+            return np.concatenate([a, a[:, col][:, None]], 1)
+
+        for k in ("N", "emp", "M_pop", "inc_s", "age"):
+            setattr(w, k, carve(getattr(w, k)))
+        for k in ("wellbeing", "inc_pp_s", "part"):
+            setattr(w, k, copy_col(getattr(w, k), ks))
+        w.sigma = np.concatenate([w.sigma, np.ones((cfg.R, 1))], 1)   # no production line uses research
+        w.wage0 = copy_col(w.wage0, j_sup) if w.wage0 is not None else None
+        w.auto_share_prev = np.zeros((cfg.R, cfg.NW))
+        if w.dep_prev is not None:
+            w.dep_prev = np.concatenate([w.dep_prev, np.zeros(w.dep_prev.shape[:2] + (1,))], 2)
+        g_sup = cfg.WG[j_sup]
+        if np.shape(w.preg)[1] == cfg.G - 1:
+            w.pg = np.append(w.pg, 1.0)
+            w.preg = copy_col(w.preg, g_sup)
+            w.sur = copy_col(w.sur, g_sup)
+            for k in ("sell_last", "fill_last", "fin_last"):
+                setattr(w, k, copy_col(getattr(w, k), g_sup))
+            for k in ("prov_pp", "pub_pp0"):
+                if getattr(w, k, None) is not None:
+                    setattr(w, k, np.concatenate([getattr(w, k), np.zeros((cfg.R, 1))], 1))
+    w.rd_share0 = fresh.rd_share0
+    w.rd_res_share = fresh.rd_res_share
+    if w.rd_budget0 is not None:                           # owners' 2026 research budget, at the regions' own 2026 shares
+        w.rd_budget0 = w.rd_budget0 / cfg.params["investment"]["rd_share"] * w.rd_share0
 
 
 def _upgrade_regional_tech(w: World, cfg: Config) -> None:

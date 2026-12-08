@@ -34,7 +34,7 @@ workers:
   knowledge_workers:
     work: knowledge_work
     kind: mental
-    share: [0.38, 0.33, 0.20, 0.08, 0.15, 0.06, 0.15]
+    share: [0.370, 0.321, 0.196, 0.0797, 0.1492, 0.0598, 0.1485]   # 2026 knowledge workers minus researchers
     output_per_worker: [1900, 1350, 650, 180, 420, 140, 650]
     difficulty: 1.0
     retrain_in: 0.003
@@ -45,6 +45,15 @@ workers:
     output_per_worker: [850, 650, 300, 70, 190, 55, 260]
     difficulty: 1.0
     retrain_in: 0.02
+  researchers:                     # spec researchers: carved out of knowledge workers
+    work: research_work
+    kind: mental
+    # UNESCO / OECD researchers per 1,000 employed, rounded (NA ~10, EU ~9, EA ~4, SA ~0.3,
+    # LatAm ~0.8, Africa ~0.2, MENA ~1.5); taken out of knowledge_workers' share
+    share: [0.010, 0.009, 0.004, 0.0003, 0.0008, 0.0002, 0.0015]
+    output_per_worker: [2470, 1755, 845, 234, 546, 182, 845]   # 1.3x knowledge workers
+    difficulty: 0.45               # agents can do research earlier than office work: ~26% of it in 2026, 96% ~3 years before office work (tuned)
+    retrain_in: 0.0005             # the hardest work to enter
 
 # The living standard (needs per person) scales with this pop's output per worker / 850.
 living_standard_pop: manual_workers

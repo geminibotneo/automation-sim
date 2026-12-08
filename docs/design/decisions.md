@@ -2,6 +2,12 @@
 
 Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them; headings name the spec as it is now called.
 
+## Researchers (spec [researchers](../specs/researchers.md), 2026-12-08)
+51. **Researchers are their own pop, selling research work.** With all white-collar work as one, the game couldn't show that cheap intelligence means much more research, nor what happens to today's researchers.
+52. **2026 research spending comes from R&D data (share of GDP), not from researchers' wages.** Researchers' wages ÷ 0.7 gave half of real R&D in rich regions and a third to a sixth elsewhere, because R&D also pays technicians, staff and equipment; in four regions the government's 2% of revenue alone cost more than all their researchers. Now researchers and research agents are paid first and the rest of the work spending buys knowledge work (support staff), in each region's 2026 proportion.
+53. **Research difficulty 0.45, not 0.6.** At 0.6 agents reached 96% of research only two years before office work. Four years would need agents doing about 45% of research in 2026, which isn't plausible with one capability curve for all work; 0.45 gives 26% in 2026 and three years' lead. Per-work curve steepness or jagged skills could separate them further ([open question 13](open-questions.md)).
+54. **The run report may be 330 KB** instead of 300 KB: each new worker pop adds about eight indicators.
+
 ## Worker pops (spec [worker-pops](../specs/worker-pops.md), 2026-12-08)
 45. **Worker pops are a list in `data/pops.yaml`, each selling one kind of work.** The code had every labor formula written twice, once for knowledge and once for manual work; researchers (and later other occupations) would have meant a third copy of each. The refactor plays exactly as before.
 46. **Mental or physical decides which machines can do a kind of work**: agents from anywhere for mental work, robots in the region for physical work. A robot is conceptually an agent with a body; that idea is an [open question](open-questions.md), not modelled.

@@ -212,10 +212,11 @@ def test_poor_regions_dont_swing(baseline):
 
 # ---------------------------------------------------------------- spec research
 def test_research_starts_as_today(baseline):
-    """2026: every region spends 6% of its investment on research, split 40/30/30."""
+    """2026: each region spends its own 2026 share of investment on research (from R&D data,
+    spec researchers), split 40/30/30."""
     w = baseline
-    for r in w.cfg.regions:
-        assert abs(w.series("research_share", r)[0] - 0.06) < 0.002, r
+    for i, r in enumerate(w.cfg.regions):
+        assert abs(w.series("research_share", r)[0] - w.rd_share0[i]) < 0.002, r
         for k, share in (("agent", 0.4), ("robot", 0.3), ("production", 0.3)):
             assert abs(w.series(f"research_split.{k}", r)[0] - share) < 0.01, (r, k)
 
@@ -256,11 +257,12 @@ def test_spillover_closes_a_fifth_of_the_gap_a_year(cfg):
 
 
 def test_research_grows_with_profits(baseline):
-    """Spec research: owners never put less than the 2026 share (6%) of their investment into research."""
+    """Spec research: owners never put less than their 2026 share of investment into research
+    (each region's own share since spec researchers)."""
     w = baseline
-    for r in w.cfg.regions + [None]:
+    for i, r in enumerate(w.cfg.regions):
         share = w.series("research_share", r)
-        assert share.min() > 0.06 - 1e-6, r
+        assert share.min() > w.rd_share0[i] - 1e-6, r
 
 
 # ---------------------------------------------------------------- agents stay put (fix)
@@ -529,7 +531,7 @@ def test_hardship_deaths_total_adds_up(baseline):
     assert np.allclose(total, np.cumsum(rate, 0) * wk, rtol=1e-9, atol=1e-9)
     pop0 = np.array(w.history["population"][0])
     assert np.allclose(np.array(w.history["hardship_deaths_share"][-1]), total[-1] / pop0)
-    assert 300 < total[-1][-1] < 600          # about 415 million in the default game (spec population)
+    assert 200 < total[-1][-1] < 600          # about 255 million in the default game (342 before spec researchers)
     assert any(e["id"] == "hardship_deaths" and e["region"] is None for e in w.events)
 
 
@@ -626,7 +628,8 @@ def test_agent_tax_competes_by_work_region(cfg):
         b.step()
     # Taxed region loses deployed agents to untaxed regions, collects agent tax, and money_check stays ~0
     assert b.last["lab"]["agents_dep"][na] < a.last["lab"]["agents_dep"][na]
-    assert b.last["lab"]["agents_dep"][eu] > a.last["lab"]["agents_dep"][eu]
+    others = np.arange(cfg.R) != na                    # they go to other regions (since spec researchers not
+    assert b.last["lab"]["agents_dep"][others].sum() > a.last["lab"]["agents_dep"][others].sum()   # always Europe)
     assert b.last["lab"]["agent_tax_work"][na] > 0
     assert (b.last["lab"]["agent_tax_work"][np.arange(cfg.R) != na] == 0).all()
     assert np.abs(b.series("money_check")).max() < 1e-9 * b.money0
@@ -658,9 +661,10 @@ def test_phased_funded_policy_works(cfg, baseline):
         w.step()
     assert w.series("cpi").max() < 3.0
     # Under Spec government's 15% GDP borrowing ceiling + Spec automation-throughput (1.5x upstream), poorer regions pay ~91%
-    # of requested UBI (~186 M deaths vs. ~347 M default baseline, well under 60% of baseline).
-    assert w.latest("hardship_deaths_total") < 200.0
-    assert w.latest("hardship_deaths_total") < 0.6 * baseline.latest("hardship_deaths_total")
+    # of requested UBI. Since spec researchers: ~205 M deaths vs. ~255 M in the default baseline (before: ~186 M vs. ~342 M;
+    # the baseline improved more than the policy run).
+    assert w.latest("hardship_deaths_total") < 225.0
+    assert w.latest("hardship_deaths_total") < 0.9 * baseline.latest("hardship_deaths_total")
     assert w.latest("life_expectancy") > 69.0
     assert np.abs(w.series("money_check")).max() < 1e-9 * w.money0
 

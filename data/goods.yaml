@@ -64,3 +64,6 @@ goods:
   - id: manual_work
     kind: labor
     scope: regional
+  - id: research_work      # spec researchers
+    kind: labor
+    scope: regional

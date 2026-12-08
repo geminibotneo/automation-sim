@@ -168,6 +168,9 @@ class World:
         self.inc_pp_s = np.zeros((R, NP, 2))
         self.spread = np.full(R, 0.4)
         self.rd_budget0 = None          # owners' research budget in 2026
+        self.rd_share0 = np.full(R, c.params["investment"]["rd_share"])   # owners' 2026 research share of investment (set by calibration)
+        self.rd_units0 = None           # each region's 2026 research units (spec researchers)
+        self.rd_res_share = np.ones(R)  # share of research's work spending that buys research work (set by calibration)
         self.mrel0 = None
         self.mix0 = None
         self.roi0 = None
@@ -421,6 +424,16 @@ class World:
         self.spread = (lo + hi) / 2
 
     # ---------------------------------------------------------------- markets
+    def _rd_work(self, credits, prices):
+        """Work research buys (units, R x NW) with `credits` (R,): research work for the 2026 share
+        that paid researchers and research agents, support work for the rest (spec researchers)."""
+        c = self.cfg
+        s = self.rd_res_share
+        rd_w = np.zeros((c.R, c.NW))
+        rd_w[:, c.rd_work] = credits * s / prices[:, c.WG[c.rd_work]]
+        rd_w[:, c.rd_support] += credits * (1 - s) / prices[:, c.WG[c.rd_support]]
+        return rd_w
+
     def _labor(self, Q, A, rd_w, pb, pol):
         """Who does the work (spec worker-pops). rd_w (R, NW): work research buys.
         Mental work: agents from any region, then local humans. Physical work: robots in the
@@ -619,14 +632,22 @@ class World:
             f = q.sum(1)
             f[:, c.gi["services"]] += 0.6 * pub
             f[:, c.gi["health_care"]] += 0.4 * pub
-            rd = invest * P["investment"]["rd_share"] + pol["rd_funding"] * rev
-            rest = invest * (1 - P["investment"]["rd_share"])
+            # 2026 research spending is R&D data as a share of GDP (spec researchers). Its work part
+            # pays the research work done by researchers and agents first; the rest buys support
+            # work (technicians, staff). Owners pay what the government doesn't.
+            kshare = P["investment"]["rd_work_share"]
+            gdp = q.sum((1, 2)) + pub + invest + rd_g
+            res_work = H[:, c.rd_work] + Mw[:, c.rd_work]
+            rd = np.maximum(c.rd_gdp_share * gdp, res_work / kshare)
+            ip = P["investment"]
+            self.rd_share0 = np.clip((rd - rd_g) / np.maximum(invest, 1e-12), ip["rd_min"], ip["rd_max"])
+            rd = rd_g + self.rd_share0 * invest
+            self.rd_res_share = np.minimum(res_work / np.maximum(rd * kshare, 1e-12), 1.0)
+            rest = invest * (1 - self.rd_share0)
             rob_rep = self.robots * c.tech["robots"]["retire_rate"] * self.body_cost * K
             f[:, grb] += rob_rep
             f[:, gcp] += np.maximum(rest - rob_rep, 0)
-            kshare = P["investment"]["rd_work_share"]
-            rd_w = np.zeros((R, NW))
-            rd_w[:, c.rd_work] = rd * kshare
+            rd_w = self._rd_work(rd * kshare, pb)
             f[:, gc] += rd * (1 - kshare)
             # upkeep of automated pops
             f[:, gc] += (self.agents * self.ca + self.robots * self.cr) * K
@@ -663,7 +684,8 @@ class World:
             dem_g = dem[:, c.is_global].sum(1)
             lam = np.clip(lam * np.clip((dem_g / np.maximum(prod_g, 1e-9)) ** 0.3, 0.9, 1.1), 0.05, 20)
             target = np.maximum(H + Mw - rd_w, 1e-6)
-            rw = np.clip(np.sqrt(target / np.maximum(D_lines, 1e-9)), 0.8, 1.25)
+            # works no production line uses (research) have nothing to scale
+            rw = np.where(D_lines > 0, np.clip(np.sqrt(target / np.maximum(D_lines, 1e-9)), 0.8, 1.25), 1.0)
             self.sigma = np.clip(self.sigma * rw, 0.2, 5)
             nonlab_cost = (x[:, :, None] * A * (~c.is_labor)).sum((1, 2))
             upkeep = (self.agents * (self.ca + self.ea) + self.robots * (self.cr + self.er + self.mr)) * K
@@ -749,6 +771,7 @@ class World:
             if self.rd0 is None:        # the 2026 leader advances at the old world speed
                 lead = int(np.argmax(self.rd_units_last.sum(1)))
                 self.rd0 = self.rd_units_last[lead].copy()
+                self.rd_units0 = self.rd_units_last.sum(1).copy()
             spill = 1 - (1 - c.tech["spillover_per_year"]) ** (1 / 52)
             for j, (k, t) in enumerate(c.tech["tracks"].items()):
                 T = self.T[k]
@@ -816,15 +839,15 @@ class World:
         base = self._rd_base()
         if self.pub_share0 is not None and self.bill_s is not None:
             if self.rd_budget0 is None:         # 2026 frame: today's budget and split
-                self.rd_budget0 = invest * ip["rd_share"]
+                self.rd_budget0 = invest * self.rd_share0
                 self.bill0 = self.bill_s.copy()
             pull = base[None, :] * self.bill_s / np.maximum(self.bill0, 1e-12)
             # ... and at least the 2026 share of investment, so it also grows with profits (spec research)
-            rd_cap = np.maximum(self.rd_budget0 * pull.sum(1), ip["rd_share"] * invest)
+            rd_cap = np.maximum(self.rd_budget0 * pull.sum(1), self.rd_share0 * invest)
             rd_cap = np.clip(rd_cap, ip["rd_min"] * invest, ip["rd_max"] * invest)
             self.rd_split = pull / np.maximum(pull.sum(1, keepdims=True), 1e-12)
         else:
-            rd_cap = invest * ip["rd_share"]
+            rd_cap = invest * self.rd_share0
         rest = invest - rd_cap
         cp_val = np.zeros((R, c.B))
         rb_val = np.zeros(R)
@@ -905,9 +928,7 @@ class World:
         for attempt in range(max_trials):
             rd_gov = rd_requested * scale
             rd_val = rd_cap + rd_gov
-            rdk_units = rd_val * kshare / self.preg[:, c.WG[c.rd_work]]   # work research buys
-            rd_w = np.zeros((R, NW))
-            rd_w[:, c.rd_work] = rdk_units
+            rd_w = self._rd_work(rd_val * kshare, self.preg)       # work research buys (units)
             q_rd = np.zeros((R, G))
             q_rd[:, gc] = rd_val * (1 - kshare) / pb[:, gc]
             q_pub = q_pub_requested * scale[:, None]
@@ -960,7 +981,7 @@ class World:
             cons = np.stack([spend_goods(qc[:, k]) for k in range(NP)], 1)
             inv_spent_cp = q_inv[:, gcp] * F[:, gcp] * pb[:, gcp]
             inv_spent_rb = q_inv[:, grb] * F[:, grb] * pb[:, grb]
-            rd_k_spent = rdk_units * fw[:, c.rd_work] * wage[:, c.rd_work]
+            rd_k_spent = (rd_w * fw * wage).sum(1)
             rd_c_spent = q_rd[:, gc] * F[:, gc] * pb[:, gc]
             rd_spent = rd_k_spent + rd_c_spent
             cap_share_rd = np.where(rd_val > 0, rd_cap / np.maximum(rd_val, 1e-12), 0)
@@ -1022,7 +1043,7 @@ class World:
         emp_workers = (lab["emp"] / (c.prod_w * K)).sum(1)
         self.avg_wage = np.where(emp_workers > 0, gross.sum(1) / np.maximum(emp_workers * K, 1e-12), self.avg_wage)
         # R&D units (for next tick's tech progress)
-        rd_units = rdk_units * fw[:, c.rd_work] + q_rd[:, gc] * F[:, gc]
+        rd_units = (rd_w * fw).sum(1) + q_rd[:, gc] * F[:, gc]
         self.rd_units_last = rd_units[:, None] * self.rd_split
         # bills research could cut, at planned output (smoothed)
         bill = np.stack([(lab_plan["D_lines"] * wage)[:, c.mental].sum(1), (lab_plan["D_lines"] * wage)[:, ~c.mental].sum(1),
@@ -1119,7 +1140,7 @@ class World:
             new_rob = (rb_val / pb[:, grb] * F[:, grb]) / (self.body_cost * K)
             self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
         # 10 indicators and events -------------------------------------------
-        self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rdk_units", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "trade_q", "trade_p", "trade_sur", "op",
+        self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rd_w", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "trade_q", "trade_p", "trade_sur", "op",
                                                                      "qc", "qprov", "tiers", "demo_out", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross", "tax_w", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
         if self.tick >= 0:
             self._record(locals())
@@ -1182,7 +1203,7 @@ class World:
         # so final goods actually delivered, counted in units, are GDP at 2026 prices.
         F, nonlab = v["F"], ~c.is_labor
         real_cons = (v["qc"].sum(1) * F)[:, nonlab].sum(1)
-        real_other = ((v["q_pub"] + v["q_inv"] + v["q_rd"]) * F)[:, nonlab].sum(1) + v["rdk_units"] * v["lab"]["f"][:, c.rd_work]
+        real_other = ((v["q_pub"] + v["q_inv"] + v["q_rd"]) * F)[:, nonlab].sum(1) + (v["rd_w"] * v["lab"]["f"]).sum(1)
         put("real_gdp", real_cons + real_other)
         put("real_consumption", real_cons)
         wage = self.preg[:, c.WG]            # this week's wages after the update (next week's prices)
@@ -1317,6 +1338,8 @@ class World:
         inv, rdc = np.maximum(v["invest"], 0), v["rd_cap"]
         put("research_share", rdc / np.maximum(inv, 1e-12), rdc.sum() / max(inv.sum(), 1e-12))
         units = self.rd_units_last
+        u, u0 = units.sum(1), self.rd_units0 if self.rd_units0 is not None else units.sum(1)
+        put("research_units", u / np.maximum(u0, 1e-12), u.sum() / max(u0.sum(), 1e-12))   # spec researchers
         for j, k in enumerate(self.T):
             put(f"research_split.{k}", self.rd_split[:, j], units[:, j].sum() / max(units.sum(), 1e-12))
         b0 = self.bill0 if self.bill0 is not None else self.bill_s

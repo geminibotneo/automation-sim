@@ -194,10 +194,10 @@ def checks(w: World) -> list[dict]:
         ip = c.params["investment"]
         rs = np.array(h["research_share"], float)[1:, : c.R] if n > 1 else np.array(h["research_share"], float)[:, : c.R]
         lo, hi = float(rs.min()), float(rs.max())
-        ok = lo >= ip["rd_share"] - 1e-6 and hi <= ip["rd_max"] + 1e-6
+        ok = lo >= ip["rd_min"] - 1e-6 and hi <= ip["rd_max"] + 1e-6   # 2026 shares differ by region (spec researchers)
         out.append({"check": "research within its limits", "status": "pass" if ok else "flag",
                     "detail": f"research as a share of owners' investment, all regions and weeks: {lo:.4f} to "
-                              f"{hi:.4f}; expected between {ip['rd_share']} and {ip['rd_max']}"})
+                              f"{hi:.4f}; expected between {ip['rd_min']} and {ip['rd_max']}"})
     return out
 
 

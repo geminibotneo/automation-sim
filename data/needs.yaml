@@ -27,6 +27,7 @@ luxury:
 class_multiplier:
   capitalists: 3.0
   knowledge_workers: 1.0
+  researchers: 1.0
   manual_workers: 1.0
 
 # Wellbeing weights for tier fulfilment.

@@ -55,7 +55,7 @@ Menu: **Download report** (Markdown) and **Download data** (JSON), at any time; 
 - The report builds before the first week, after one week and after a full game (tests).
 - Every indicator the game records appears in both files with every week (test).
 - The automatic checks pass on the baseline and fail on a game where money was deliberately removed (test).
-- The yearly Markdown report of a full baseline game is under 300 KB, with one row per year plus the last week (test).
+- The yearly Markdown report of a full baseline game is under 330 KB (300 KB until [spec researchers](researchers.md) added a third worker pop), with one row per year plus the last week (test).
 - The menu items download the files; the API page lists the routes (the existing docs test); the wiki builds.
 
 ## Decided in review

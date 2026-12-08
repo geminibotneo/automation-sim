@@ -50,7 +50,7 @@ def test_yearly_report_is_small_enough_for_a_chatbot(full):
     assert years[:-1] == list(range(2026, years[-2] + 1))     # one row per year ...
     assert rep["history"]["weeks"][-1] == len(full.history["gdp"]) - 1   # ... plus the last week
     size = len(report.to_markdown(rep).encode())
-    assert size < 300_000, size
+    assert size < 330_000, size     # 300 KB until spec researchers added a third worker pop
 
 
 def test_resolutions(full):

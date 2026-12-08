@@ -133,6 +133,8 @@ class Config:
         self.savings = np.array([0.0] + [sav[p] for p in self.worker_pops], float)
         inv = self.params["investment"]
         self.rd_work = self.works.index(inv["rd_work"])          # the work research buys
+        self.rd_support = self.works.index(inv["rd_support_work"])   # the support work it buys (spec researchers)
+        self.rd_gdp_share = np.array(inv["rd_gdp_share"], float)   # 2026 R&D spending / GDP, per region
         self._check_pop_keys(n)
 
     def _load_workers(self, raw):

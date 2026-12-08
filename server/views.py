@@ -117,7 +117,11 @@ def overview(w: World, region: str | None = None) -> dict:
     behind = {k: r(v.max() - v.min()) for k, v in w.T.items()}
     split = w.rd_split.mean(0) if world else w.rd_split[i]
     research = {"split": {k: r(split[j]) for j, k in enumerate(w.T)},
-                "share_of_investment": r(h["research_share"][-1][i]) if "research_share" in h else None}
+                "share_of_investment": r(h["research_share"][-1][i]) if "research_share" in h else None,
+                # spec researchers: research done against 2026, and the share of research work agents do
+                "units": r(h["research_units"][-1][i]) if h.get("research_units") else None,
+                "by_agents": r(h[f"machine_share.{w.cfg.works[w.cfg.rd_work]}"][-1][i])
+                if h.get(f"machine_share.{w.cfg.works[w.cfg.rd_work]}") else None}
     where = "the world" if region is None else w.cfg.region_names[i]
     m = metrics
     summary = (f"{w.date.isoformat()} in {where}: {m['agents']['value']:.4g}M agents and "

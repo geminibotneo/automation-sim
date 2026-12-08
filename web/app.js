@@ -74,8 +74,10 @@ function techSection(level, frontier, research, gap) {
   const cols = { agent: 'var(--agent)', robot: 'var(--robot)', production: '#7fb2ff' };
   const bar = sp ? hbar('Research goes to', Object.keys(names).map(k => ({ v: sp[k], c: cols[k], t: names[k].replace(' tech', '') + ' ' + pct(sp[k]) })), 1,
     research.share_of_investment != null ? pct(research.share_of_investment) + ' of investment' : '') : '';
+  const done = research && research.units != null ? `<div class="tiles">${tile('Research done', f2(research.units) + '× <small>2026</small>', null, null)}${
+    research.by_agents != null ? tile('Research done by agents', pct(research.by_agents), null, null) : ''}</div>` : '';
   const key = sp ? `<div class="keyrow">${Object.keys(names).map(k => `<span><i style="background:${cols[k]}"></i>${names[k].replace(' tech', '').toLowerCase()} ${pct(sp[k])}</span>`).join('')}</div>` : '';
-  return `<div class="tiles">${tiles}</div>${bar}${key}`;
+  return `<div class="tiles">${tiles}</div>${done}${bar}${key}`;
 }
 
 // ---------------------------------------------------------------- map setup
@@ -694,6 +696,7 @@ const chartDefs = () => { const wp = workerPops(); return [
     { m: 'deaths', n: 'deaths', c: '#ffffff' }, { m: 'deaths_from_hardship', n: 'of which from hardship', c: '#ff7a66' }] },
   { title: 'Life expectancy (years)', fmt: f2, series: [{ m: 'life_expectancy', n: 'life expectancy', c: '#ffc14d' }] },
   { title: 'Deaths from hardship since 2026 (millions)', fmt: people, series: [{ m: 'hardship_deaths_total', n: 'died from hardship since 2026', c: '#ff7a66' }] },
+  { title: 'Research done (2026 = 1, log scale)', log: true, fmt: f2, series: [{ m: 'research_units', n: 'research vs. 2026', c: '#7fb2ff' }] },
   { title: 'Share of work done by machines', fmt: pct, series: wp.map(w => ({ m: `machine_share.${w.work}`,
     n: `${workName(w.work)} work by ${w.kind === 'mental' ? 'agents' : 'robots'}`, c: popColor(w.pop) })) },
   { title: 'Prices (2026 = 1, log scale)', log: true, fmt: f2, series: [{ m: 'cpi', n: 'consumer prices', c: '#ffffff' },

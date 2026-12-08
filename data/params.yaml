@@ -30,15 +30,20 @@ investment:
   max_tilt: 4.0
   roi_smoothing: 0.1      # owners react to the average of recent returns
   seed_capital: 0.0005     # minimum weight of robots as a share of all building capital
-  rd_share: 0.06           # R&D share of investment in 2026, and its floor afterwards; above it R&D follows the bills it could cut (spec research)
+  rd_share: 0.06           # only for saves from before spec researchers; 2026 R&D now follows rd_gdp_share
   rd_min: 0.01             # R&D is kept between these shares of investment
   rd_max: 0.30
   rd_bill_smoothing: 0.05  # owners react to the average of recent bills (knowledge work, manual work, goods inputs)
-  rd_work: knowledge_work  # the work research buys (spec worker-pops)
+  rd_work: research_work   # the work research buys (spec researchers)
+  rd_support_work: knowledge_work   # what the rest of research's work spending buys: technicians, support staff
+  # 2026 research spending (business + government) as a share of GDP, per region; rough
+  # UNESCO / OECD GERD: US ~3.4%, EU ~2.2%, China / Japan / Korea ~2.6-5%, India ~0.65%,
+  # Latin America ~0.6%, Africa ~0.4%, Middle East & N. Africa ~0.9% (spec researchers)
+  rd_gdp_share: [0.034, 0.022, 0.026, 0.0065, 0.006, 0.004, 0.009]
   rd_work_share: 0.7       # share of R&D spending that buys work; the rest buys compute
 
 households:
-  savings: {knowledge_workers: 0.08, manual_workers: 0.04}
+  savings: {knowledge_workers: 0.08, manual_workers: 0.04, researchers: 0.08}
   dissave_rate: 0.02       # share of savings spent per week on top of income
   owner_consumption: 0.30  # share of owners' net income consumed
   owner_investment: 0.65   # share of owners' net income invested
