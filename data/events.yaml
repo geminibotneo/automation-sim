@@ -27,13 +27,13 @@ events:
     thresholds: [1.0, 2.0, 4.0]
     message: "Government debt passed {threshold:.0%} of annual GDP{where}."
   - id: wage_collapse
-    metric: knowledge_wage_index
+    metric: wage_index.knowledge_work
     scope: region
     direction: down
     thresholds: [0.5, 0.25, 0.1]
     message: "Knowledge-work wages fell to {threshold:.0%} of their 2026 level{where}."
   - id: manual_wage_collapse
-    metric: manual_wage_index
+    metric: wage_index.manual_work
     scope: region
     direction: down
     thresholds: [0.5, 0.25, 0.1]

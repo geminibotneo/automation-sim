@@ -5,10 +5,20 @@ A **pop** is a group of similar people, or of similar machines, in one region. S
 | Pop | Sells | Income | Notes |
 |---|---|---|---|
 | **capitalists** ("owners") | — | production profits, agents' and robots' earnings, logistics income | about 1% of people; grows with its own births |
-| **knowledge_workers** | knowledge work | wages if employed, unemployment benefit if not, basic income | has an **employment rate** |
-| **manual_workers** | manual work | same as knowledge workers | has an **employment rate** |
-| **agents** | knowledge work × q | earnings go to their owners | one unit = one running AI agent instance |
-| **robots** | manual work × q | earnings go to their owners | built from robot_bodies |
+| **knowledge_workers** | knowledge work (mental) | wages if employed, unemployment benefit if not, basic income | has an **employment rate** |
+| **manual_workers** | manual work (physical) | same as knowledge workers | has an **employment rate** |
+| **agents** | mental work × q | earnings go to their owners | one unit = one running AI agent instance |
+| **robots** | physical work × q | earnings go to their owners | built from robot_bodies |
+
+## Worker pops are a list
+The worker pops are listed in `data/pops.yaml` under `workers` ([spec worker-pops](../specs/worker-pops.md)), and the code loops over that list, so a new pop is mostly data. Each worker pop sells **one kind of work**, which no other pop sells, and has:
+
+- `kind`: **mental** work can be done by local humans or by agents from any region; **physical** work by local humans or by robots in the region. This one attribute decides which machines can do the work.
+- `share` of the non-owner population and `output_per_worker` (the 2026 weekly wage) per region;
+- `difficulty`: how hard the work is for machines (it shifts their capability curve, see [Technology](technology.md#capability));
+- `retrain_in`: how easily jobless people of other pops can move into it ([Labor](labor.md#hiring-layoffs-and-retraining)).
+
+Owners stay a separate pop in code: they sell no work, aren't hired and don't retrain.
 
 ## Human pops
 - Each worker pop has `N` (people) and `emp` (people in households whose worker has a job). **Employment rate = emp / N.**

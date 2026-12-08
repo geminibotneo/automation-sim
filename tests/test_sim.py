@@ -55,7 +55,7 @@ def test_start_is_calm(baseline):
 def test_automation_takes_off(baseline):
     s = baseline.series("automated_share")
     assert s[0] < 0.05
-    work = baseline.series("agent_work_share")
+    work = baseline.series("machine_share.knowledge_work")
     assert work[0] < 0.05 and work[-1] > 0.9      # agents end up doing almost all knowledge work
     a = baseline.series("agents")
     assert a.max() > 50 * a[0]
@@ -170,7 +170,7 @@ def test_mass_unemployment_pushes_wages_down(baseline):
     """Wage competition: once agents take most knowledge work, the jobless push knowledge wages down."""
     w = baseline
     emp = w.series("employment_rate.knowledge_workers", "north_america")
-    wage = w.series("knowledge_wage_index", "north_america")
+    wage = w.series("wage_index.knowledge_work", "north_america")
     low = np.argmax(emp < 0.3)
     assert emp[low] < 0.3, "expected mass knowledge-work unemployment in North America"
     assert wage[-1] < 0.5 * wage[0]
@@ -183,8 +183,7 @@ def test_minimum_wage_is_a_floor(cfg):
     for _ in range(10):
         w.step()
     floor = 0.9 * w.avg_wage0[i]
-    assert w.preg[i, cfg.KWG] * cfg.prod_k[i] >= floor * (1 - 1e-9)
-    assert w.preg[i, cfg.MWG] * cfg.prod_m[i] >= floor * (1 - 1e-9)
+    assert (w.preg[i, cfg.WG] * cfg.prod_w[i] >= floor * (1 - 1e-9)).all()
 
 
 def test_no_hidden_labor_shortage(baseline):
@@ -192,7 +191,7 @@ def test_no_hidden_labor_shortage(baseline):
     No region does less than half its planned work for more than half a year in a row."""
     w = baseline
     for r in w.cfg.regions:
-        for kind in ("knowledge", "manual"):
+        for kind in w.cfg.works:
             short = w.series(f"labor_fill.{kind}", r) < 0.5
             run_len = longest = 0
             for s in short:
@@ -223,7 +222,7 @@ def test_research_starts_as_today(baseline):
 
 def test_leader_keeps_todays_pace(baseline):
     """The leading region's agents can do 96% of knowledge work between 2031 and 2036."""
-    cap = baseline.series("agent_capability")       # world value = the frontier
+    cap = baseline.series("capability.agents")       # world value = the frontier
     year = 2026 + np.argmax(cap > 0.96) / 52
     assert cap.max() > 0.96 and 2031 <= year <= 2036, year
 
@@ -272,7 +271,7 @@ def test_no_one_week_crashes(baseline):
     test_no_hidden_labor_shortage's business."""
     w = baseline
     for r in w.cfg.regions:
-        for kind in ("knowledge", "manual"):
+        for kind in w.cfg.works:
             f = w.series(f"labor_fill.{kind}", r)
             dip = np.minimum(f[:-2], f[2:]) - f[1:-1]
             assert dip.max() < 0.10, f"{r} {kind}: a {dip.max():.2f} dip in week {int(dip.argmax()) + 1}"
@@ -353,7 +352,7 @@ def test_pops_show_households(baseline):
     from server.views import pops
     d = pops(baseline, "north_america")
     for rec in d["pops"]:
-        if rec["pop"] in ("knowledge_workers", "manual_workers"):
+        if rec["pop"] in baseline.cfg.worker_pops:
             hh = rec["households"]
             assert set(hh) == {"employed", "jobless"}
             if hh["employed"]["income_per_person_week"] > hh["jobless"]["income_per_person_week"]:
@@ -573,8 +572,7 @@ def test_real_minimum_wage_follows_prices(cfg):
     cpi_idx = w._cpi(w._buyer_prices())[i] / w.cpi0[i]
     expected_floor = 0.9 * w.avg_wage0[i] * cpi_idx
     assert cpi_idx > 1.8
-    assert w.preg[i, cfg.KWG] * cfg.prod_k[i] >= expected_floor * (1 - 1e-9)
-    assert w.preg[i, cfg.MWG] * cfg.prod_m[i] >= expected_floor * (1 - 1e-9)
+    assert (w.preg[i, cfg.WG] * cfg.prod_w[i] >= expected_floor * (1 - 1e-9)).all()
 
 
 def test_transfers_keep_real_value(cfg):
@@ -588,8 +586,7 @@ def test_transfers_keep_real_value(cfg):
     nonlab = ~cfg.is_labor
     shocked.pg *= 1.5
     shocked.preg[:, nonlab] *= 1.5
-    shocked.preg[:, cfg.KWG] *= 0.5
-    shocked.preg[:, cfg.MWG] *= 0.5
+    shocked.preg[:, cfg.WG] *= 0.5
     shocked.avg_wage *= 0.5
     shocked.step()
 

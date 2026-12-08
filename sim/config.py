@@ -10,10 +10,9 @@ import yaml
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
-# Human pop types (column order in the pop arrays).
-CAP, KW, MW = 0, 1, 2
-NP = 3  # number of human pop types
-POP_TYPES = ["capitalists", "knowledge_workers", "manual_workers"]
+# Human pops: owners first (column 0 of the pop arrays), then the worker pops in the order of
+# `workers` in data/pops.yaml (spec worker-pops). Owners sell no work and stay special.
+CAP = 0
 
 # Millions (people / robots / agents) x credits per unit -> billions of credits.
 K = 1e-3
@@ -64,10 +63,7 @@ class Config:
             if g["scope"] == "global":
                 s = np.array(g["initial_production_share"], float)
                 self.prod_share[i] = s / s.sum()
-        self.KWG = self.gi["knowledge_work"]
-        self.MWG = self.gi["manual_work"]
-        self.is_labor = np.zeros(self.G, bool)
-        self.is_labor[[self.KWG, self.MWG]] = True
+        self._load_workers(raw)
 
         # Buildings and production lines (building, output good)
         b = raw["buildings"]["buildings"]
@@ -101,15 +97,13 @@ class Config:
         p = raw["pops"]["pops"]
         arr = lambda k: np.array(p[k], float)
         self.capitalist_share = arr("capitalist_share")
-        self.knowledge_share = arr("knowledge_share")
         self.unemployed_share = arr("unemployed_share")
         self.undernourished = arr("undernourished")   # 2026 share going without basic needs (spec going-without)
         self.participation = arr("participation")
-        self.prod_k = arr("prod_knowledge")
-        self.prod_m = arr("prod_manual")
         self.agents0 = arr("agents")
         self.robots0 = arr("robots")
-        self.living_standard = self.prod_m / 850.0
+        ls = self.worker_pops.index(raw["pops"]["living_standard_pop"])
+        self.living_standard = self.prod_w[:, ls] / 850.0
 
         # Needs
         n = raw["needs"]
@@ -123,7 +117,7 @@ class Config:
         for g, v in n["luxury"].items():
             self.luxury[self.gi[g]] = v
         self.luxury /= self.luxury.sum()
-        self.class_mult = np.array([n["class_multiplier"][t] for t in POP_TYPES], float)
+        self.class_mult = np.array([n["class_multiplier"][t] for t in self.pop_types], float)
         self.wb_weights = n["wellbeing_weights"]
 
         # Tech, levers, params, events
@@ -135,6 +129,54 @@ class Config:
         self.end_date = dt.date.fromisoformat(str(self.params["end_date"]))
         self.warmup = int(self.params["warmup_weeks"])
         self.end_tick = (self.end_date - self.start_date).days // 7
+        sav = self.params["households"]["savings"]
+        self.savings = np.array([0.0] + [sav[p] for p in self.worker_pops], float)
+        inv = self.params["investment"]
+        self.rd_work = self.works.index(inv["rd_work"])          # the work research buys
+        self._check_pop_keys(n)
+
+    def _load_workers(self, raw):
+        """Worker pops, each selling one kind of work (spec worker-pops)."""
+        wk = raw["pops"]["workers"]
+        self.worker_pops = list(wk)
+        self.NW = len(self.worker_pops)
+        self.NP = 1 + self.NW
+        self.pop_types = ["capitalists"] + self.worker_pops
+        self.WI = np.arange(1, self.NP)                         # pop index of each worker pop
+        self.works = [wk[p]["work"] for p in self.worker_pops]
+        assert len(set(self.works)) == self.NW, "each kind of work is sold by one pop"
+        for g in self.works:
+            assert self.good_kind[self.gi[g]] == "labor", f"{g} must be a labor good"
+        self.WG = np.array([self.gi[g] for g in self.works])   # good index of each work
+        kinds = [wk[p]["kind"] for p in self.worker_pops]
+        assert set(kinds) <= {"mental", "physical"}, kinds
+        self.mental = np.array([k == "mental" for k in kinds])
+        self.is_labor = np.zeros(self.G, bool)
+        self.is_labor[self.WG] = True
+        assert self.is_labor.sum() == sum(k == "labor" for k in self.good_kind), "every labor good has a pop"
+        self.prod_w = np.stack([np.array(wk[p]["output_per_worker"], float) for p in self.worker_pops], 1)   # (R, NW)
+        share = np.zeros((self.R, self.NW))
+        rest = [j for j, p in enumerate(self.worker_pops) if wk[p]["share"] == "rest"]
+        assert len(rest) <= 1, "at most one worker pop takes the rest"
+        for j, p in enumerate(self.worker_pops):
+            if j not in rest:
+                share[:, j] = wk[p]["share"]
+        if rest:
+            share[:, rest[0]] = 1.0 - share.sum(1)
+        assert np.allclose(share.sum(1), 1.0) and (share >= 0).all(), "worker shares add up to 1"
+        self.worker_share = share
+        self.difficulty = np.array([float(wk[p].get("difficulty", 1.0)) for p in self.worker_pops])
+        self.retrain_in = np.array([float(wk[p]["retrain_in"]) for p in self.worker_pops])
+
+    def _check_pop_keys(self, needs):
+        """Every setting keyed by pop names every human pop (spec worker-pops)."""
+        want = set(self.pop_types)
+        tax = self.lever_defs["income_tax"]
+        checks = {"levers income_tax keys": set(tax["keys"]), "levers income_tax default": set(tax["default"]),
+                  "needs class_multiplier": set(needs["class_multiplier"]),
+                  "households.savings": set(self.params["households"]["savings"]) | {"capitalists"}}
+        for where, got in checks.items():
+            assert got == want, f"{where}: expected {sorted(want)}, got {sorted(got)}"
 
     def date_of(self, tick: int) -> dt.date:
         return self.start_date + dt.timedelta(weeks=tick)

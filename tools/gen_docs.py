@@ -21,7 +21,6 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from sim import Config, World  # noqa: E402
-from sim.config import POP_TYPES  # noqa: E402
 
 DOCS = ROOT / "docs"
 REF = DOCS / "reference"
@@ -174,19 +173,29 @@ def page_buildings(cfg: Config) -> str:
 
 def page_regions(cfg: Config) -> str:
     p = cfg.raw["pops"]["pops"]
+    label = lambda name: name.replace("_", " ")
     rows = []
     for i, r in enumerate(cfg.regions):
-        rows.append([cfg.region_names[i], f"`{r}`", f"{cfg.population[i]:,.0f}", f"{p['capitalist_share'][i]:.1%}",
-                     f"{p['knowledge_share'][i]:.0%}", f"{p['participation'][i]:.2f}",
-                     f"{p['unemployed_share'][i]:.0%}", p["prod_knowledge"][i], p["prod_manual"][i],
-                     f"{cfg.living_standard[i]:.2f}", p["agents"][i], p["robots"][i]])
+        rows.append([cfg.region_names[i], f"`{r}`", f"{cfg.population[i]:,.0f}", f"{p['capitalist_share'][i]:.1%}"]
+                    + [f"{cfg.worker_share[i, j]:.1%}" for j in range(cfg.NW)]
+                    + [f"{p['participation'][i]:.2f}", f"{p['unemployed_share'][i]:.0%}"]
+                    + [f"{cfg.prod_w[i, j]:g}" for j in range(cfg.NW)]
+                    + [f"{cfg.living_standard[i]:.2f}", p["agents"][i], p["robots"][i]])
+    workers = cfg.raw["pops"]["workers"]
+    pop_rows = [[f"`{name}`", f"`{w['work']}`", w["kind"], f"{cfg.difficulty[j]:g}", f"{cfg.retrain_in[j]:.2%}"]
+                for j, (name, w) in enumerate(workers.items())]
     out = ["# Regions and starting values (reference)\n\n",
            NOTE.format(src="`data/regions.yaml` and `data/pops.yaml`"),
            "What these mean is explained on the [Regions](../world/regions.md) and [Pops](../world/pops.md) pages. "
-           "Population in millions; wages (`prod_*`) in credits per worker per week in 2026.\n\n",
-           table(["Region", "id", "Population (m)", "Owners", "Knowledge share", "Participation",
-                  "Unemployed 2026", "Knowledge wage", "Manual wage", "Living standard", "Agents (m)",
-                  "Robots (m)"], rows),
+           "Population in millions; shares of worker pops are of the non-owners; wages in credits per worker per week in 2026.\n\n",
+           table(["Region", "id", "Population (m)", "Owners"] + [f"Share: {label(n)}" for n in cfg.worker_pops]
+                 + ["Participation", "Unemployed 2026"] + [f"Wage: {label(w)}" for w in cfg.works]
+                 + ["Living standard", "Agents (m)", "Robots (m)"], rows),
+           "\n## Worker pops\n\nEach worker pop sells one kind of work ([spec worker-pops](../specs/worker-pops.md)). "
+           "Mental work can be done by agents from any region, physical work by robots in the region. "
+           "Difficulty scales the midpoint of the machines' capability curve; entry rate is the share a week of other "
+           "pops' jobless who can retrain into the pop.\n\n",
+           table(["Pop", "Work", "Kind", "Difficulty", "Entry rate / week"], pop_rows),
            "\n## Trade distance\n\nUsed for the [import surcharge](../world/goods.md#import-surcharge).\n\n",
            table([""] + cfg.region_names, [[cfg.region_names[i]] + list(row) for i, row in enumerate(cfg.raw["regions"]["distance"])])]
     return "".join(out)

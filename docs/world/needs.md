@@ -2,7 +2,7 @@
 
 Needs are defined in `data/needs.yaml`; the numbers are on the [needs reference page](../reference/needs.md).
 
-Each person has weekly needs for the reference living standard (North America), scaled per region by `prod_manual / 850`. Owners need 3× the basket.
+Each person has weekly needs for the reference living standard (North America), scaled per region by manual workers' output per worker / 850. Owners need 3× the basket.
 
 1. **Basic:** food, housing, health_care, energy.
 2. **Everyday:** clothing, household_goods, electronics, services, compute.

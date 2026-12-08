@@ -23,8 +23,8 @@ from .world import World
 
 SUMMARY_METRICS = [
     "automated_share", "agents", "robots", "unemployment_rate", "gdp", "gdp_per_capita",
-    "wage_knowledge", "wage_manual", "wage_share", "owner_income_share", "gini", "wellbeing",
-    "discontent", "debt_to_gdp", "cpi", "tech.agent", "tech.robot", "agent_capability", "robot_capability",
+    "wage.knowledge_work", "wage.manual_work", "wage_share", "owner_income_share", "gini", "wellbeing",
+    "discontent", "debt_to_gdp", "cpi", "tech.agent", "tech.robot", "capability.agents", "capability.robots",
 ]
 
 
@@ -98,11 +98,11 @@ def plot(w: World, path: Path) -> None:
         ("Automated share of human workforce", ["automated_share"], "regions", "log"),
         ("Unemployment rate", ["unemployment_rate"], "regions", None),
         ("GDP (bn credits / week)", ["gdp"], "regions", None),
-        ("Wage index (2026 = 1)", ["knowledge_wage_index", "manual_wage_index"], None, None),
+        ("Wage index (2026 = 1)", [f"wage_index.{x}" for x in w.cfg.works], None, None),
         ("Income shares", ["wage_share", "owner_income_share"], None, None),
-        ("Wellbeing", ["wellbeing.capitalists", "wellbeing.knowledge_workers", "wellbeing.manual_workers"], None, None),
+        ("Wellbeing", [f"wellbeing.{p}" for p in w.cfg.pop_types], None, None),
         ("Technology", ["tech.agent", "tech.robot", "tech.production"], None, None),
-        ("Capability (share of work automatable)", ["agent_capability", "robot_capability"], None, None),
+        ("Capability (share of work automatable)", [f"capability.{x}" for x in w.cfg.works], None, None),
         ("Prices", ["cpi", "price.compute", "price.energy", "price.chips", "price.food"], None, "log"),
         ("Capacity: data centres & factories", ["capacity.data_centre", "capacity.factory", "capacity.chip_fab", "capacity.power_plant"], None, "log"),
         ("Government debt / GDP", ["debt_to_gdp"], "regions", None),

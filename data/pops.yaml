@@ -1,15 +1,11 @@
 # Starting pops per region (same order as regions.yaml).
 # Napkin values loosely based on ILO / World Bank / IFR orders of magnitude.
 #   capitalist_share:   share of population in the owner class
-#   knowledge_share:    share of the non-owner population in knowledge work
 #   unemployed_share:   share of workers without a job in 2026 (also the 'normal' rate for wage setting)
 #   participation:      workers per person (the rest are dependents)
 #   undernourished:     share of people who can't afford all their basic needs in 2026
 #       (rough FAO undernourishment); sets how spread out incomes are within each
 #       group of households (spec going-without)
-#   prod_knowledge / prod_manual: credits of labor one worker supplies per
-#       week at 2026 wages (= the weekly wage at the start). Also sets the
-#       region's living standard: needs scale with prod_manual / 850.
 #   agents / robots:    automated pops at the start, millions of units
 #       (agents: rough count of running AI-agent instances doing paid work;
 #        robots: IFR operational industrial + service robot stock)
@@ -17,11 +13,38 @@
 #   World Bank GDP per capita (wages), IFR World Robotics (robots).
 pops:
   capitalist_share:  [0.010, 0.010, 0.010, 0.010, 0.010, 0.010, 0.010]
-  knowledge_share:   [0.38, 0.33, 0.20, 0.08, 0.15, 0.06, 0.15]
   unemployed_share:  [0.05, 0.06, 0.05, 0.07, 0.07, 0.11, 0.10]
   participation:     [0.48, 0.47, 0.52, 0.42, 0.47, 0.45, 0.40]
   undernourished:    [0.02, 0.02, 0.02, 0.15, 0.06, 0.20, 0.08]
-  prod_knowledge:    [1900, 1350, 650, 180, 420, 140, 650]
-  prod_manual:       [850, 650, 300, 70, 190, 55, 260]
   agents:            [6.0, 1.8, 3.0, 0.3, 0.2, 0.05, 0.3]
   robots:            [0.50, 0.90, 2.60, 0.05, 0.08, 0.01, 0.06]
+
+# Worker pops (spec worker-pops). Each sells one kind of work, which no other pop sells.
+#   work:      the labor good it sells (listed in goods.yaml)
+#   kind:      mental (done by local humans or agents from anywhere) or physical
+#              (local humans or robots in the region)
+#   share:     share of the non-owner population, per region; one pop may say `rest`
+#   output_per_worker: credits of work one worker supplies per week at 2026 wages
+#              (= the weekly wage at the start), per region
+#   difficulty: scales the midpoint of the machines' capability curve for this work
+#              (1 = the machine's general curve; below 1, machines can do it earlier)
+#   retrain_in: share a week of the jobless of other pops who can move into this pop
+#              while it has jobs its own jobless can't fill
+workers:
+  knowledge_workers:
+    work: knowledge_work
+    kind: mental
+    share: [0.38, 0.33, 0.20, 0.08, 0.15, 0.06, 0.15]
+    output_per_worker: [1900, 1350, 650, 180, 420, 140, 650]
+    difficulty: 1.0
+    retrain_in: 0.003
+  manual_workers:
+    work: manual_work
+    kind: physical
+    share: rest
+    output_per_worker: [850, 650, 300, 70, 190, 55, 260]
+    difficulty: 1.0
+    retrain_in: 0.02
+
+# The living standard (needs per person) scales with this pop's output per worker / 850.
+living_standard_pop: manual_workers

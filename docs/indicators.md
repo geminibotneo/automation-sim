@@ -7,17 +7,19 @@ World values are sums for amounts (people, money) and weighted averages for rate
 
 **Money amounts are in current prices**, which fall a lot over the game. To compare output over time, use `real_gdp` and `real_consumption`, at 2026 prices.
 
+Indicators that come per worker pop (`<pop>`) or kind of work (`<work>`) follow the list in `data/pops.yaml` ([spec worker-pops](specs/worker-pops.md)); saves from before that spec have their old indicator names renamed when they load.
+
 Indicators exist from the start: before the first week is played, the calibrated start is shown as a provisional week 0, which the first played week replaces.
 
 | Group | Indicators | Read it as |
 |---|---|---|
-| **Machines** | agents, robots, deployed agents and robots, `automated_share`, `agent_work_share`, `robot_work_share` | how far automation has got. `automated_share` counts machines per human worker; the *work shares* count work done, which is the better measure once one machine does many people's work |
-| **People and jobs** | knowledge_workers, manual_workers, unemployed, `employment_rate.<pop>`, unemployment_rate, human_workforce | who still has a job |
-| **Output and income** | gdp, real_gdp, real_consumption, gdp_per_capita, wages and wage indices, labor / capital / automation income, wage_share, owner_income_share, gini | who earns what |
+| **Machines** | agents, robots, deployed agents and robots, `automated_share`, `machine_share.<work>`, `labor_fill.<work>` | how far automation has got. `automated_share` counts machines per human worker; the *machine shares* count work done, which is the better measure once one machine does many people's work |
+| **People and jobs** | `workers.<pop>`, unemployed, `employment_rate.<pop>`, unemployment_rate, human_workforce | who still has a job |
+| **Output and income** | gdp, real_gdp, real_consumption, gdp_per_capita, `wage.<work>`, `wage_index.<work>`, labor / capital / automation income, wage_share, owner_income_share, gini | who earns what |
 | **Living standards** | `income_per_person.<pop>`, `wellbeing.<pop>`, wellbeing, discontent | how people live (see [Needs and wellbeing](world/needs.md)) |
 | **Government** | gov_revenue, gov_spending, gov_transfers, gov_balance, gov_debt, debt_to_gdp, public_provision_per_person, public_share_of_needs | whether policy is affordable, and how much people get from public services |
 | **Prices and markets** | cpi, inflation, `price.<good>`, `supply.<good>`, `demand.<good>`, `producer_fill.<good>`, `output.factory.<good>` | what things cost, whether markets clear, and which inputs are bottlenecks |
-| **Technology and capital** | `tech.<track>` (per region; world = the leader), agent and robot capability, agent cost and output, research share, split and bills, `capacity.<building>`, rd_spending | what drives automation |
+| **Technology and capital** | `tech.<track>` (per region; world = the leader), `capability.agents`, `capability.robots` and `capability.<work>`, agent cost and output, research share, split and bills, `capacity.<building>`, rd_spending | what drives automation |
 | **Checks** | money_check | should stay at 0 (see [money is conserved](world/units.md#money-is-conserved)) |
 
 ### Charts tab

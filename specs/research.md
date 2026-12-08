@@ -46,14 +46,14 @@ Runaway growth is acceptable ("we are modelling a singularity"); if it gets out 
 
 7. **Robots and production** use their own region's technology. Owners research only for their own region.
 
-Knowledge workers work only in their own region, and their output per worker differs a lot (`prod_knowledge` in `data/pops.yaml`). An agent working in a region does `q × that region's output per worker`.
+Knowledge workers work only in their own region, and their output per worker differs a lot (`output_per_worker` in `data/pops.yaml`). An agent working in a region does `q × that region's output per worker`.
 
 ### Data and parameters
 - `data/tech.yaml`: `spillover_per_year: 0.2`; the track `rd_share` values are the base shares.
 - `data/params.yaml`: `investment.rd_share: 0.06` (the 2026 share and the floor), `rd_min: 0.01`, `rd_max: 0.30`, `rd_bill_smoothing: 0.05` (owners' view of the bills follows them over about 20 weeks).
 
 ### Indicators, API, dashboard
-- `tech.*`, `agent_capability`, `robot_capability`: per region; the world value is the frontier.
+- `tech.*`, `capability.agents`, `capability.robots`: per region; the world value is the frontier.
 - `research_share`, `research_split.*` (agent, robot, production), `research_bill.*` (knowledge, manual, inputs, against 2026).
 - Overview → Technology: the region's levels next to the frontier, and its research split. World view: the frontier and the gap of the furthest region behind.
 

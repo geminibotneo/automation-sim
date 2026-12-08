@@ -2,6 +2,14 @@
 
 Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them; headings name the spec as it is now called.
 
+## Worker pops (spec [worker-pops](../specs/worker-pops.md), 2026-12-08)
+45. **Worker pops are a list in `data/pops.yaml`, each selling one kind of work.** The code had every labor formula written twice, once for knowledge and once for manual work; researchers (and later other occupations) would have meant a third copy of each. The refactor plays exactly as before.
+46. **Mental or physical decides which machines can do a kind of work**: agents from anywhere for mental work, robots in the region for physical work. A robot is conceptually an agent with a body; that idea is an [open question](open-questions.md), not modelled.
+47. **Each kind of work has a difficulty for machines** that shifts the capability curve. Jagged machine skills (general skills that kinds of work draw on) were preferred in discussion but left for later.
+48. **Retraining has one entry rate per destination pop**, which reproduces the two-pop rule and needs one number per pop.
+49. **A labor shortage counts only beyond rounding (fix).** Output was cut whenever the share of planned work done was below 1, and a fill of 1 minus one rounding step happened by chance; it then locked that week's goods shortage in as a labor shortage, so the order of a sum could change a whole run. The baseline moves within the model's normal sensitivity.
+50. **`agent_output_per_week` shows what an agent earns (fix).** It was multiplied by 7/365 instead of the wage because a variable name was reused.
+
 ## Automation throughput (spec [automation-throughput](../specs/automation-throughput.md), 2026-12-07)
 
 - **Automation raises output per unit of installed capacity in six upstream lines** (`energy`, `raw_materials`, `chips`, `compute`, `machines`, `construction_points`) up to `1.5×`, scaled by prior-week regional automation shares (`auto_share_prev`).

@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 
 from sim import fiscal
-from sim.config import CAP, KW, MW, POP_TYPES
+from sim.config import CAP
 from sim.world import World
 
 OVERVIEW_METRICS = [
@@ -16,14 +16,14 @@ OVERVIEW_METRICS = [
     ("agents", "Agents (millions)"),
     ("robots", "Robots (millions)"),
     ("unemployment_rate", "Unemployment rate"),
-    ("labor_fill.knowledge", "Share of planned knowledge work done"),
-    ("labor_fill.manual", "Share of planned manual work done"),
+    ("labor_fill.knowledge_work", "Share of planned knowledge work done"),
+    ("labor_fill.manual_work", "Share of planned manual work done"),
     ("gdp", "GDP (bn credits/week)"),
     ("real_gdp", "Real GDP at 2026 prices (bn credits/week)"),
     ("real_consumption", "Real household consumption at 2026 prices (bn credits/week)"),
     ("gdp_per_capita", "GDP per person (credits/week)"),
-    ("wage_knowledge", "Knowledge-work wage (credits/week)"),
-    ("wage_manual", "Manual-work wage (credits/week)"),
+    ("wage.knowledge_work", "Knowledge-work wage (credits/week)"),
+    ("wage.manual_work", "Manual-work wage (credits/week)"),
     ("wage_share", "Wage share of income"),
     ("owner_income_share", "Owners' share of income"),
     ("gini", "Inequality (Gini)"),
@@ -130,7 +130,9 @@ def overview(w: World, region: str | None = None) -> dict:
                     f"({m['hardship_deaths_share']['value']:.1%} of the 2026 population).")
     return {**clock_info(w), "region": region, "summary": summary, "metrics": metrics, "tech": tech,
             "capability": {"agents": r(w.phi_a.max() if world else w.phi_a[i]),
-                           "robots": r(w.phi_r.max() if world else w.phi_r[i])},
+                           "robots": r(w.phi_r.max() if world else w.phi_r[i]),
+                           "by_work": {work: r(w.phi_w[:, j].max() if world else w.phi_w[i, j])
+                                       for j, work in enumerate(w.cfg.works)}},
             "tech_frontier": frontier, "tech_gap": behind, "research": research}
 
 
@@ -142,7 +144,7 @@ def region_detail(w: World, region: str) -> dict:
     part = w.part[i]
     pop_total = w.N[i].sum()
     pops = []
-    for k, name in enumerate(POP_TYPES):
+    for k, name in enumerate(c.pop_types):
         row = {"pop": name, "people_m": r(w.N[i, k]), "share": r(w.N[i, k] / pop_total),
                "workers_m": r(w.N[i, k] * part[k]) if k != CAP else None,
                "employment_rate": r(w.emp[i, k] / max(w.N[i, k], 1e-12)) if k != CAP else None,
@@ -159,20 +161,18 @@ def region_detail(w: World, region: str) -> dict:
     labor = {}
     if last:
         lab = last["lab"]
-        kq = c.prod_k[i] * 1e-3
-        mq = c.prod_m[i] * 1e-3
         automated["agents_working_here_m"] = r(lab["agents_dep"][i])
         automated["robots_working_here_m"] = r(lab["robots_dep"][i])
-        labor = {
-            "knowledge": {"demand_jobs_m": r(lab["Dk"][i] / kq), "agents_jobs_m": r(lab["A_units"][i] / kq),
-                          "humans_employed_m": r(lab["empk"][i] / kq), "humans_available_m": r(w.N[i, KW] * part[KW]),
-                          "wage_per_week": r(w.preg[i, c.KWG] * c.prod_k[i]),
-                          "wage_index": r(w.preg[i, c.KWG] / w.wage0_k[i])},
-            "manual": {"demand_jobs_m": r(lab["Dm"][i] / mq), "robots_jobs_m": r(lab["R_units"][i] / mq),
-                       "humans_employed_m": r(lab["empm"][i] / mq), "humans_available_m": r(w.N[i, MW] * part[MW]),
-                       "wage_per_week": r(w.preg[i, c.MWG] * c.prod_m[i]),
-                       "wage_index": r(w.preg[i, c.MWG] / w.wage0_m[i])},
-        }
+        for j, work in enumerate(c.works):     # one entry per kind of work (spec worker-pops)
+            q = c.prod_w[i, j] * 1e-3
+            k = c.WI[j]
+            labor[work] = {"pop": c.worker_pops[j], "kind": "mental" if c.mental[j] else "physical",
+                           "machines": "agents" if c.mental[j] else "robots",
+                           "demand_jobs_m": r(lab["D"][i, j] / q), "machines_jobs_m": r(lab["M"][i, j] / q),
+                           "humans_employed_m": r(lab["emp"][i, j] / q), "humans_available_m": r(w.N[i, k] * part[k]),
+                           "capability": r(w.phi_w[i, j]),
+                           "wage_per_week": r(w.preg[i, c.WG[j]] * c.prod_w[i, j]),
+                           "wage_index": r(w.preg[i, c.WG[j]] / w.wage0[i, j])}
 
     A = w._coefs()[i]
     prod = getattr(w, "prod_last", np.ones((c.R, c.L)))[i]
@@ -185,15 +185,14 @@ def region_detail(w: World, region: str) -> dict:
         out_total = 0.0
         eff_cap = 0.0
         out_value = 0.0
-        kjobs = mjobs = 0.0
+        jobs = np.zeros(c.NW)
         for l in ls:
             p_l = float(prod[l])
             q = float(last["Q"][i, l]) if last else float(cap * w.util[i, l] * w.mix[i, l] * p_l)
             out_total += q
             eff_cap += cap * w.mix[i, l] * p_l
             out_value += q * ps[c.line_output[l]]
-            kjobs += q * A[l, c.KWG] / (c.prod_k[i] * 1e-3)
-            mjobs += q * A[l, c.MWG] / (c.prod_m[i] * 1e-3)
+            jobs += q * A[l, c.WG] / (c.prod_w[i] * 1e-3)
             o = {"good": c.goods[c.line_output[l]], "output": r(q), "output_value": r(q * ps[c.line_output[l]]),
                  "mix": r(w.mix[i, l]), "throughput": r(p_l)}
             if last is not None and w.mrel0 is not None:
@@ -204,8 +203,7 @@ def region_detail(w: World, region: str) -> dict:
         ind["output_value"] = r(out_value)
         ind["throughput"] = r(eff_cap / cap) if cap > 0 else 1.0
         ind["utilization"] = r(out_total / eff_cap) if eff_cap > 0 else 0.0
-        ind["knowledge_jobs_m"] = r(kjobs)
-        ind["manual_jobs_m"] = r(mjobs)
+        ind["jobs_m"] = {work: r(jobs[j]) for j, work in enumerate(c.works)}
         if w.history.get(f"capacity.{bname}") and len(w.history[f"capacity.{bname}"]) > 52:
             ind["capacity_change_1y"] = r(cap / w.history[f"capacity.{bname}"][-53][i] - 1)
         industries.append(ind)
@@ -230,11 +228,11 @@ def region_detail(w: World, region: str) -> dict:
         out["overview"] = ov["metrics"]
         out["technology"] = {"level": ov["tech"], "frontier": ov["tech_frontier"], "capability": ov["capability"],
                              "research": ov["research"]}
-    ek = w.emp[i, KW] / max(w.N[i, KW], 1e-12)
-    em = w.emp[i, MW] / max(w.N[i, MW], 1e-12)
-    out["summary"] = (f"{c.region_names[i]}: {w.N[i, KW]:.0f}M in knowledge-worker households ({ek:.0%} with a job), "
-                      f"{w.N[i, MW]:.0f}M in manual-worker households ({em:.0%} with a job); "
-                      f"owners hold {w.agents[i]:.4g}M agents and {w.robots[i]:.4g}M robots.")
+    hh = lambda name: pop_label(name).lower().removesuffix("s").replace(" ", "-")     # knowledge-worker
+    groups = [f"{w.N[i, k]:.0f}M in {hh(name)} households "
+              f"({w.emp[i, k] / max(w.N[i, k], 1e-12):.0%} with a job)" for k, name in zip(c.WI, c.worker_pops)]
+    out["summary"] = (f"{c.region_names[i]}: " + ", ".join(groups) +
+                      f"; owners hold {w.agents[i]:.4g}M agents and {w.robots[i]:.4g}M robots.")
     return out
 
 
@@ -309,16 +307,18 @@ def regions_summary(w: World) -> dict:
     rows = []
     for i, reg in enumerate(c.regions):
         row = {"region": reg, "name": c.region_names[i], "population_m": r(w.N[i].sum()),
-               "people": {name: r(w.N[i, k]) for k, name in enumerate(POP_TYPES)},
-               "employed_m": r(float(w.emp[i, KW] + w.emp[i, MW])),
-               "unemployed_m": r(float(w.N[i, KW] + w.N[i, MW] - w.emp[i, KW] - w.emp[i, MW])),
+               "people": {name: r(w.N[i, k]) for k, name in enumerate(c.pop_types)},
+               "employed_m": r(float(w.emp[i, c.WI].sum())),
+               "unemployed_m": r(float((w.N[i, c.WI] - w.emp[i, c.WI]).sum())),
                "agents_m": r(w.agents[i]), "robots_m": r(w.robots[i]),
                "capacity": {b: r(w.cap[i, j]) for j, b in enumerate(c.buildings)}}
         if w.history["gdp"]:
             row["metrics"] = {m: r(w.history[m][-1][i]) for m in MAP_METRICS}
         rows.append(row)
     world = {m: r(w.history[m][-1][-1]) for m in MAP_METRICS} if w.history["gdp"] else {}
-    return {**clock_info(w), "regions": rows, "world": world, "map_metrics": MAP_METRICS}
+    workers = [{"pop": name, "label": pop_label(name), "work": c.works[j], "kind": "mental" if c.mental[j] else "physical"}
+               for j, name in enumerate(c.worker_pops)]
+    return {**clock_info(w), "regions": rows, "world": world, "map_metrics": MAP_METRICS, "worker_pops": workers}
 
 
 def history_multi(w: World, metrics: list[str], region: str | None = None, points: int = 200) -> dict:
@@ -347,8 +347,8 @@ def markets(w: World) -> dict:
             row["supply"] = r(last["S"][:, gi].sum())
             row["demand"] = r(last["D"][:, gi].sum())
         goods.append(row)
-    labor = {reg: {"knowledge_wage_index": r(w.preg[j, c.KWG] / w.wage0_k[j]),
-                   "manual_wage_index": r(w.preg[j, c.MWG] / w.wage0_m[j])} for j, reg in enumerate(c.regions)}
+    labor = {reg: {f"wage_index.{work}": r(w.preg[j, c.WG[k]] / w.wage0[j, k]) for k, work in enumerate(c.works)}
+             for j, reg in enumerate(c.regions)}
     short = [x["good"] for x in goods if "demand" in x and x["supply"] and x["demand"] > 1.02 * x["supply"]]
     glut = [x["good"] for x in goods if "demand" in x and x["supply"] and x["demand"] < 0.95 * x["supply"]]
     summary = "Markets: " + (f"short of {', '.join(short)}; " if short else "no shortages; ") + \
@@ -415,6 +415,10 @@ POP_LABELS = {"capitalists": "Owners", "knowledge_workers": "Knowledge workers",
               "agents": "Agents", "robots": "Robots"}
 
 
+def pop_label(name: str) -> str:
+    return POP_LABELS.get(name) or name.replace("_", " ").capitalize()
+
+
 def _pp(total_bn, people_m):
     """bn credits / millions of people -> credits per person."""
     return r(total_bn / people_m * 1e3) if people_m > 1e-12 else None
@@ -438,9 +442,9 @@ def pops(w: World, region: str | None = None) -> dict:
     tier_of = {g: ("basic" if c.need_basic[g] else "everyday" if c.need_everyday[g] else "luxury") for g in nonlab}
     out = []
 
-    for k, name in enumerate(POP_TYPES):
+    for k, name in enumerate(c.pop_types):
         n = float(N[k])
-        rec = {"pop": name, "label": POP_LABELS[name], "kind": "human", "people_m": r(n), "share": r(n / total),
+        rec = {"pop": name, "label": pop_label(name), "kind": "human", "people_m": r(n), "share": r(n / total),
                "wellbeing": r(float((w.wellbeing[ix, k] * w.N[ix, k]).sum() / max(n, 1e-12))),
                "savings_per_person": _pp(S(w.M_cap) if k == CAP else S(w.M_pop[:, k]), n)}
         ag = w.age[ix, k].sum(0)        # spec population
@@ -457,12 +461,10 @@ def pops(w: World, region: str | None = None) -> dict:
                        ("Agents' earnings", L["agent_rev"]), ("Robots' earnings", L["robot_rev"]),
                        ("Trade (logistics)", L["logistics"]), ("Machine running costs", -L["upkeep"]),
                        ("Automation tax", -L["tax_auto"]), ("Income tax", -L["tax_cap"])]
-            elif k == KW:
-                inc = [("Wages", L["gross_k"]), ("Unemployment benefit", L["ben_p"][:, KW]), ("Basic income", L["ubi"][:, 0]),
-                       ("Income tax", -L["tax_k"])]
             else:
-                inc = [("Wages", L["gross_m"]), ("Unemployment benefit", L["ben_p"][:, MW]), ("Basic income", L["ubi"][:, 1]),
-                       ("Income tax", -L["tax_m"])]
+                j = k - 1                   # worker pop k sells work j (spec worker-pops)
+                inc = [("Wages", L["gross"][:, j]), ("Unemployment benefit", L["ben_p"][:, k]), ("Basic income", L["ubi"][:, j]),
+                       ("Income tax", -L["tax_w"][:, j])]
             in_kind = (L["qprov"][ix, k] * L["pb"][ix]).sum(1) if "qprov" in L else np.zeros(len(ix))
             rec["income"] = [{"source": s, "per_person_week": _pp(S(v), n)} for s, v in inc if abs(S(v)) > 1e-12]
             if in_kind.sum() > 1e-12:     # public services received, not money (spec government)
@@ -511,15 +513,17 @@ def pops(w: World, region: str | None = None) -> dict:
 
     # machines: same record, with running costs in place of needs
     for name, count in (("agents", agents), ("robots", robots)):
-        rec = {"pop": name, "label": POP_LABELS[name], "kind": name[:-1], "people_m": r(count), "share": r(count / total),
+        rec = {"pop": name, "label": pop_label(name), "kind": name[:-1], "people_m": r(count), "share": r(count / total),
                "wellbeing": None, "savings_per_person": None}
         if name == "agents":
             rec["machine"] = {"worker_equivalent": r(_at(w.qa, ix, w.agents)), "capability": r(_at(w.phi_a, ix, w.agents)),
-                              "note": "Agents carry their owners' technology and work wherever knowledge work pays best; they are counted where their owners live."}
+                              "capability_by_work": {work: r(_at(w.phi_w[:, j], ix, w.agents)) for j, work in enumerate(c.works) if c.mental[j]},
+                              "note": "Agents carry their owners' technology and do mental work wherever it pays best; they are counted where their owners live."}
             ups = [("compute", _at(w.ca, ix, w.agents)), ("energy", w.ea)]
         else:
             rec["machine"] = {"worker_equivalent": r(_at(w.qr, ix, w.robots)), "capability": r(_at(w.phi_r, ix, w.robots)),
-                              "note": "Robots work in the region where they are built, with its robot technology."}
+                              "capability_by_work": {work: r(_at(w.phi_w[:, j], ix, w.robots)) for j, work in enumerate(c.works) if not c.mental[j]},
+                              "note": "Robots do physical work in the region where they are built, with its robot technology."}
             ups = [("compute", _at(w.cr, ix, w.robots)), ("energy", w.er), ("machines", w.mr)]
         if has:
             lab = last["lab"]

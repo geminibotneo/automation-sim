@@ -34,7 +34,7 @@ The tabs show the world, or the selected region.
 Click a pop in the Pops tab to open its page:
 
 - size, employment rate, people with and without a job, children / working age / retired, and the share going without basic needs;
-- for office and manual workers, **households with and without a job** side by side: people (with dependents), income per person, the share who can't afford all their basic needs, and the share who get less than half;
+- for each worker pop, **households with and without a job** side by side: people (with dependents), income per person, the share who can't afford all their basic needs, and the share who get less than half;
 - **income sources** per person: wages, unemployment benefit, basic income, minus income tax (owners: their profit sources and investment), and the public services they receive (in kind);
 - **needs met**: basic, everyday and luxury (see [Needs and wellbeing](../world/needs.md));
 - **goods bought** per person against what they need, with price and shortage; public services received show as a lighter part of the bar;

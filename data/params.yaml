@@ -34,7 +34,8 @@ investment:
   rd_min: 0.01             # R&D is kept between these shares of investment
   rd_max: 0.30
   rd_bill_smoothing: 0.05  # owners react to the average of recent bills (knowledge work, manual work, goods inputs)
-  rd_knowledge_share: 0.7  # R&D spending split knowledge work / compute
+  rd_work: knowledge_work  # the work research buys (spec worker-pops)
+  rd_work_share: 0.7       # share of R&D spending that buys work; the rest buys compute
 
 households:
   savings: {knowledge_workers: 0.08, manual_workers: 0.04}
@@ -69,6 +70,4 @@ people:
 labor:
   layoff_rate: 0.04        # share of surplus workers who become unemployed per week
   rehire_rate: 0.08        # share of matching vacancies filled from the unemployed per week
-  retrain_to_knowledge: 0.003
-  retrain_to_manual: 0.02
   retrain_subsidy_boost: 3.0

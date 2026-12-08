@@ -33,29 +33,19 @@ metrics:
     description: Agents and robots per human worker. A headcount ratio; once one machine does many people's work, the work shares say more.
     unit: ratio
     world: total machines / total human workers
-  agent_work_share:
+  machine_share.*:
     group: Machines
-    description: Share of the knowledge work actually done that agents did. Measured against the work done, so it can't show a shortage; see labor_fill.*.
-    unit: share
-    world: weighted average
-  robot_work_share:
-    group: Machines
-    description: Share of the manual work actually done that robots did. Measured against the work done, so it can't show a shortage; see labor_fill.*.
+    description: Share of the work of this kind actually done that machines did (agents for mental work, robots for physical work). Measured against the work done, so it can't show a shortage; see labor_fill.*.
     unit: share
     world: weighted average
   labor_fill.*:
     group: Machines
-    description: Share of the planned work of this kind (knowledge or manual) that got done this week, by humans and machines. Below 1, a labor shortage is limiting output.
+    description: Share of the planned work of this kind that got done this week, by humans and machines. Below 1, a labor shortage is limiting output.
     unit: share
     world: weighted by planned work
-  agent_capability:
+  capability.*:
     group: Machines
-    description: "Capability φ of the region's agents (its agent technology): the most of the knowledge work they could do."
-    unit: share
-    world: the frontier (highest region)
-  robot_capability:
-    group: Machines
-    description: "Capability φ of the region's robots (its robot technology): the most of the manual work they could do."
+    description: "Capability φ: the most of a kind of work the region's machines could do, from its technology. capability.agents and capability.robots are the machines' general curves (difficulty 1); capability.<work> is that work's curve, shifted by its difficulty (agents for mental work, robots for physical)."
     unit: share
     world: the frontier (highest region)
   agent_cost_per_week:
@@ -65,19 +55,14 @@ metrics:
     world: agent-weighted average
   agent_output_per_week:
     group: Machines
-    description: What one of the region's agents would earn working in the region, at its knowledge wage.
+    description: What one of the region's agents would earn working in the region, on its best-paid mental work.
     unit: credits / agent / week
     world: average over the agents working in each region
 
   # --- people and jobs
-  knowledge_workers:
+  workers.*:
     group: People and jobs
-    description: People in the knowledge-worker pop, with or without a job (including dependents).
-    unit: millions of people
-    world: sum
-  manual_workers:
-    group: People and jobs
-    description: People in the manual-worker pop, with or without a job (including dependents).
+    description: People in the worker pop, with or without a job (including dependents).
     unit: millions of people
     world: sum
   human_workforce:
@@ -122,24 +107,14 @@ metrics:
     description: The households' part of real_gdp - what people actually got to consume, at 2026 prices.
     unit: bn credits / week at 2026 prices
     world: sum
-  wage_knowledge:
+  wage.*:
     group: Output and income
-    description: Weekly wage of one employed knowledge worker.
+    description: Weekly wage of one employed worker doing this kind of work.
     unit: credits / worker / week
     world: worker-weighted average
-  wage_manual:
+  wage_index.*:
     group: Output and income
-    description: Weekly wage of one employed manual worker.
-    unit: credits / worker / week
-    world: worker-weighted average
-  knowledge_wage_index:
-    group: Output and income
-    description: Knowledge wage against the region's 2026 wage.
-    unit: 2026 = 1
-    world: worker-weighted average
-  manual_wage_index:
-    group: Output and income
-    description: Manual wage against the region's 2026 wage.
+    description: The wage for this kind of work against the region's 2026 wage.
     unit: 2026 = 1
     world: worker-weighted average
   labor_income:
@@ -263,12 +238,12 @@ metrics:
     world: total / people
   income_per_person.employed:
     group: Living standards
-    description: Net income per person in office and manual workers' households with a job (wages after tax, plus any basic income; dependents included).
+    description: Net income per person in worker households with a job (wages after tax, plus any basic income; dependents included).
     unit: credits / person / week
     world: total / people
   income_per_person.jobless:
     group: Living standards
-    description: Net income per person in office and manual workers' households without a job (unemployment benefit, plus any basic income; dependents included).
+    description: Net income per person in worker households without a job (unemployment benefit, plus any basic income; dependents included).
     unit: credits / person / week
     world: total / people
   going_without:
@@ -283,7 +258,7 @@ metrics:
     world: people-weighted average
   going_without.*:
     group: Living standards
-    description: Share of people in office and manual workers' households with a job (employed) or without one (jobless) who can't afford all their basic needs.
+    description: Share of people in worker households with a job (employed) or without one (jobless) who can't afford all their basic needs.
     unit: share
     world: people-weighted average
   wellbeing.*:
@@ -346,7 +321,7 @@ metrics:
 
   "gov_worker_tax":
     group: Government
-    description: Income tax paid by knowledge and manual workers.
+    description: Income tax paid by worker pops.
     unit: bn credits / week
     world: sum
   "gov_owner_tax":
@@ -515,7 +490,7 @@ metrics:
     world: total / total
   research_bill.*:
     group: Technology and capital
-    description: "A bill research could cut, against 2026 (smoothed): knowledge = all knowledge work needed at the knowledge wage (agent research), manual = the same for manual work (robot research), inputs = producers' spending on goods (production research)."
+    description: "A bill research could cut, against 2026 (smoothed): mental = all mental work needed at its wages (agent research), physical = the same for physical work (robot research), inputs = producers' spending on goods (production research)."
     unit: 2026 = 1
     world: total / total
   capacity.*:
@@ -525,7 +500,7 @@ metrics:
     world: sum
   rd_spending:
     group: Technology and capital
-    description: Research spending by owners and government (knowledge work and compute).
+    description: Research spending by owners and government (work and compute).
     unit: bn credits / week
     world: sum
 

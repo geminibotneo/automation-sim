@@ -1,6 +1,6 @@
 # Weekly needs per person (credits at 2026 prices) for the reference
-# living standard (North America, prod_manual = 850). Other regions scale
-# these by prod_manual / 850. Pops buy tier by tier; whatever budget is
+# living standard (North America, manual output per worker = 850). Other regions scale
+# these by manual output per worker / 850. Pops buy tier by tier; whatever budget is
 # left after tier 2 is spent on luxury with the given value weights.
 tiers:
   basic:

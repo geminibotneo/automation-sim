@@ -6,7 +6,7 @@ What differs between regions at the start:
 
 - **Population** and its split into owners, knowledge workers and manual workers.
 - **Participation:** workers per person; the rest are dependents.
-- **Productivity** (`prod_knowledge`, `prod_manual`): credits of work one worker supplies per week at 2026 wages. This is the 2026 weekly wage, and it also sets the region's **living standard**: needs scale with `prod_manual / 850` (North America = 1).
+- **Productivity** (`output_per_worker` of each [worker pop](pops.md#worker-pops-are-a-list)): credits of work one worker supplies per week at 2026 wages. This is the 2026 weekly wage. Manual workers' output also sets the region's **living standard**: needs scale with it / 850 (North America = 1; `living_standard_pop` in `data/pops.yaml`).
 - **Unemployment in 2026**, which is also the "normal" rate for [wage setting](labor.md#wages).
 - Agents and robots already running, and the region's share of world production of each global good.
 

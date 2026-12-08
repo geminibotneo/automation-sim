@@ -25,7 +25,7 @@ const pretty = s => s.replace(/_/g, ' ');
 
 // Warning when a labor shortage limits output (planned labor demand): planned work that went undone.
 function shortage(m) {
-  const parts = [['labor_fill.knowledge', 'knowledge'], ['labor_fill.manual', 'manual']]
+  const parts = workerPops().map(w => [`labor_fill.${w.work}`, workName(w.work)])
     .filter(([k]) => m[k] && m[k].value != null && m[k].value < 0.95)
     .map(([k, n]) => `${pct(1 - m[k].value)} of the planned ${n} work`);
   return parts.length ? `<p class="warn">⚠ Work not done: ${parts.join(' and ')} went undone this week for lack of workers, so output is lower.</p>` : '';
@@ -106,6 +106,20 @@ const KIND_NAMES = { consumer: 'consumer goods', input: 'inputs', capital: 'capi
 const REGION_COLORS = ['#6fb3ff', '#3f7fd0', '#5fd08a', '#ffc14d', '#ff7a66', '#b98cff', '#e083c6'];
 const POP_COLORS = { capitalists: '#5fd08a', knowledge_workers: '#6fb3ff', manual_workers: '#3f7fd0', agents: '#b98cff', robots: '#ffc14d' };
 const POP_NAMES = { capitalists: 'Owners', knowledge_workers: 'Knowledge workers', manual_workers: 'Manual workers', agents: 'Agents', robots: 'Robots' };
+const EXTRA_COLORS = ['#4fd1c5', '#e083c6', '#ff9f4d', '#9aa7b8'];
+// Worker pops come from the game (spec worker-pops): each sells one kind of work, mental or physical.
+const workerPops = () => (S.map && S.map.worker_pops) || [
+  { pop: 'knowledge_workers', label: 'Knowledge workers', work: 'knowledge_work', kind: 'mental' },
+  { pop: 'manual_workers', label: 'Manual workers', work: 'manual_work', kind: 'physical' }];
+const humanPops = () => ['capitalists', ...workerPops().map(w => w.pop)];
+function popColor(pop) {
+  if (POP_COLORS[pop]) return POP_COLORS[pop];
+  const extra = workerPops().filter(w => !POP_COLORS[w.pop]).map(w => w.pop);
+  return EXTRA_COLORS[Math.max(0, extra.indexOf(pop)) % EXTRA_COLORS.length];
+}
+const popName = pop => POP_NAMES[pop] || (workerPops().find(w => w.pop === pop) || {}).label || pretty(pop);
+const workName = work => pretty(work.replace(/_work$/, ''));        // knowledge_work -> knowledge
+const workColor = work => popColor((workerPops().find(w => w.work === work) || {}).pop);
 
 const METRICS = {
   unemployment_rate:  { label: 'Unemployment', fmt: pct, kind: 'bad', range: [0, 0.8] },
@@ -361,26 +375,29 @@ const TABS = {
         <p class="muted" style="font-size:12px">The leading region's levels; regions behind close 20% of the gap a year.</p>
         ${techSection(o.tech, null, o.research, o.tech_gap)}
         <div class="tiles">
-          ${tile('Agents can do', pct(o.capability.agents) + ' of knowledge work')}${tile('Robots can do', pct(o.capability.robots) + ' of manual work')}
+          ${workerPops().map(w => tile(w.kind === 'mental' ? 'Agents can do' : 'Robots can do',
+            pct(((o.capability.by_work || {})[w.work]) ?? (w.kind === 'mental' ? o.capability.agents : o.capability.robots)) + ` of ${workName(w.work)} work`)).join('')}
         </div>`;
     }
     const d = await getDetail();
     const m = d.overview || {};
     const L = d.labor, g = d.government;
     let labor = '';
-    if (L.knowledge) {
-      const k = L.knowledge, mm = L.manual;
-      const kt = k.agents_jobs_m + k.humans_available_m, mt = mm.robots_jobs_m + mm.humans_available_m;
+    const works = Object.entries(L || {});
+    if (works.length) {
+      const bar = ([work, x]) => {
+        const mc = x.machines === 'agents' ? 'var(--agent)' : 'var(--robot)';
+        return hbar(pretty(work).replace(/^./, ch => ch.toUpperCase()), [{ v: x.machines_jobs_m, c: mc, t: x.machines },
+          { v: x.humans_employed_m, c: 'var(--human)', t: 'humans employed' },
+          { v: Math.max(0, x.humans_available_m - x.humans_employed_m), c: 'var(--unemp)', t: 'humans without work' }],
+          x.machines_jobs_m + x.humans_available_m, num(x.demand_jobs_m));
+      };
       labor = `<h4>Jobs (millions of worker-equivalents)</h4>
-        ${hbar('Knowledge work', [{ v: k.agents_jobs_m, c: 'var(--agent)', t: 'agents' }, { v: k.humans_employed_m, c: 'var(--human)', t: 'humans employed' },
-          { v: Math.max(0, k.humans_available_m - k.humans_employed_m), c: 'var(--unemp)', t: 'humans without work' }], kt, num(k.demand_jobs_m))}
-        ${hbar('Manual work', [{ v: mm.robots_jobs_m, c: 'var(--robot)', t: 'robots' }, { v: mm.humans_employed_m, c: 'var(--human)', t: 'humans employed' },
-          { v: Math.max(0, mm.humans_available_m - mm.humans_employed_m), c: 'var(--unemp)', t: 'humans without work' }], mt, num(mm.demand_jobs_m))}
+        ${works.map(bar).join('')}
         <div class="keyrow"><span><i style="background:var(--agent)"></i>agents</span><span><i style="background:var(--robot)"></i>robots</span><span><i style="background:var(--human)"></i>humans employed</span><span><i style="background:var(--unemp)"></i>being laid off</span></div>
         <div class="tiles" style="margin-top:8px">
-          ${tile('Knowledge wage /wk', num(k.wage_per_week), k.wage_index - 1, true)}
-          ${tile('Manual wage /wk', num(mm.wage_per_week), mm.wage_index - 1, true)}
-          ${tile('Wage index K / M', f2(k.wage_index) + ' / ' + f2(mm.wage_index))}
+          ${works.map(([work, x]) => tile(`${workName(work).replace(/^./, ch => ch.toUpperCase())} wage /wk`, num(x.wage_per_week), x.wage_index - 1, true)).join('')}
+          ${tile('Wage index ' + works.map(([work]) => workName(work)[0].toUpperCase()).join(' / '), works.map(([, x]) => f2(x.wage_index)).join(' / '))}
         </div>`;
     }
     const val = (k, f) => m[k] ? f(m[k].value) : '–';
@@ -470,7 +487,7 @@ const TABS = {
           <span>Capacity /wk</span><span>${num(i.capacity)}${i.capacity_change_1y != null ? ` <em class="${i.capacity_change_1y >= 0 ? 'up' : 'down'}" style="font-style:normal">${i.capacity_change_1y >= 0 ? '+' : ''}${(100 * i.capacity_change_1y).toFixed(0)}%</em>` : ''}</span>
           ${i.throughput && i.throughput > 1.005 ? `<span>Throughput</span><span>${i.throughput.toFixed(2)}×</span>` : ''}
           <span>Utilization</span><span>${pct(util)}</span>
-          <span>Jobs K / M</span><span>${people(i.knowledge_jobs_m)} / ${people(i.manual_jobs_m)}</span>
+          <span>Jobs ${Object.keys(i.jobs_m).map(w => workName(w)[0].toUpperCase()).join(' / ')}</span><span>${Object.values(i.jobs_m).map(people).join(' / ')}</span>
           ${m ? `<span>Margin (normal)</span><span class="${m.margin >= m.normal_margin ? 'up' : 'down'}">${pct(m.margin)} <span class="muted">(${pct(m.normal_margin)})</span></span>` : ''}
         </div>
         ${out.length > 1 ? `<div class="mixbar">${out.map((o, k) => `<span title="${pretty(o.good)} ${pct(o.mix)}" style="width:${100 * o.mix}%;background:${mixColors[k % 5]}"></span>`).join('')}</div>
@@ -485,6 +502,7 @@ const TABS = {
   },
 
   async charts() {
+    const CHARTS = S.chartDefs = chartDefs();
     const ms = [...new Set(CHARTS.flatMap(ch => ch.series.map(x => x.m)))];
     const h = await api(`/api/history/multi?metrics=${ms.join(',')}&points=160${S.region ? '&region=' + S.region : ''}`);
     if (!h.dates.length) return `<p class="muted">No history yet. Run the simulation for a while.</p>`;
@@ -549,9 +567,9 @@ async function worldPops() {
     ${rows.map(r => {
       const p = r.people;
       return hbar(`<a href="#" data-sel="${r.region}" style="display:inline">${esc(r.name.replace(' & North Africa', ''))}</a>`,
-        HUMAN_POPS.map(k => ({ v: p[k], c: POP_COLORS[k], t: POP_NAMES[k] })), mx, people(r.population_m));
+        humanPops().map(k => ({ v: p[k], c: popColor(k), t: popName(k) })), mx, people(r.population_m));
     }).join('')}
-    <div class="keyrow">${HUMAN_POPS.map(k => `<span><i style="background:${POP_COLORS[k]}"></i>${POP_NAMES[k]}</span>`).join('')}</div>
+    <div class="keyrow">${humanPops().map(k => `<span><i style="background:${popColor(k)}"></i>${popName(k)}</span>`).join('')}</div>
     <h4>Agents and robots by owner region</h4>
     ${(() => { const m2 = Math.max(...rows.map(r => r.agents_m + r.robots_m), 1e-9); return rows.map(r => hbar(esc(r.name.replace(' & North Africa', '')),
       [{ v: r.agents_m, c: 'var(--agent)', t: 'agents' }, { v: r.robots_m, c: 'var(--robot)', t: 'robots' }], m2, people(r.agents_m + r.robots_m))).join(''); })()}`;
@@ -652,18 +670,19 @@ async function worldIndustry() {
 }
 
 // ---------------------------------------------------------------- charts
-const CHARTS = [
+// Charts per worker pop and kind of work follow the game's list (spec worker-pops).
+const chartDefs = () => { const wp = workerPops(); return [
   { title: 'People and machines (log scale)', log: true, fmt: people, series: [
-    { m: 'knowledge_workers', n: 'knowledge workers', c: '#6fb3ff' }, { m: 'manual_workers', n: 'manual workers', c: '#3f7fd0' },
+    ...wp.map(w => ({ m: `workers.${w.pop}`, n: w.label.toLowerCase(), c: popColor(w.pop) })),
     { m: 'unemployed', n: 'without a job', c: '#ff7a66' }, { m: 'agents', n: 'agents', c: '#b98cff' }, { m: 'robots', n: 'robots', c: '#ffc14d' }] },
-  { title: 'Employment rate', fmt: pct, series: [{ m: 'employment_rate.knowledge_workers', n: 'knowledge workers', c: '#6fb3ff' },
-    { m: 'employment_rate.manual_workers', n: 'manual workers', c: '#3f7fd0' }, { m: 'unemployment_rate', n: 'unemployment (all)', c: '#ff7a66' }] },
-  { title: 'Wages (2026 = 1)', fmt: f2, series: [{ m: 'knowledge_wage_index', n: 'knowledge', c: '#6fb3ff' }, { m: 'manual_wage_index', n: 'manual', c: '#3f7fd0' }] },
+  { title: 'Employment rate', fmt: pct, series: [...wp.map(w => ({ m: `employment_rate.${w.pop}`, n: w.label.toLowerCase(), c: popColor(w.pop) })),
+    { m: 'unemployment_rate', n: 'unemployment (all)', c: '#ff7a66' }] },
+  { title: 'Wages (2026 = 1)', fmt: f2, series: wp.map(w => ({ m: `wage_index.${w.work}`, n: workName(w.work), c: popColor(w.pop) })) },
   { title: 'GDP and real output (bn credits / week)', fmt: num, series: [{ m: 'gdp', n: 'GDP (current prices)', c: '#5ab0ff' },
     { m: 'real_gdp', n: 'real GDP (2026 prices)', c: '#5fd08a' }, { m: 'real_consumption', n: 'real household consumption', c: '#ffc14d' }] },
   { title: 'Income shares', fmt: pct, series: [{ m: 'wage_share', n: 'wages', c: '#6fb3ff' }, { m: 'owner_income_share', n: 'owners', c: '#5fd08a' }] },
-  { title: 'Wellbeing by pop', fmt: f2, series: [{ m: 'wellbeing.capitalists', n: 'owners', c: '#5fd08a' }, { m: 'wellbeing.knowledge_workers', n: 'knowledge', c: '#6fb3ff' },
-    { m: 'wellbeing.manual_workers', n: 'manual', c: '#3f7fd0' }] },
+  { title: 'Wellbeing by pop', fmt: f2, series: [{ m: 'wellbeing.capitalists', n: 'owners', c: '#5fd08a' },
+    ...wp.map(w => ({ m: `wellbeing.${w.pop}`, n: workName(w.work), c: popColor(w.pop) }))] },
   { title: "Can't afford all basic needs", fmt: pct, series: [{ m: 'going_without', n: 'everyone', c: '#ffffff' },
     { m: 'going_without.employed', n: 'households with a job', c: '#5fd08a' }, { m: 'going_without.jobless', n: 'without a job', c: '#ff7a66' },
     { m: 'going_without_severe', n: 'less than half of them (everyone)', c: '#ffc14d' }] },
@@ -675,14 +694,14 @@ const CHARTS = [
     { m: 'deaths', n: 'deaths', c: '#ffffff' }, { m: 'deaths_from_hardship', n: 'of which from hardship', c: '#ff7a66' }] },
   { title: 'Life expectancy (years)', fmt: f2, series: [{ m: 'life_expectancy', n: 'life expectancy', c: '#ffc14d' }] },
   { title: 'Deaths from hardship since 2026 (millions)', fmt: people, series: [{ m: 'hardship_deaths_total', n: 'died from hardship since 2026', c: '#ff7a66' }] },
-  { title: 'Share of work done by machines', fmt: pct, series: [{ m: 'agent_work_share', n: 'knowledge work by agents', c: '#b98cff' },
-    { m: 'robot_work_share', n: 'manual work by robots', c: '#ffc14d' }] },
+  { title: 'Share of work done by machines', fmt: pct, series: wp.map(w => ({ m: `machine_share.${w.work}`,
+    n: `${workName(w.work)} work by ${w.kind === 'mental' ? 'agents' : 'robots'}`, c: popColor(w.pop) })) },
   { title: 'Prices (2026 = 1, log scale)', log: true, fmt: f2, series: [{ m: 'cpi', n: 'consumer prices', c: '#ffffff' },
     { m: 'price.food', n: 'food', c: '#5fd08a' }, { m: 'price.housing', n: 'housing', c: '#e083c6' }, { m: 'price.services', n: 'services', c: '#6fb3ff' },
     { m: 'price.electronics', n: 'electronics', c: '#ffc14d' }, { m: 'price.compute', n: 'compute', c: '#b98cff' }] },
   { title: 'Inflation (yearly; below 0 = deflation)', fmt: v => (v >= 0 ? '+' : '') + (100 * v).toFixed(0) + '%', zero: true,
     series: [{ m: 'inflation', n: 'consumer prices vs. a year ago', c: '#ffc14d' }] },
-];
+]; };
 
 function drawChart(svg, cfg, h) {
   const W = 440, H = 150, L = 44, B = 18, T = 6, Rm = 6;
@@ -724,7 +743,7 @@ function logTicks(lo, hi) {
 
 const AFTER = {
   pops() { drawPopCharts(); },
-  charts() { document.querySelectorAll('svg[data-chart]').forEach(svg => drawChart(svg, CHARTS[Number(svg.dataset.chart)], S.charts)); },
+  charts() { document.querySelectorAll('svg[data-chart]').forEach(svg => drawChart(svg, S.chartDefs[Number(svg.dataset.chart)], S.charts)); },
   policy() {
     document.querySelectorAll('#tabBody .lever input').forEach(inp => inp.addEventListener('change', async () => {
       const ch = { lever: inp.dataset.l, value: inp.value === '' ? null : Number(inp.value) };
@@ -843,7 +862,6 @@ async function loadSaves() {
 }
 
 // ---------------------------------------------------------------- population: treemap, pop list, pop detail
-const HUMAN_POPS = ['capitalists', 'knowledge_workers', 'manual_workers'];
 const MIN_TILE = 0.035;   // every pop gets at least this share of the treemap so small pops stay clickable
 
 function squarify(items, x, y, w, h) {
@@ -879,7 +897,7 @@ function treemap(d) {
     for (const t of tiles) {
       const p = t.pop, big = t.w > 74 && t.h > 34;
       html += `<div class="tm" data-pop="${p.pop}" title="${esc(p.label)}: ${people(p.people_m)} (${pct(p.share)})"
-        style="left:${100 * t.x / W}%;top:${100 * t.y / H}%;width:${100 * t.w / W}%;height:${100 * t.h / H}%;background:${POP_COLORS[p.pop]}">
+        style="left:${100 * t.x / W}%;top:${100 * t.y / H}%;width:${100 * t.w / W}%;height:${100 * t.h / H}%;background:${popColor(p.pop)}">
         ${big ? `${esc(p.label)}<small>${pct(p.share)}</small>` : ''}</div>`;
     }
     if (g.w > 60) html += `<div class="grp" style="left:${100 * g.x / W}%;top:${100 * g.y / H}%">${g.name}</div>`;
@@ -888,7 +906,7 @@ function treemap(d) {
 }
 
 function popList(d) {
-  const row = p => `<div class="pr" data-pop="${p.pop}"><i style="background:${POP_COLORS[p.pop]}"></i><b>${esc(p.label)}</b>
+  const row = p => `<div class="pr" data-pop="${p.pop}"><i style="background:${popColor(p.pop)}"></i><b>${esc(p.label)}</b>
     <span class="pc">${pct(p.share)}</span><span class="pn">${people(p.people_m)}</span><span class="chev">›</span></div>`;
   const by = kind => d.pops.filter(p => kind ? p.kind === 'human' : p.kind !== 'human').sort((a, b) => b.people_m - a.people_m).map(row).join('');
   return `<div class="popList"><div class="sep">Humans · ${people(d.humans_m)}</div>${by(true)}
@@ -905,15 +923,15 @@ async function popsTab() {
   }
   return `<h4>Population · ${people(d.population_m)}</h4>${treemap(d)}${popList(d)}
     <p class="muted" style="font-size:12px">Agents and robots are counted per unit, where their owners live. One agent does
-    ${f2(d.pops.find(p => p.pop === 'agents').machine.worker_equivalent)} of a knowledge worker's job, one robot
-    ${f2(d.pops.find(p => p.pop === 'robots').machine.worker_equivalent)} of a manual worker's. Small pops get a minimum tile size; the list shows real shares. Click a pop for details.</p>
+    ${f2(d.pops.find(p => p.pop === 'agents').machine.worker_equivalent)} of a human's mental work, one robot
+    ${f2(d.pops.find(p => p.pop === 'robots').machine.worker_equivalent)} of a human's physical work. Small pops get a minimum tile size; the list shows real shares. Click a pop for details.</p>
     ${S.region ? '' : await worldPops()}`;
 }
 
 function popDetail(p, d) {
   const human = p.kind === 'human', m = p.machine || {};
   const per = human ? 'person' : p.kind;
-  let h = `<div class="popHead" style="--c:${POP_COLORS[p.pop]}"><button class="ghost small" data-popback>← All pops</button>
+  let h = `<div class="popHead" style="--c:${popColor(p.pop)}"><button class="ghost small" data-popback>← All pops</button>
     <div class="sw"></div><div><div class="pt">${esc(p.label)}</div>
     <div class="muted">${people(p.people_m)} · ${pct(p.share)} of ${esc(d.name)}'s population</div></div></div>`;
   if (!d.details_available) h += `<p class="muted">Income and spending details appear after the next simulated week.</p>`;
@@ -927,7 +945,7 @@ function popDetail(p, d) {
     p.going_without != null ? tile('Going without basics', pct(p.going_without) + ` <small>${pct(p.going_without_severe)} severely</small>`) : '',
   ] : [
     tile(`Earns / ${per} / wk`, num(p.income_per_person_week)), tile(`Running cost / wk`, num(p.spending_per_person_week)),
-    tile('Does of a human job', pct(m.worker_equivalent)), tile('Can do', pct(m.capability) + ' of ' + (p.pop === 'agents' ? 'knowledge' : 'manual') + ' work'),
+    tile('Does of a human job', pct(m.worker_equivalent)), ...Object.entries(m.capability_by_work || {}).map(([work, v]) => tile('Can do', pct(v) + ` of ${workName(work)} work`)),
     m.working_here_m != null ? tile(S.region ? 'Working in this region' : 'Working', people(m.working_here_m)) : '',
   ];
   h += `<div class="tiles">${tiles.join('')}</div>`;
@@ -960,7 +978,7 @@ function popDetail(p, d) {
     h += `<h4>${human ? 'What they buy' : 'What it uses'} (units per ${per} / week)</h4>
       <div class="goodRow muted" style="font-size:11px"><span>Good</span><span>bought${human ? ' · <span style="color:#9fb3c8">public</span>' : ''} · <span style="color:#fff">|</span> ${human ? 'basic + everyday need' : 'full need'}</span><span>Spent</span><span>Short</span></div>
       ${p.goods.map(g => `<div class="goodRow"><span>${pretty(g.good)}<span class="tag">${g.tier}</span></span>
-        <div class="gb"><span style="width:${100 * (g.bought_per_person || 0) / mx}%;background:${POP_COLORS[p.pop]}"></span>${g.provided_per_person ? `<span class="prov" style="left:${100 * (g.bought_per_person || 0) / mx}%;width:${100 * g.provided_per_person / mx}%" title="public services"></span>` : ''}${g.need_per_person ? `<em style="left:${100 * g.need_per_person / mx}%"></em>` : ''}</div>
+        <div class="gb"><span style="width:${100 * (g.bought_per_person || 0) / mx}%;background:${popColor(p.pop)}"></span>${g.provided_per_person ? `<span class="prov" style="left:${100 * (g.bought_per_person || 0) / mx}%;width:${100 * g.provided_per_person / mx}%" title="public services"></span>` : ''}${g.need_per_person ? `<em style="left:${100 * g.need_per_person / mx}%"></em>` : ''}</div>
         <span>${num(g.spend_per_person)}</span><span class="${g.shortage > 0.005 ? 'down' : 'muted'}">${g.shortage > 0.005 ? pct(g.shortage) : '–'}</span></div>`).join('')}`;
   }
   if (m.note) h += `<p class="muted" style="font-size:12px">${esc(m.note)}</p>`;
@@ -978,7 +996,7 @@ async function drawPopCharts() {
   if (!h.dates.length) return;
   document.querySelectorAll('svg[data-popchart]').forEach(svg => {
     const [mtr, , fmt] = S.popCharts[Number(svg.dataset.popchart)];
-    drawChart(svg, { fmt, log: false, series: [{ m: mtr, c: POP_COLORS[S.pop] }] }, h);
+    drawChart(svg, { fmt, log: false, series: [{ m: mtr, c: popColor(S.pop) }] }, h);
   });
 }
 

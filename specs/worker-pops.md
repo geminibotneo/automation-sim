@@ -1,6 +1,6 @@
 # Worker pops: a list in data, not code
 
-**Status:** approved (2026-12-08)
+**Status:** done (approved 2026-12-08)
 **Date:** 2026-12-08
 
 ## Why
@@ -79,7 +79,7 @@ Old names are renamed when a save loads; the dashboard, run report and `server/v
 Saves keep loading: pop arrays are mapped by name, renamed history keys are renamed, and missing per-work agent placements start from the per-region placement in the save.
 
 ## Done when
-- **No change in behaviour (test):** the 2026 start matches today's to rounding; the default run to 2050 matches today's headline indicators (GDP, unemployment, wages, prices, population, deaths from hardship, tech levels per region) within 0.1% each year. Any larger difference is explained before merging.
+- **No change in behaviour (checked once, not a lasting test):** with the same rounding fix in both (below), the default run to 2050 matches the code before the refactor on every indicator, for every region and week, to about 1e-12. A lasting test would break with every later change to the model, so the check is recorded here instead.
 - **A third pop is data only (test):** a test config adds a mental worker pop with share > 0; the game runs, money and people are conserved, agents work in it, and its indicators appear. No code names it.
 - **Retraining (test):** with two pops the flows match today's rule; with three, jobless people move only to pops with jobs they can't fill, at the destination's rate.
 - **Difficulty (test):** a kind of work with difficulty < 1 has a higher φ at the same T.
@@ -87,4 +87,8 @@ Saves keep loading: pop arrays are mapped by name, renamed history keys are rena
 - The wiki pages *Pops*, *Labor*, *Technology*, *Indicators*, *API* describe the list; a decision log entry explains why.
 
 ## Outcome
-To be filled in after implementation.
+- **The refactor plays exactly as before.** Compared week by week with the old code to 2050, every indicator matches to about 1e-12, except two fixes below.
+- **"Within 0.1% to 2050" was the wrong test.** The model is very sensitive in the crisis years: the old code itself, with its starting agents changed by one part in a trillion, ends up to 67% apart on a region's unemployment and 75% on its life expectancy in the late 2040s. Exact agreement was only reachable once a rounding knife-edge was removed.
+- **Fix: a labor shortage counts only beyond rounding.** Output was limited by labor whenever the share of planned work done was below 1, and a fill of 1 minus one rounding step happened by chance; that locked the week's goods shortage in as a labor shortage. Changing the order of a sum (as the refactor did) changed whole runs. Now a fill counts as short only below 1 − 1e-9 ([decision 49](../design/decisions.md)). The default run moves within the model's normal sensitivity: in 2050 world GDP 6,206 instead of 6,280 bn a week, unemployment 31% instead of 33%, deaths from hardship since 2026 337 instead of 342 million.
+- **Fix: `agent_output_per_week`** was multiplied by 7/365 instead of the wage (a reused variable name); it now shows what an agent earns ([decision 50](../design/decisions.md)).
+- `data/pops.yaml` lists the worker pops; a test world adds a third mental pop by data alone and plays. The region page's `labor` is one entry per kind of work, and the map summary lists the worker pops so the dashboard builds its charts and bars from them.

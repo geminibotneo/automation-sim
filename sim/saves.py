@@ -18,10 +18,10 @@ FORMAT = 1
 # Plain attributes of World that make up its state.
 STATE_ATTRS = [
     "tick", "seed", "N", "emp", "agents", "robots", "T", "pg", "preg", "sur", "cap", "util", "mix",
-    "sigma_k", "sigma_m", "M_pop", "M_cap", "M_gov", "transport_loss", "inc_s", "gov_rev_s", "transfers_s",
+    "sigma", "M_pop", "M_cap", "M_gov", "transport_loss", "inc_s", "gov_rev_s", "transfers_s",
     "avg_wage", "sell_last", "fill_last", "compute_fill", "agent_marg", "agent_room", "agent_best_v",
     "rob_marg", "wellbeing", "wb_slow", "rd_units_last", "rd0", "mrel0", "mix0", "roi0", "roi_s",
-    "wage0_k", "wage0_m", "avg_wage0", "money0", "cpi0", "pub_pp0", "action_log", "events", "fin_last", "provisional", "prov_pp", "pub_share0",
+    "wage0", "avg_wage0", "money0", "cpi0", "pub_pp0", "action_log", "events", "fin_last", "provisional", "prov_pp", "pub_share0",
     "rd_split", "bill_s", "bill0", "rd_budget0", "dep_prev", "inc_pp_s", "spread",
     "age", "lfp", "part", "demo", "pop_peak",
     "fiscal_active", "bonds", "legacy_debt", "interest_arrears", "reserve_loans", "cb_money",
@@ -80,16 +80,17 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.cpi0 = None
     w.pub_pp0 = None
     w.dep_prev = None                      # saves from before agents stayed put: agents placed afresh once
-    w.auto_share_prev = np.zeros((cfg.R, 2))  # saves made before spec automation-throughput
+    w.auto_share_prev = np.zeros((cfg.R, cfg.NW))  # saves made before spec automation-throughput
     w.prod_last = np.ones((cfg.R, cfg.L))
     for k, v in d["state"].items():
         setattr(w, k, _dec(v))
+    _upgrade_worker_pops(w, cfg)
     _upgrade_regional_tech(w, cfg)
     _upgrade_people(w, cfg)
     _upgrade_households(w, cfg)
     w.rng = np.random.default_rng(w.seed)
     w._fired = {tuple(k) for k in d["fired"]}
-    w.history = defaultdict(list, {k: [np.array(row) for row in v] for k, v in d["history"].items()})
+    w.history = defaultdict(list, {RENAMED.get(k, k): [np.array(row) for row in v] for k, v in d["history"].items()})
     _upgrade_real_terms(w, cfg)
     if not hasattr(w, "fiscal_active") or not w.fiscal_active:
         fiscal.initialize(w)
@@ -98,6 +99,33 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.data_hash_saved = d.get("data_hash")
     w._auto_params()
     return w
+
+
+# Indicators renamed by spec worker-pops: old name -> new name.
+RENAMED = {
+    "knowledge_workers": "workers.knowledge_workers", "manual_workers": "workers.manual_workers",
+    "wage_knowledge": "wage.knowledge_work", "wage_manual": "wage.manual_work",
+    "knowledge_wage_index": "wage_index.knowledge_work", "manual_wage_index": "wage_index.manual_work",
+    "labor_fill.knowledge": "labor_fill.knowledge_work", "labor_fill.manual": "labor_fill.manual_work",
+    "agent_work_share": "machine_share.knowledge_work", "robot_work_share": "machine_share.manual_work",
+    "agent_capability": "capability.agents", "robot_capability": "capability.robots",
+    "research_bill.knowledge": "research_bill.mental", "research_bill.manual": "research_bill.physical",
+}
+
+
+def _upgrade_worker_pops(w: World, cfg: Config) -> None:
+    """Saves made before spec worker-pops keep knowledge and manual work in separate attributes,
+    and place agents per owner and work region only (all on knowledge work)."""
+    if hasattr(w, "sigma_k"):
+        w.sigma = np.stack([w.sigma_k, w.sigma_m], 1)
+        del w.sigma_k, w.sigma_m
+    if hasattr(w, "wage0_k"):
+        w.wage0 = np.stack([w.wage0_k, w.wage0_m], 1)
+        del w.wage0_k, w.wage0_m
+    if w.dep_prev is not None and np.ndim(w.dep_prev) == 2:
+        w.dep_prev = np.asarray(w.dep_prev)[:, :, None]
+    if hasattr(w, "auto_share_prev") and np.shape(w.auto_share_prev) != (cfg.R, cfg.NW):
+        w.auto_share_prev = np.zeros((cfg.R, cfg.NW))
 
 
 def _upgrade_regional_tech(w: World, cfg: Config) -> None:
@@ -131,12 +159,12 @@ def _upgrade_households(w: World, cfg: Config) -> None:
     spread from a freshly calibrated 2026, and split each pop's smoothed income by benefits."""
     if hasattr(w, "spread") and hasattr(w, "inc_pp_s"):
         return
-    from .config import CAP, KW, MW, NP, K
+    from .config import CAP, K
     w.spread = World(cfg, warmup=False).spread
     ben = w.levers.resolved()["unemployment_benefit"][:, None] * w.avg_wage[:, None] * w.part   # per person
     jobless = np.maximum(w.N - w.emp, 0)
-    w.inc_pp_s = np.zeros((cfg.R, NP, 2))
-    for k in (KW, MW):
+    w.inc_pp_s = np.zeros((cfg.R, cfg.NP, 2))
+    for k in cfg.WI:
         w.inc_pp_s[:, k, 1] = ben[:, k]
         rest = np.maximum(w.inc_s[:, k] - ben[:, k] * jobless[:, k] * K, 0)
         w.inc_pp_s[:, k, 0] = rest / np.maximum(w.emp[:, k] * K, 1e-300)

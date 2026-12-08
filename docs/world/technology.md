@@ -10,15 +10,15 @@ There are three technology tracks, defined in `data/tech.yaml`. **Each region ha
 - **RD_ref** is the 2026 research of the region that bought the most (East Asia, where knowledge work is cheapest), so the 2026 leader advances at the speed the whole world used to. Others advance more slowly, in proportion to their research (α = 0.5: four times the research, twice the speed).
 - **Spillover:** regions behind the leader (`T_frontier`, the highest level) close 20% of the gap a year (`spillover_per_year`).
 - `T^β` makes progress build on itself; `(1 − T/T_max)` slows it near the ceiling.
-- Agents can do R&D work too, which feeds back into agent technology.
+- Agents can do the work research buys, which feeds back into agent technology.
 
 ## Who pays for research
 Owners spend on research according to the costs it could cut ([decision 25](../design/decisions.md)). Each region tracks three **bills** (smoothed, at planned output):
 
 | Bill | Research it pulls |
 |---|---|
-| all knowledge work needed × the knowledge wage (whether humans or agents do it) | agent |
-| all manual work needed × the manual wage | robot |
+| all mental work needed × its wages (whether humans or agents do it) | agent |
+| all physical work needed × its wages | robot |
 | producers' spending on goods inputs | production |
 
 ```
@@ -38,11 +38,13 @@ The base shares are 40/30/30, so in 2026 every region spends 6% of its investmen
 | **production** | all recipes | every non-labor input × `T^production_input_exp` |
 
 ## Capability φ
-φ is the share of knowledge (or manual) work machines **can** do:
+φ is the share of a kind of work machines **can** do: agents for mental work (from their agent technology), robots for physical work (from their robot technology):
 
 ```
-φ = φ_max / (1 + exp(−k · (ln T − ln T_half)))
+φ[work] = φ_max / (1 + exp(−k · (ln T − ln(T_half · difficulty[work]))))
 ```
+
+Each kind of work has a `difficulty` in `data/pops.yaml` ([spec worker-pops](../specs/worker-pops.md)): 1 is the machine's general curve (`capability.agents`, `capability.robots`), below 1 machines can do the work earlier. Knowledge and manual work both have difficulty 1.
 
 Both reach **100%**: there is no permanent "humans only" share ([decision 10](../design/decisions.md)).
 

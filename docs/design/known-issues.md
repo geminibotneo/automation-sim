@@ -1,7 +1,7 @@
 # Known issues
 
 - **"Employed" but unpaid.** When output is cut, people are laid off at 4% a week. Until then they count as employed but are paid only for the work actually done, and get no unemployment benefit, so unemployment looks milder than the loss of income. Rare since wages and machine building use planned labor demand.
-- **R&D comes before production.** Owners' R&D budgets get knowledge work first; because the budget is in credits, R&D buys more hours as wages fall. Watch `labor_fill.knowledge` (left open when planned labor demand was added).
+- **R&D comes before production.** Owners' R&D budgets get knowledge work first; because the budget is in credits, R&D buys more hours as wages fall. Watch `labor_fill.knowledge_work` (left open when planned labor demand was added).
 - **Energy price spikes.** Power plants are slow to build, so energy prices nearly double when demand jumps: around 2033 (a billion agents) and around 2046 (robots).
 - **Workers in rich regions struggle by 2050.** With most manual work done by robots and wages at the minimum, wellbeing in North America and East Asia falls to about 0.5 by 2050, despite public services. This may be the model's honest answer to "who gets the output", but it depends on the wage-price issue above.
 - **Basic income is limited by capacity.** Chip fabs and mines can only grow by building new capacity, which takes time, so a demand surge soon runs into chips and raw materials.

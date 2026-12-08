@@ -158,7 +158,7 @@ def checks(w: World) -> list[dict]:
     # hidden labor shortages (planned labor demand)
     worst = []
     for i, r in enumerate(c.regions):
-        for kind in ("knowledge", "manual"):
+        for kind in c.works:
             m = f"labor_fill.{kind}"
             if m not in h:
                 continue
@@ -170,7 +170,7 @@ def checks(w: World) -> list[dict]:
     if worst:
         longest, r, kind = max(worst)
         out.append({"check": "no hidden labor shortages", "status": "pass" if longest <= 26 else "flag",
-                    "detail": (f"longest run below half the planned work: {longest} week{'' if longest == 1 else 's'} ({r}, {kind} work); "
+                    "detail": (f"longest run below half the planned work: {longest} week{'' if longest == 1 else 's'} ({r}, {kind.replace('_', ' ')}); "
                                if longest else "no region ever did less than half its planned work; ") + "limit 26 weeks"})
     # wellbeing swings after 2040
     t0 = 14 * 52

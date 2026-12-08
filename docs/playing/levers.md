@@ -30,7 +30,7 @@ Government research spending, as a share of tax revenue. It adds to the owners' 
 Public services and health care (60% services, 40% health care), **delivered to everyone per person**, where they count toward people's needs. **1 = each region's 2026 real services and health care per person**, scaled by population ([spec government](../specs/government.md)). Because it is set in real terms rather than as a share of revenue, new tax revenue (such as an automation tax) frees up budget for transfers instead of being spent automatically on extra services. See [Government](../world/government.md).
 
 ### `retraining_subsidy`
-Speeds up retraining: jobless workers switching between knowledge and manual work when the other kind has open jobs (0 = normal speed, 1 = four times as fast; the factor is `1 + retrain_subsidy_boost × lever`, with the boost in `data/params.yaml`). See [retraining](../world/labor.md#hiring-layoffs-and-retraining).
+Speeds up retraining: jobless workers moving into another worker pop when it has open jobs its own jobless can't fill (0 = normal speed, 1 = four times as fast; the factor is `1 + retrain_subsidy_boost × lever`, with the boost in `data/params.yaml`). See [retraining](../world/labor.md#hiring-layoffs-and-retraining).
 
 ## How the budget fits together
 Revenue (income tax + automation tax) pays for transfers (benefits and basic income), R&D funding and public services. Public services are set in real units per person and transfers are indexed to consumer prices, so spending and revenue stay independent in the general budget; negative cash is debt. See [Government](../world/government.md).
