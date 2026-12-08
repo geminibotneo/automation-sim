@@ -76,6 +76,7 @@ nav:
       - "Research": specs/research.md
       - "Researchers": specs/researchers.md
       - "Run report": specs/run-report.md
+      - "Version and restart": specs/version-and-restart.md
       - "Wiki": specs/wiki.md
       - "Worker pops": specs/worker-pops.md
   - Reference (generated):

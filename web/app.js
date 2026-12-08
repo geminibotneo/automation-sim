@@ -804,6 +804,7 @@ function connect() {
   ws.onmessage = ev => {
     const m = JSON.parse(ev.data);
     if (m.running !== undefined) showTime(m); else if (m.date) { $('#date').textContent = m.date; }
+    if (m.type === 'restarting') { waitForRestart(); return; }
     if (m.type === 'new_game' || m.type === 'loaded') { refreshMap().then(() => refreshTab(true)); return; }
     if (m.type === 'tick' && m.new_events && m.new_events.length) toast(m.new_events[m.new_events.length - 1].message);
     scheduleRefresh();
@@ -839,12 +840,46 @@ function bindControls() {
     selectRegion(null);
     toast('New game started');
   };
+  $('#restartServer').onclick = async () => {
+    if (!confirm('Restart the server? It loads the code now on disk and starts a new game from 2026. Unsaved progress is lost.')) return;
+    await api('/api/restart', {});
+    waitForRestart();
+  };
   $('#saveBtn').onclick = async () => {
     const name = $('#saveName').value.trim() || ('save-' + (S.time ? S.time.date : 'game'));
     await api('/api/save', { name });
     toast(`Saved as "${name}"`);
     loadSaves();
   };
+}
+// ---------------------------------------------------------------- version & server restart (spec version-and-restart)
+function showVersion(v) {
+  S.version = v;
+  const date = v.date ? ` · ${v.date}` : '';
+  $('#version').textContent = v.label + date;
+  $('#version').title = `Code version: git commit ${v.label}${date}. Server started ${new Date(v.started_at).toLocaleString()}.`;
+  $('#menuVersion').textContent = v.label + date;
+  $('#menuStarted').textContent = new Date(v.started_at).toLocaleString();
+}
+// After a restart the server comes back with a new start time; then reload the page so the
+// dashboard's own files are the new version too.
+async function waitForRestart() {
+  if (waitForRestart.busy) return;
+  waitForRestart.busy = true;
+  S.time = { ...S.time, running: false };
+  $('#menuMsg').textContent = 'Restarting the server…';
+  toast('Restarting the server…');
+  const before = S.version && S.version.started_at;
+  for (let i = 0; i < 90; i++) {
+    await new Promise(r => setTimeout(r, 1000));
+    try {
+      const r = await fetch('/api/version', { cache: 'no-store' });
+      if (r.ok && (await r.json()).started_at !== before) { location.reload(); return; }
+    } catch { /* still down */ }
+  }
+  waitForRestart.busy = false;
+  $('#menuMsg').textContent = '';
+  toast('The server did not come back within 90 s');
 }
 async function openMenu() {
   $('#modal').classList.remove('hidden');
@@ -1005,6 +1040,7 @@ async function drawPopCharts() {
 (async function boot() {
   buildMap(); buildChips(); bindControls();
   showTime(await api('/api/time'));
+  api('/api/version').then(showVersion).catch(console.error);
   await refreshMap();
   refreshTab(true);
   connect();

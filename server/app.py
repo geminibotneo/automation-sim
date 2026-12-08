@@ -4,6 +4,10 @@ Run:  .venv/bin/uvicorn server.app:app --host 0.0.0.0 --port 8080
 """
 from __future__ import annotations
 
+import asyncio
+import datetime as dt
+import os
+import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -13,6 +17,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from sim import LeverError, report
+from sim.version import version_info
 
 from . import views
 from .game import Game, GameError
@@ -20,6 +25,10 @@ from .game import Game, GameError
 WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 WIKI_DIR = Path(__file__).resolve().parent.parent / "site"   # built by mkdocs (see docs/dev/running.md)
 game: Game | None = None
+# The version of the code this process runs, read once at startup: later changes to the checkout
+# don't change what is running until the server restarts (spec version-and-restart).
+VERSION = {**version_info(), "started_at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+RESTART_DELAY = 0.5   # seconds: lets the response and the "restarting" message go out first
 
 
 @asynccontextmanager
@@ -221,6 +230,42 @@ async def load(body: SaveName):
 @app.post("/api/new")
 async def new_game(body: NewGame):
     return await game.new_game(body.seed)
+
+
+# ------------------------------------------------------------------ server (spec version-and-restart)
+@app.get("/api/version")
+async def version():
+    """The code version this server runs (git commit and date) and when it started."""
+    return VERSION
+
+
+def _restart_argv() -> list[str] | None:
+    """The command that started this server, to run again; None if uvicorn didn't start it (e.g. tests)."""
+    if Path(sys.argv[0]).name == "uvicorn" or sys.argv[0].endswith(os.path.join("uvicorn", "__main__.py")):
+        return [sys.executable, "-m", "uvicorn", *sys.argv[1:]]
+    return None
+
+
+def _exec(argv: list[str]):
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execv(argv[0], argv)
+
+
+def _schedule_restart(argv: list[str]):
+    asyncio.get_running_loop().call_later(RESTART_DELAY, _exec, argv)
+
+
+@app.post("/api/restart")
+async def restart():
+    """Restarts the server process with the code now on disk. The game in memory is lost unless saved."""
+    argv = _restart_argv()
+    if argv is None:
+        raise HTTPException(409, "this server wasn't started by uvicorn, so it can't restart itself")
+    game.running = False
+    game._publish({"type": "restarting", "version": VERSION})
+    _schedule_restart(argv)
+    return {"ok": True, "version": VERSION}
 
 
 # ------------------------------------------------------------------ live updates

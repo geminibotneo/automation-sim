@@ -10,12 +10,12 @@ from __future__ import annotations
 
 import datetime as dt
 import math
-import subprocess
 from pathlib import Path
 
 import numpy as np
 import yaml
 
+from .version import code_version
 from .world import World
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -31,15 +31,6 @@ def _num(x):
     """JSON-safe float (NaN and infinity become None)."""
     x = float(x)
     return x if math.isfinite(x) else None
-
-
-def _code_version() -> str | None:
-    try:
-        out = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True,
-                             text=True, timeout=5)
-        return out.stdout.strip() or None
-    except (OSError, subprocess.SubprocessError):
-        return None
 
 
 def _metric_docs() -> list[tuple[str, dict]]:
@@ -237,7 +228,7 @@ def build(w: World, resolution: str = "year") -> dict:
             "finished": bool(w.finished),
             "seed": w.seed,
             "data_version": c.data_hash,
-            "code_version": _code_version(),
+            "code_version": code_version(),
             "regions": {r: c.region_names[i] for i, r in enumerate(c.regions)},
             "resolution": resolution,
             "units": UNITS_NOTE,
