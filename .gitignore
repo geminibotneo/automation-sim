@@ -8,3 +8,6 @@ out/
 site/
 docs/reference/
 docs/specs/
+.env
+secrets.env
+
