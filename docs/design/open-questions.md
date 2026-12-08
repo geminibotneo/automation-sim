@@ -17,3 +17,9 @@ Mostly gameplay questions, decided in the gameplay discussion.
 10. **Investment that follows demand.** Owners invest a fixed 69% of their income however much the economy can buy, so any tax on owners cuts investment one for one.
 11. **Missing levers:** transfers between regions (Africa and South Asia have almost no automation to tax), public ownership or a wealth fund, public house building.
 12. **A floor on how far life expectancy can fall** in one step, so extreme runs stay readable.
+13. **Jagged machine skills.** Instead of one difficulty per kind of work ([spec worker-pops](../specs/worker-pops.md)), machines would have general skills (mental and physical) with spikes grown by research aimed at them, and each kind of work would draw on some skills.
+14. **Any pop can own property.** Owners are a separate pop in code; the idea is that any pop can own capital and, with enough of it, live from dividends.
+15. **A robot is an agent with a body.** Robot skill could depend on agent technology (the planning) plus a body and a fast local control layer, instead of its own track; later local models vs. cloud agents.
+16. **Office work is slow to adopt** (legacy systems, politics, relationships, liability): an adoption friction separate from what agents can do.
+17. **Retraining between specific pops** (e.g. researchers into office work faster than manual workers): pair overrides on top of the entry rate per pop.
+18. **Research rework:** labs as capital, capital needs per field, owners investing in research by its recent returns ([spec researchers](../specs/researchers.md#not-in-this-spec-research-rework-next)).
