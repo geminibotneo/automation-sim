@@ -1,7 +1,7 @@
 # Worker pops and labor
 
 **Status:** live
-**Date:** 2026-12-08
+**Date:** 2026-12-10
 
 ## Why
 Worker pops and the kinds of work they sell are defined in data rather than hardcoded, so adding a new occupation (like `researchers`, or future roles) requires minimal code changes. Wages adjust to labor demand and partly track consumer prices, with a real minimum wage floor so automation shows up as unemployment rather than collapsing wages to zero.
@@ -12,29 +12,42 @@ Worker pops and the kinds of work they sell are defined in data rather than hard
 1. **Data-driven worker pops.** `data/pops.yaml` defines an ordered list of worker pops. Each worker pop sells one unique kind of work (`knowledge_workers → knowledge_work`, `manual_workers → manual_work`, `researchers → research_work`). Owners (capitalists) remain a separate non-working pop.
 2. **Mental vs. physical work.** Each kind of work is tagged `mental` (local humans, or **agents** from any region) or `physical` (local humans, or **robots** in that region).
 3. **Machine allocation.** Agents choose the `(region, mental work)` pair with the highest after-tax earnings (subject to weekly movement cap `agent_move_per_week`); robots choose among physical works in their own region. Machines move freely between kinds of work they are capable of without retraining.
-4. **Per-work capability.** Machine tech level `T` sets a general logistic curve; each kind of work scales its midpoint by `difficulty`:
+4. **Idle machines.**
+   - **Agents** are added gradually: owners add up to `agents.growth_max` (2%) a week while there is profitable work nobody does. Agents left without work after placement are **idle**: a reserve owners keep and pay for in full (compute and energy), ready to work again as soon as work returns. While there are idle agents, the fleet shrinks by at most `agents.idle_trim_max` (1%) a week.
+   - **Robots** are bodies, capital bought with `robot_bodies` that wears out at `robots.retire_rate` a week. Only robots at work pay running costs (compute, energy, machines); an idle body is switched off, costs nothing and still wears out. Idle bodies are capital, not a pop.
+   - The 2026 calibration assumes every machine works; the first weeks settle the difference.
+5. **Per-work capability.** Machine tech level `T` sets a general logistic curve; each kind of work scales its midpoint by `difficulty`:
    ```
    φ[work] = φ_max / (1 + exp(−k · (ln T − ln(phi_half · difficulty[work]))))
    ```
    Output per machine (`q`), compute, and energy remain per machine. Where agents from multiple owners work on the same kind of work in a region, the most capable sets `φ`.
-5. **Wages and price pass-through.** Each week, wages move with labor-market tightness plus `wages.price_link × ΔCPI/CPI` (default `0.7`), floored at the indexed minimum wage (`minimum_wage × 2026 regional average wage × CPI`, [government](government.md)).
-6. **Retraining by destination.** Each worker pop has an entry rate `retrain_in`. Jobless workers from any pop move into pops that have open jobs their own jobless cannot fill, at each destination's `retrain_in` (scaled by `retraining_subsidy`), split proportionally across unfilled openings. Savings and age mix move with retraining workers.
-7. **Living standard.** Regional living standard scales from one named pop's 2026 output per worker (`living_standard_pop: manual_workers`, ÷ 850).
-8. **Labor shortage threshold.** A labor fill counts as short only below `1 − 1e-9` to avoid floating-point rounding knife-edges locking goods shortages in as labor shortages.
+6. **Wages and price pass-through.** Each week, wages move with labor-market tightness plus `wages.price_link × ΔCPI/CPI` (default `0.7`), floored at the indexed minimum wage (`minimum_wage × 2026 regional average wage × CPI`, [government](government.md)).
+7. **Retraining by destination.** Each worker pop has an entry rate `retrain_in`. Jobless workers from any pop move into pops that have open jobs their own jobless cannot fill, at each destination's `retrain_in` (scaled by `retraining_subsidy`), split proportionally across unfilled openings. Savings and age mix move with retraining workers.
+8. **Living standard.** Regional living standard scales from one named pop's 2026 output per worker (`living_standard_pop: manual_workers`, ÷ 850).
+9. **Labor shortage threshold.** A labor fill counts as short only below `1 − 1e-9` to avoid floating-point rounding knife-edges locking goods shortages in as labor shortages.
 
 ### Data / parameters
 - `data/pops.yaml`: `workers` map (`work`, `kind`, `share`, `output_per_worker`, `difficulty`, `retrain_in`) and `living_standard_pop`. Every worker pop must have matching entries in `households.savings`, `income_tax`, and `needs.class_multiplier` (missing entries fail at load).
 - `data/goods.yaml`: every `work` named in `workers` is a labor good.
 - `data/params.yaml`: `wages.price_link`, `labor.agent_move_per_week`, `investment.rd_work_share`.
+- `data/tech.yaml`: `agents.growth_max`, `agents.idle_trim_max`, `robots.retire_rate`.
 
 ### Indicators / API / dashboard
 - Generic dotted indicators generated over `workers`: `workers.<pop>`, `employment_rate.<pop>`, `wage.<work>`, `wage_index.<work>`, `labor_fill.<work>`, `machine_share.<work>`, `capability.<work>` (plus general `capability.agents`, `capability.robots`), and `research_bill.mental` / `research_bill.physical`.
 - Region and map APIs expose worker pops and labor entries generically so the dashboard, charts, and run report build from the list.
+- **Machine pops by role.** The Pops tab and `/api/state/pops` show machines as one pop per worker pop they stand in for, named by kind: `agentic_<pop>` for mental work (*Agentic knowledge workers*, *Agentic researchers*) and `robotic_<pop>` for physical work (*Robotic manual workers*), counted where their owners live, with their earnings and automation tax for that work. Roles are a view of the week's placement, not separate stocks (machines still switch work freely, rule 3).
+  - An agent role pop holds the agents doing that work and the **idle agents that last did it**, with the share at work (`machine_working_share.<pop>`), like a human pop's employment rate. Agents a role lost since last week are idle in that role first; other idle agents (new ones, or more than the roles lost) are spread by the working shares. The agent role pops add up to all agents.
+  - A robot role pop holds the robots at work on that work.
+  - Indicators `machines.<pop>` give each pop's size history. Saves from before these indicators show one *Agents* and one *Robots* pop until the next simulated week.
+- **Robot bodies as capital.** Idle robot bodies (`robots_idle`) are listed under the Pops tab's machines as a muted line, not a pop, and in a **Capital held** card in the Industry tab (region and world): bodies held, at work, idle and wear per week. `robots` counts all bodies and `robots_deployed` those at work. The card is the place where stockpiles of other goods will appear ([spec stockpiling](stockpiling.md)).
+- **Pops treemap** sizes every tile by its true share, with no minimum tile size; pops under 0.5% of the population get no tile, so the map has no slivers. The list below it shows every pop.
 
 ### Saves
 - Pop arrays map by pop name on load; legacy indicator names (e.g. `knowledge_workers`, `wage_knowledge`, `agent_work_share`) are renamed automatically; missing per-work agent placements initialize from per-region placements.
 
 ## Invariants
+- **Running costs:** every agent pays running costs, idle ones included; of the robots, only those at work do (`tests/test_sim.py::test_idle_robots_cost_nothing`).
+- **Role pops add up:** agent role pops to all agents, robot role pops to the robots at work; idle agents stay in the role they lost (`test_machine_pops_by_role`, `test_idle_agents_keep_their_role`).
 - **Data-only extensibility:** adding a new worker pop solely in config runs cleanly with conserved money and people, machine participation, and generated indicators (`tests/test_worker_pops.py`).
 - **Difficulty curve:** a work with `difficulty < 1` has a higher `φ` at the same `T`.
 - **Retraining:** jobless workers move only into pops with unfilled openings, at each destination's `retrain_in`.

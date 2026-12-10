@@ -162,6 +162,7 @@ def region_detail(w: World, region: str) -> dict:
     automated = {"agents_owned_m": r(w.agents[i]), "robots_m": r(w.robots[i]),
                  "agent_worker_equivalent": r(w.qa[i]), "robot_worker_equivalent": r(w.qr[i]),
                  "agent_capability": r(w.phi_a[i]), "robot_capability": r(w.phi_r[i])}
+    automated["capital_held"] = capital_held(w, [i])
     labor = {}
     if last:
         lab = last["lab"]
@@ -305,6 +306,19 @@ MAP_METRICS = ["unemployment_rate", "automated_share", "gdp_per_capita", "wellbe
                "hardship_deaths_share", "life_expectancy", "hardship_deaths_total", "population_vs_peak"]
 
 
+def capital_held(w: World, ix) -> list:
+    """Capital goods owners hold (Industry tab): robot bodies, at work or switched off. The first
+    entry of a list that stockpiles of other goods will join (spec stockpiling)."""
+    c = w.cfg
+    held = float(w.robots[ix].sum())
+    lab = (getattr(w, "last", None) or {}).get("lab")
+    working = float(lab["robots_dep"][ix].sum()) if lab else None
+    return [{"good": "robot_bodies", "unit": "robots", "held_m": r(held), "in_use_m": r(working) if working is not None else None,
+             "in_use_share": r(working / held) if working is not None and held > 0 else None,
+             "wear_per_week": r(c.tech["robots"]["retire_rate"]),
+             "note": "Robot bodies at work are the robotic worker pops; idle bodies are switched off and cost nothing to run, but still wear out."}]
+
+
 def regions_summary(w: World) -> dict:
     """Key numbers for every region at once (for the map)."""
     c = w.cfg
@@ -322,7 +336,8 @@ def regions_summary(w: World) -> dict:
     world = {m: r(w.history[m][-1][-1]) for m in MAP_METRICS} if w.history["gdp"] else {}
     workers = [{"pop": name, "label": pop_label(name), "work": c.works[j], "kind": "mental" if c.mental[j] else "physical"}
                for j, name in enumerate(c.worker_pops)]
-    return {**clock_info(w), "regions": rows, "world": world, "map_metrics": MAP_METRICS, "worker_pops": workers}
+    return {**clock_info(w), "regions": rows, "world": world, "map_metrics": MAP_METRICS, "worker_pops": workers,
+            "capital_held": capital_held(w, np.arange(c.R))}
 
 
 def history_multi(w: World, metrics: list[str], region: str | None = None, points: int = 200) -> dict:
@@ -430,6 +445,7 @@ def _pp(total_bn, people_m):
 
 def pops(w: World, region: str | None = None) -> dict:
     """All pops of a region (or the world) in one record format: humans, agents and robots alike.
+    Machines come as one pop per role (the agents or robots doing each kind of work) plus the idle ones.
 
     Money: per person (or per machine) in credits per week. Quantities: units per person per week
     (one unit = 1 credit at 2026 prices). Fields that do not apply to a pop type are null.
@@ -441,7 +457,11 @@ def pops(w: World, region: str | None = None) -> dict:
     S = lambda a: float(np.asarray(a)[ix].sum())
     N = w.N[ix].sum(0)
     agents, robots = S(w.agents), S(w.robots)
-    total = float(N.sum()) + agents + robots
+    # idle robot bodies are capital, not a pop (spec worker-pops): only robots at work count
+    hist = w.history
+    by_role = all(hist.get(k) for k in [f"machines.{n}" for n in c.machine_pops] + ["robots_idle"])
+    idle_bodies = float(np.asarray(hist["robots_idle"][-1], float)[ix].sum()) if by_role else 0.0
+    total = float(N.sum()) + agents + robots - idle_bodies
     nonlab = [g for g in range(c.G) if not c.is_labor[g]]
     tier_of = {g: ("basic" if c.need_basic[g] else "everyday" if c.need_everyday[g] else "luxury") for g in nonlab}
     out = []
@@ -454,6 +474,7 @@ def pops(w: World, region: str | None = None) -> dict:
         ag = w.age[ix, k].sum(0)        # spec population
         rec["age_groups"] = {"children_m": r(float(ag[0])), "working_age_m": r(float(ag[1])), "retired_m": r(float(ag[2]))}
         if k != CAP:
+            rec["headcount_metric"] = f"workers.{name}"
             rec["of_working_age_m"] = r(float((w.N[ix, k] * w.part[ix, k]).sum()))
             rec["employment_rate"] = r(S(w.emp[:, k]) / max(n, 1e-12))
             rec["with_job_m"] = r(S(w.emp[:, k] * w.part[:, k]))
@@ -515,41 +536,70 @@ def pops(w: World, region: str | None = None) -> dict:
                             "going_without_severe": r(float((ppl[:, gi] * sv[:, gi]).sum() / pg)) if pg > 1e-12 else None}
         out.append(rec)
 
-    # machines: same record, with running costs in place of needs
-    for name, count in (("agents", agents), ("robots", robots)):
-        rec = {"pop": name, "label": pop_label(name), "kind": name[:-1], "people_m": r(count), "share": r(count / total),
-               "wellbeing": None, "savings_per_person": None}
-        if name == "agents":
-            rec["machine"] = {"worker_equivalent": r(_at(w.qa, ix, w.agents)), "capability": r(_at(w.phi_a, ix, w.agents)),
-                              "capability_by_work": {work: r(_at(w.phi_w[:, j], ix, w.agents)) for j, work in enumerate(c.works) if c.mental[j]},
-                              "note": "Agents carry their owners' technology and do mental work wherever it pays best; they are counted where their owners live."}
-            ups = [("compute", _at(w.ca, ix, w.agents)), ("energy", w.ea)]
-        else:
-            rec["machine"] = {"worker_equivalent": r(_at(w.qr, ix, w.robots)), "capability": r(_at(w.phi_r, ix, w.robots)),
-                              "capability_by_work": {work: r(_at(w.phi_w[:, j], ix, w.robots)) for j, work in enumerate(c.works) if not c.mental[j]},
-                              "note": "Robots do physical work in the region where they are built, with its robot technology."}
-            ups = [("compute", _at(w.cr, ix, w.robots)), ("energy", w.er), ("machines", w.mr)]
-        if has:
-            lab = last["lab"]
-            here = S(lab["agents_dep" if name == "agents" else "robots_dep"])
-            rec["machine"]["working_here_m"] = r(here)
-            rec["machine"]["working_share"] = r(min(1.0, here / count)) if region is None and count > 0 else None
-            earn = S(last["agent_rev"] if name == "agents" else last["robot_rev"])
-            tax = S(last["tax_auto"]) * (earn / max(S(last["agent_rev"]) + S(last["robot_rev"]), 1e-12))
-            pbx = last["pb"][ix].mean(0)
-            Fx = last["Fin"][ix].mean(0) if "Fin" in last else last["F"][ix].mean(0)   # upkeep is served with producers
-            cost = sum(q * pbx[c.gi[g]] for g, q in ups)
-            rec["income"] = [{"source": "Earnings for its owner", "per_person_week": _pp(earn, count)},
-                             {"source": "Automation tax", "per_person_week": _pp(-tax, count)}]
-            rec["income_per_person_week"] = _pp(earn - tax, count)
-            rec["goods"] = [{"good": g, "tier": "upkeep", "bought_per_person": r(q * Fx[c.gi[g]]), "need_per_person": r(q),
-                             "spend_per_person": r(q * Fx[c.gi[g]] * pbx[c.gi[g]]), "price": r(pbx[c.gi[g]]),
-                             "shortage": r(1 - Fx[c.gi[g]])} for g, q in ups]
-            rec["spending_per_person_week"] = r(cost)
-            rec["needs"] = {"running": r(float(w.compute_fill))}
-        out.append(rec)
+    # machines: same record, with running costs in place of needs, one pop per role (counted where
+    # their owners live): robots at work on each physical work, and agents on each mental work with
+    # their idle ones (a reserve, in the role they last had) and the share at work.
+    # Saves from before roles: one record per kind until next week.
+    Mi, Pi = np.where(c.mental)[0], np.where(~c.mental)[0]
+    if has:
+        lab = last["lab"]
+        r_tax = (last["tax_auto"] - lab["agent_tax_work"]) / np.maximum(last["robot_rev"], 1e-12)   # robot tax rate, by region
+        earn_w = np.zeros((c.R, c.NW))
+        tax_w = np.zeros((c.R, c.NW))
+        earn_w[:, Mi], tax_w[:, Mi] = lab["agent_earn_ow"], lab["agent_tax_ow"]
+        earn_w[:, Pi] = lab["robot_earn_w"]
+        tax_w[:, Pi] = lab["robot_earn_w"] * r_tax[:, None]
+        pbx = last["pb"][ix].mean(0)
+        Fx = last["Fin"][ix].mean(0) if "Fin" in last else last["F"][ix].mean(0)   # upkeep is served with producers
+
+    def machine(name, label, kind, count, works, earn=None, tax=None, working=None):
+        agent = kind == "agent"
+        stock = w.agents if agent else w.robots
+        rec = {"pop": name, "label": label, "kind": kind, "role": c.works[works[0]] if len(works) == 1 else None,
+               "people_m": r(count), "share": r(count / total), "wellbeing": None, "savings_per_person": None,
+               "headcount_metric": f"machines.{name}" if by_role else name}
+        rec["machine"] = {"worker_equivalent": r(_at(w.qa if agent else w.qr, ix, stock)),
+                          "capability": r(_at(w.phi_a if agent else w.phi_r, ix, stock)),
+                          "capability_by_work": {c.works[j]: r(_at(w.phi_w[:, j], ix, stock)) for j in works},
+                          "note": ("Agents carry their owners' technology and do mental work wherever in the world it pays best; "
+                                   "they are counted where their owners live." if agent else
+                                   "Robots do physical work in the region where they are built, with its robot technology.")}
+        if working is not None:         # agents: the role's members at work, the rest idle (spec worker-pops)
+            rec["machine"]["working_m"] = r(working)
+            rec["machine"]["working_share"] = r(working / count) if count > 1e-12 else None
+        if not has:
+            return rec
+        ups = [("compute", _at(w.ca, ix, w.agents)), ("energy", w.ea)] if agent else \
+              [("compute", _at(w.cr, ix, w.robots)), ("energy", w.er), ("machines", w.mr)]
+        cost = sum(q * pbx[c.gi[g]] for g, q in ups)
+        earn = earn or 0.0
+        tax = tax or 0.0
+        rec["income"] = [{"source": "Earnings for its owner", "per_person_week": _pp(earn, count)},
+                         {"source": "Automation tax", "per_person_week": _pp(-tax, count)}] if earn > 1e-12 else []
+        rec["income_per_person_week"] = _pp(earn - tax, count) if count > 1e-12 else None
+        rec["goods"] = [{"good": g, "tier": "upkeep", "bought_per_person": r(q * Fx[c.gi[g]]), "need_per_person": r(q),
+                         "spend_per_person": r(q * Fx[c.gi[g]] * pbx[c.gi[g]]), "price": r(pbx[c.gi[g]]),
+                         "shortage": r(1 - Fx[c.gi[g]])} for g, q in ups]
+        rec["spending_per_person_week"] = r(cost)
+        rec["needs"] = {"running": r(float(w.compute_fill))}
+        return rec
+
+    if by_role:
+        last_of = lambda k: np.asarray(hist[k][-1], float)[: c.R][ix]
+        for j, name in enumerate(c.machine_pops):
+            label = ("Agentic " if c.mental[j] else "Robotic ") + pop_label(c.worker_pops[j]).lower()
+            size = last_of(f"machines.{name}")
+            share = hist.get(f"machine_working_share.{name}")
+            working = float((size * np.asarray(share[-1], float)[: c.R][ix]).sum()) if c.mental[j] and share else None
+            out.append(machine(name, label, "agent" if c.mental[j] else "robot", float(size.sum()), [j],
+                               S(earn_w[:, j]) if has else None, S(tax_w[:, j]) if has else None, working))
+    else:
+        for name, count, works in (("agents", agents, Mi), ("robots", robots, Pi)):
+            out.append(machine(name, pop_label(name), name[:-1], count, list(works),
+                               S(earn_w[:, works]) if has else None, S(tax_w[:, works]) if has else None))
 
     return {**clock_info(w), "region": region, "name": "World" if region is None else c.region_names[ix[0]],
             "population_m": r(total), "humans_m": r(float(N.sum())), "pops": out,
+            "idle_robot_bodies_m": r(idle_bodies) if by_role else None,
             "units": "money per person (or machine) in credits/week; goods in units per person per week (1 unit = 1 credit at 2026 prices)",
             "details_available": has}

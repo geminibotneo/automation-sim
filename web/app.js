@@ -106,7 +106,10 @@ const IND_COLORS = { farm: '#5fd08a', mine: '#c99a6b', power_plant: '#ffc14d', c
 const KIND_COLORS = { consumer: '#5fd08a', input: '#ffc14d', capital: '#b98cff' };
 const KIND_NAMES = { consumer: 'consumer goods', input: 'inputs', capital: 'capital goods' };
 const REGION_COLORS = ['#6fb3ff', '#3f7fd0', '#5fd08a', '#ffc14d', '#ff7a66', '#b98cff', '#e083c6'];
-const POP_COLORS = { capitalists: '#5fd08a', knowledge_workers: '#6fb3ff', manual_workers: '#3f7fd0', agents: '#b98cff', robots: '#ffc14d' };
+const POP_COLORS = { capitalists: '#5fd08a', knowledge_workers: '#6fb3ff', manual_workers: '#3f7fd0', agents: '#b98cff', robots: '#ffc14d',
+ };
+// machine pops by role (agentic_<pop>, robotic_<pop>): shades of the agent and robot colors
+const MACHINE_SHADES = { agentic_: ['#b98cff', '#dcc6ff', '#8a5ce6', '#c9a3ff'], robotic_: ['#ffc14d', '#ffe09e', '#d99a26', '#ffd070'] };
 const POP_NAMES = { capitalists: 'Owners', knowledge_workers: 'Knowledge workers', manual_workers: 'Manual workers', agents: 'Agents', robots: 'Robots' };
 const EXTRA_COLORS = ['#4fd1c5', '#e083c6', '#ff9f4d', '#9aa7b8'];
 // Worker pops come from the game (spec worker-pops): each sells one kind of work, mental or physical.
@@ -116,6 +119,10 @@ const workerPops = () => (S.map && S.map.worker_pops) || [
 const humanPops = () => ['capitalists', ...workerPops().map(w => w.pop)];
 function popColor(pop) {
   if (POP_COLORS[pop]) return POP_COLORS[pop];
+  for (const [pre, shades] of Object.entries(MACHINE_SHADES)) if (pop.startsWith(pre)) {
+    const same = workerPops().filter(w => (w.kind === 'mental') === (pre === 'agentic_')).map(w => w.pop);
+    return shades[Math.max(0, same.indexOf(pop.slice(pre.length))) % shades.length];
+  }
   const extra = workerPops().filter(w => !POP_COLORS[w.pop]).map(w => w.pop);
   return EXTRA_COLORS[Math.max(0, extra.indexOf(pop)) % EXTRA_COLORS.length];
 }
@@ -500,7 +507,7 @@ const TABS = {
       goods: i.outputs.filter(o => o.output_value > 0).map(o => ({ good: o.good, output_value: o.output_value })) }));
     return `${outputTreemap(made, d.name)}${d.trade ? tradeSection(d.trade) : ''}
       <h4>Industries</h4><p class="summary">Output capacity is in billions of credits per week at 2026 prices. Jobs are millions of worker-equivalents (humans, agents and robots).</p>
-      <div class="indGrid">${d.industries.map(card).join('')}</div>`;
+      <div class="indGrid">${d.industries.map(card).join('')}</div>${capitalHeld(d.automated.capital_held)}`;
   },
 
   async charts() {
@@ -659,6 +666,20 @@ async function worldTrade() {
     <p class="muted" style="font-size:12px">Blocks are regions, tiles are goods (colored by kind). Net trade at world prices.</p>`;
 }
 
+// capital goods owners hold (robot bodies for now; stockpiles of other goods later, spec stockpiling)
+function capitalHeld(list) {
+  if (!list || !list.length) return '';
+  return `<h4>Capital held</h4><div class="indGrid">${list.map(k => `<div class="ind">
+    <div class="ih"><span class="icon">🦾</span><div><b>${pretty(k.good)}</b><small>${esc(k.unit)}</small></div></div>
+    ${k.in_use_share != null ? `<div class="meter" style="margin-top:6px" title="share at work"><span style="width:${100 * k.in_use_share}%;background:var(--robot)"></span></div>` : ''}
+    <div class="rows">
+      <span>Held</span><span>${people(k.held_m)}</span>
+      ${k.in_use_m != null ? `<span>At work</span><span>${people(k.in_use_m)} (${pct(k.in_use_share)})</span>
+      <span>Idle, switched off</span><span>${people(k.held_m - k.in_use_m)}</span>` : ''}
+      <span>Wear</span><span>${pct(k.wear_per_week)} / week</span>
+    </div><p class="muted" style="font-size:11px;margin:6px 0 0">${esc(k.note)}</p></div>`).join('')}</div>`;
+}
+
 async function worldIndustry() {
   const rows = S.map.regions;
   const bs = Object.keys(rows[0].capacity).filter(b => b !== 'house');
@@ -668,7 +689,8 @@ async function worldIndustry() {
       const tot = rows.reduce((a, r) => a + r.capacity[b], 0);
       return hbar(`${ICONS[b]} ${BUILDING_NAMES[b]}`, rows.map((r, i) => ({ v: r.capacity[b], c: colors[i], t: r.name })), tot, num(tot));
     }).join('')}
-    <div class="keyrow">${rows.map((r, i) => `<span><i style="background:${colors[i]}"></i>${esc(r.name.replace(' & North Africa', ''))}</span>`).join('')}</div>`;
+    <div class="keyrow">${rows.map((r, i) => `<span><i style="background:${colors[i]}"></i>${esc(r.name.replace(' & North Africa', ''))}</span>`).join('')}</div>
+    ${capitalHeld(S.map.capital_held)}`;
 }
 
 // ---------------------------------------------------------------- charts
@@ -676,7 +698,7 @@ async function worldIndustry() {
 const chartDefs = () => { const wp = workerPops(); return [
   { title: 'People and machines (log scale)', log: true, fmt: people, series: [
     ...wp.map(w => ({ m: `workers.${w.pop}`, n: w.label.toLowerCase(), c: popColor(w.pop) })),
-    { m: 'unemployed', n: 'without a job', c: '#ff7a66' }, { m: 'agents', n: 'agents', c: '#b98cff' }, { m: 'robots', n: 'robots', c: '#ffc14d' }] },
+    { m: 'unemployed', n: 'without a job', c: '#ff7a66' }, { m: 'agents', n: 'agents', c: '#b98cff' }, { m: 'robots', n: 'robot bodies', c: '#ffc14d' }, { m: 'robots_deployed', n: 'robots at work', c: '#d99a26' }] },
   { title: 'Employment rate', fmt: pct, series: [...wp.map(w => ({ m: `employment_rate.${w.pop}`, n: w.label.toLowerCase(), c: popColor(w.pop) })),
     { m: 'unemployment_rate', n: 'unemployment (all)', c: '#ff7a66' }] },
   { title: 'Wages (2026 = 1)', fmt: f2, series: wp.map(w => ({ m: `wage_index.${w.work}`, n: workName(w.work), c: popColor(w.pop) })) },
@@ -900,8 +922,6 @@ async function loadSaves() {
 }
 
 // ---------------------------------------------------------------- population: treemap, pop list, pop detail
-const MIN_TILE = 0.035;   // every pop gets at least this share of the treemap so small pops stay clickable
-
 function squarify(items, x, y, w, h) {
   const out = [];
   let rest = items.filter(it => it.a > 0).sort((p, q) => q.a - p.a);
@@ -922,10 +942,13 @@ function squarify(items, x, y, w, h) {
   return out;
 }
 
+const MIN_SHARE = 0.005;   // pops below 0.5% of the population get no tile (no slivers); the list still shows them
+
 function treemap(d) {
   const W = Math.max(280, $('#tabBody').clientWidth - 30), H = 230;
   const total = d.pops.reduce((t, p) => t + p.people_m, 0) || 1;
-  const sized = d.pops.map(p => ({ pop: p, v: p.people_m > 0 ? Math.max(p.people_m / total, MIN_TILE) : 0 }));
+  // true sizes; pops below MIN_SHARE are left out so the treemap has no slivers (the list shows every pop)
+  const sized = d.pops.filter(p => p.people_m / total >= MIN_SHARE).map(p => ({ pop: p, v: p.people_m / total }));
   const vt = sized.reduce((t, s) => t + s.v, 0);
   const groups = [['Humans', sized.filter(s => s.pop.kind === 'human')], ['Machines', sized.filter(s => s.pop.kind !== 'human')]]
     .map(([name, items]) => ({ name, items, a: items.reduce((t, s) => t + s.v, 0) / vt * W * H }));
@@ -945,10 +968,11 @@ function treemap(d) {
 
 function popList(d) {
   const row = p => `<div class="pr" data-pop="${p.pop}"><i style="background:${popColor(p.pop)}"></i><b>${esc(p.label)}</b>
-    <span class="pc">${pct(p.share)}</span><span class="pn">${people(p.people_m)}</span><span class="chev">›</span></div>`;
+    <span class="pc">${pct(p.share)}${p.machine && p.machine.working_share != null && p.machine.working_share < 0.995 ? ` <small class="muted" title="share at work">${pct(p.machine.working_share)} working</small>` : ''}</span><span class="pn">${people(p.people_m)}</span><span class="chev">›</span></div>`;
   const by = kind => d.pops.filter(p => kind ? p.kind === 'human' : p.kind !== 'human').sort((a, b) => b.people_m - a.people_m).map(row).join('');
   return `<div class="popList"><div class="sep">Humans · ${people(d.humans_m)}</div>${by(true)}
-    <div class="sep">Machines · ${people(d.population_m - d.humans_m)}</div>${by(false)}</div>`;
+    <div class="sep">Machines · ${people(d.population_m - d.humans_m)}</div>${by(false)}
+    ${d.idle_robot_bodies_m > 0 ? `<div class="muted" style="font-size:12px;padding:4px 0">+ ${people(d.idle_robot_bodies_m)} idle robot bodies: switched off, capital rather than a pop (see Industry)</div>` : ''}</div>`;
 }
 
 async function popsTab() {
@@ -960,9 +984,10 @@ async function popsTab() {
     S.pop = null;
   }
   return `<h4>Population · ${people(d.population_m)}</h4>${treemap(d)}${popList(d)}
-    <p class="muted" style="font-size:12px">Agents and robots are counted per unit, where their owners live. One agent does
-    ${f2(d.pops.find(p => p.pop === 'agents').machine.worker_equivalent)} of a human's mental work, one robot
-    ${f2(d.pops.find(p => p.pop === 'robots').machine.worker_equivalent)} of a human's physical work. Small pops get a minimum tile size; the list shows real shares. Click a pop for details.</p>
+    <p class="muted" style="font-size:12px">Agents and robots are counted per unit, where their owners live, by the work they do this week
+    (machines switch work freely). Idle agents stay in the role they last had, as a reserve their owners pay for; idle robot bodies are capital, shown in the Industry tab. One agent does
+    ${f2(d.pops.find(p => p.kind === 'agent').machine.worker_equivalent)} of a human's mental work, one robot
+    ${f2(d.pops.find(p => p.kind === 'robot').machine.worker_equivalent)} of a human's physical work. Pops under 0.5% of the population are left out of the map but listed below it. Click a pop for details.</p>
     ${S.region ? '' : await worldPops()}`;
 }
 
@@ -984,7 +1009,7 @@ function popDetail(p, d) {
   ] : [
     tile(`Earns / ${per} / wk`, num(p.income_per_person_week)), tile(`Running cost / wk`, num(p.spending_per_person_week)),
     tile('Does of a human job', pct(m.worker_equivalent)), ...Object.entries(m.capability_by_work || {}).map(([work, v]) => tile('Can do', pct(v) + ` of ${workName(work)} work`)),
-    m.working_here_m != null ? tile(S.region ? 'Working in this region' : 'Working', people(m.working_here_m)) : '',
+    m.working_share != null ? tile('Working / idle (reserve)', pct(m.working_share) + ` <small>${people(m.working_m)} / ${people(p.people_m - m.working_m)}</small>`) : '',
   ];
   h += `<div class="tiles">${tiles.join('')}</div>`;
   if (p.households) {           // households with and without a job (spec going-without)
@@ -1019,10 +1044,12 @@ function popDetail(p, d) {
         <div class="gb"><span style="width:${100 * (g.bought_per_person || 0) / mx}%;background:${popColor(p.pop)}"></span>${g.provided_per_person ? `<span class="prov" style="left:${100 * (g.bought_per_person || 0) / mx}%;width:${100 * g.provided_per_person / mx}%" title="public services"></span>` : ''}${g.need_per_person ? `<em style="left:${100 * g.need_per_person / mx}%"></em>` : ''}</div>
         <span>${num(g.spend_per_person)}</span><span class="${g.shortage > 0.005 ? 'down' : 'muted'}">${g.shortage > 0.005 ? pct(g.shortage) : '–'}</span></div>`).join('')}`;
   }
-  if (m.note) h += `<p class="muted" style="font-size:12px">${esc(m.note)}</p>`;
+  if (!human) h += `<p class="muted" style="font-size:12px">${p.kind === 'agent' && p.role ? `The agents doing ${workName(p.role)} work, and the idle ones that last did it: a reserve owners keep and pay for in full, ready to work again (a share of the reserve is retired each week). Agents switch to other work whenever it pays more.`
+    : p.role ? `The robots doing ${workName(p.role)} work this week; they switch to other work they can do whenever it pays more. Idle robot bodies are switched off and shown as capital in the Industry tab.` : ''}
+    ${esc(m.note || '')}</p>`;
   const series = human ? [[`income_per_person.${p.pop}`, 'Income per person / week', num], [`wellbeing.${p.pop}`, 'Wellbeing', f2]] : [];
   if (p.employment_rate != null) series.unshift([`employment_rate.${p.pop}`, 'Share with a job', pct]);
-  if (p.pop !== 'capitalists') series.unshift([p.pop, 'Headcount', people]);
+  if (p.pop !== 'capitalists') series.unshift([p.headcount_metric || p.pop, 'Headcount', people]);
   S.popCharts = series;
   h += series.map(([mtr, title], i) => `<div class="chartBox"><div class="ct">${title}</div><svg class="chart" data-popchart="${i}" viewBox="0 0 440 150" preserveAspectRatio="none"></svg></div>`).join('');
   return h;

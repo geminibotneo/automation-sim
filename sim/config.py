@@ -153,6 +153,8 @@ class Config:
         kinds = [wk[p]["kind"] for p in self.worker_pops]
         assert set(kinds) <= {"mental", "physical"}, kinds
         self.mental = np.array([k == "mental" for k in kinds])
+        # machine pops by role: the agents or robots doing each kind of work (view only)
+        self.machine_pops = [("agentic_" if m else "robotic_") + p for m, p in zip(self.mental, self.worker_pops)]
         self.is_labor = np.zeros(self.G, bool)
         self.is_labor[self.WG] = True
         assert self.is_labor.sum() == sum(k == "labor" for k in self.good_kind), "every labor good has a pop"

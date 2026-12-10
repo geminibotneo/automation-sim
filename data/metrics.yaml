@@ -33,6 +33,21 @@ metrics:
     description: Agents and robots per human worker. A headcount ratio; once one machine does many people's work, the work shares say more.
     unit: ratio
     world: total machines / total human workers
+  robots_idle:
+    group: Machines
+    description: Robot bodies owned in the region with no work this week. They are switched off, cost nothing to run and still wear out; capital rather than a pop.
+    unit: millions
+    world: sum
+  machines.*:
+    group: Machines
+    description: Machine pops by role, counted where their owners live. machines.robotic_<pop> are the robots doing that worker pop's kind of work this week. machines.agentic_<pop> are the agents doing it plus the idle agents that last did it (a reserve owners pay for); new idle agents are spread by the working shares.
+    unit: millions
+    world: sum
+  machine_working_share.*:
+    group: Machines
+    description: Share of a machine pop (machines.<pop>) at work this week; the rest are idle agents kept as a reserve. Robot pops are always 1, since idle robot bodies are capital (robots_idle).
+    unit: share
+    world: weighted average
   machine_share.*:
     group: Machines
     description: Share of the work of this kind actually done that machines did (agents for mental work, robots for physical work). Measured against the work done, so it can't show a shortage; see labor_fill.*.

@@ -26,7 +26,9 @@ agents:
   phi_max: 1.0
   phi_half: 2.94
   phi_k: 3.82
-  growth_max: 0.02        # max relative growth of the agent count per week
+  growth_max: 0.02        # max relative growth of the agent count per week (new agents spawn at most this fast)
+  idle_trim_max: 0.01     # idle agents are a reserve owners keep and pay for in full; while there are idle
+                          # agents the fleet shrinks by at most this share a week (0 = never trimmed)
 
 # Robots: manual-work pops. Built from robot_bodies (body_cost credits each).
 # Tuned to lag agents by a few years: around 2037 (T ~ 10) one robot does the
