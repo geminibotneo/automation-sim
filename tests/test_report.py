@@ -11,8 +11,8 @@ def full(baseline):
     return baseline
 
 
-def test_report_before_and_after_the_first_week(cfg):
-    w = World(cfg)
+def test_report_before_and_after_the_first_week(make_world):
+    w = make_world()
     first = report.build(w)
     for _ in range(2):
         rep = report.build(w)
@@ -56,10 +56,10 @@ def test_resolutions(full):
         report.sample_ticks(full, "decade")
 
 
-def test_checks_pass_on_the_baseline_and_catch_lost_money(cfg, full):
+def test_checks_pass_on_the_baseline_and_catch_lost_money(make_world, full):
     status = {c["check"]: c["status"] for c in report.checks(full)}
     assert all(s in ("pass", "info") for s in status.values()), status
-    w = World(cfg)
+    w = make_world()
     w.step()
     w.M_pop[0, 1] -= 1.0                                  # money disappears
     w.step()

@@ -4,6 +4,7 @@ import numpy as np
 import pytest
 
 from sim import Config, LeverChange, LeverError, World
+from sim.run import run
 from sim.saves import from_dict, to_dict
 
 
@@ -58,8 +59,8 @@ def test_deterministic(cfg):
         assert np.array_equal(np.array(a.history[k]), np.array(b.history[k])), k
 
 
-def test_save_load_roundtrip(cfg):
-    a = World(cfg)
+def test_save_load_roundtrip(cfg, make_world):
+    a = make_world()
     for _ in range(30):
         a.step()
     b = from_dict(to_dict(a), cfg)
@@ -96,9 +97,9 @@ def test_regional_override(cfg):
     assert w.levers.resolved()["automation_tax.robots"][i] == 0.2
 
 
-def test_basic_income_keeps_public_services_and_jobs(cfg):
-    base = World(cfg)
-    ubi = World(cfg)
+def test_basic_income_keeps_public_services_and_jobs(make_world):
+    base = make_world()
+    ubi = make_world()
     ubi.apply_changes([LeverChange("basic_income", 0.3)])
     machines_fill, public, gap = [], [], []
     for _ in range(104):
@@ -122,8 +123,8 @@ def test_basic_income_keeps_public_services_and_jobs(cfg):
     # Not tested: whether manual workers end up better off; an unfunded basic income raises prices.
 
 
-def test_public_services_reach_people(cfg):
-    w = World(cfg)
+def test_public_services_reach_people(make_world):
+    w = make_world()
     share = w.latest("public_share_of_needs")
     assert 0.2 < share < 0.6
     w.apply_changes([LeverChange("public_spending", 0.0)])
@@ -132,8 +133,8 @@ def test_public_services_reach_people(cfg):
     assert w.latest("public_share_of_needs") < 0.05
 
 
-def test_start_is_recorded_before_the_first_week(cfg):
-    w = World(cfg)
+def test_start_is_recorded_before_the_first_week(make_world):
+    w = make_world()
     assert w.tick == 0 and len(w.history["gdp"]) == 1          # provisional week 0
     start_gdp = w.latest("gdp")
     assert abs(w.latest("real_gdp") / start_gdp - 1) < 0.05    # 2026 prices are ~1
@@ -164,8 +165,8 @@ def test_mass_unemployment_pushes_wages_down(baseline):
     assert wage[-1] < 0.5 * wage[0]
 
 
-def test_minimum_wage_is_a_floor(cfg):
-    w = World(cfg)
+def test_minimum_wage_is_a_floor(cfg, make_world):
+    w = make_world()
     i = cfg.ri["europe"]
     w.apply_changes([LeverChange("minimum_wage", 0.9, region="europe")])
     for _ in range(10):
@@ -263,9 +264,9 @@ def test_world_agent_output_is_averaged_over_agents(baseline):
     assert (world >= regions.min(1) - 1e-9).all() and (world <= regions.max(1) + 1e-9).all()
 
 
-def test_saves_before_agents_stay_put_load(cfg):
+def test_saves_before_agents_stay_put_load(cfg, make_world):
     """Agents stay put: a save without last week's agent placement loads and plays on."""
-    a = World(cfg)
+    a = make_world()
     for _ in range(10):
         a.step()
     d = to_dict(a)
@@ -374,10 +375,10 @@ def test_idle_agents_keep_their_role():
     assert _roles_with_idle(working, np.array([90.0]), None).tolist() == [[60.0, 30.0]]
 
 
-def test_idle_robots_cost_nothing(cfg):
+def test_idle_robots_cost_nothing(cfg, make_world):
     """Spec worker-pops: every agent pays running costs (idle ones are a paid reserve); only robots
     at work do, an idle robot body is switched off."""
-    w = World(cfg)
+    w = make_world()
     for _ in range(3):
         w.step()
     lab, q_up, c = w.last["lab"], w.last["q_up"], w.cfg
@@ -385,9 +386,9 @@ def test_idle_robots_cost_nothing(cfg):
     assert q_up[:, c.gi["machines"]] == pytest.approx(lab["robots_dep"] * w.mr * 1e-3, rel=1e-9)
 
 
-def test_saves_before_households_load(cfg):
+def test_saves_before_households_load(cfg, make_world):
     """Spec going-without: a save without households or income spread loads and plays on."""
-    a = World(cfg)
+    a = make_world()
     for _ in range(10):
         a.step()
     d = to_dict(a)
@@ -410,6 +411,7 @@ def test_2026_births_and_deaths_match_data(cfg, baseline):
     assert np.allclose(baseline.history["life_expectancy"][0][:cfg.R], cfg.life_expectancy, atol=0.5)
 
 
+@pytest.mark.slow
 def test_without_hardship_populations_follow_data():
     """Spec population: with hardship and health care effects off, populations follow today's trends."""
     c = Config()
@@ -468,10 +470,10 @@ def test_people_are_counted_exactly(baseline):
     assert (w.series("population", "africa")[-1] > 1.4 * w.series("population", "africa")[0])
 
 
-def test_saves_before_people_load(cfg):
+def test_saves_before_people_load(cfg, make_world):
     """Spec population: a save without age groups loads, splits people by today's shares and plays on."""
     from sim.report import build
-    a = World(cfg)
+    a = make_world()
     for _ in range(10):
         a.step()
     d = to_dict(a)
@@ -489,9 +491,9 @@ def test_saves_before_people_load(cfg):
     build(b)
 
 
-def test_failed_save_preserves_previous_file(cfg, tmp_path, monkeypatch):
+def test_failed_save_preserves_previous_file(make_world, tmp_path, monkeypatch):
     from sim import saves
-    w = World(cfg)
+    w = make_world()
     path = saves.save(w, tmp_path / "game.json.gz")
     previous = path.read_bytes()
     w.step()
@@ -507,10 +509,10 @@ def test_failed_save_preserves_previous_file(cfg, tmp_path, monkeypatch):
     assert list(tmp_path.iterdir()) == [path]
 
 
-def test_save_to_file_roundtrip(cfg, tmp_path):
+def test_save_to_file_roundtrip(cfg, make_world, tmp_path):
     """Saving to a file and loading it back gives the same game (once broken by the regional technology levels)."""
     from sim.saves import load, save
-    a = World(cfg)
+    a = make_world()
     for _ in range(5):
         a.step()
     b = load(save(a, tmp_path / "game.json.gz"), cfg)
@@ -576,9 +578,9 @@ def test_hardship_deaths_total_adds_up(baseline):
     assert any(e["id"] == "hardship_deaths" and e["region"] is None for e in w.events)
 
 
-def test_saves_before_deaths_total_load(cfg):
+def test_saves_before_deaths_total_load(cfg, make_world):
     """Spec population: a save without the running total loads, and the total starts from its history."""
-    a = World(cfg)
+    a = make_world()
     for _ in range(30):
         a.step()
     d = to_dict(a)
@@ -603,9 +605,9 @@ def test_overview_and_map_show_deaths(baseline):
 
 
 # ---------------------------------------------------------------- specs indexation and government
-def test_real_minimum_wage_follows_prices(cfg):
+def test_real_minimum_wage_follows_prices(cfg, make_world):
     """Spec indexation: with prices doubled by a demand shock, the minimum wage doubles too."""
-    w = World(cfg)
+    w = make_world()
     i = cfg.ri["europe"]
     w.apply_changes([LeverChange("minimum_wage", 0.9, region="europe")])
     nonlab = ~cfg.is_labor
@@ -618,13 +620,13 @@ def test_real_minimum_wage_follows_prices(cfg):
     assert (w.preg[i, cfg.WG] * cfg.prod_w[i] >= expected_floor * (1 - 1e-9)).all()
 
 
-def test_transfers_keep_real_value(cfg):
+def test_transfers_keep_real_value(cfg, make_world):
     """Spec indexation: with prices up 50% and wages down 50%, benefits and UBI still buy what they bought in 2026."""
-    base = World(cfg)
+    base = make_world()
     base.apply_changes([LeverChange("unemployment_benefit", 0.4), LeverChange("basic_income", 0.2)])
     base.step()
 
-    shocked = World(cfg)
+    shocked = make_world()
     shocked.apply_changes([LeverChange("unemployment_benefit", 0.4), LeverChange("basic_income", 0.2)])
     nonlab = ~cfg.is_labor
     shocked.pg *= 1.5
@@ -642,18 +644,18 @@ def test_transfers_keep_real_value(cfg):
     assert abs(ubi_ratio / cpi_ratio - 1.0) < 0.02
 
 
-def test_hardship_without_never_below_severe(cfg):
+def test_hardship_without_never_below_severe(cfg, make_world):
     """Spec going-without: even under severe shop shortages (fill_basic < 0.5), going_without >= going_without_severe."""
-    w = World(cfg)
+    w = make_world()
     w.step()
     without, severe = w._hardship(w.last["hh_groups"], np.full(cfg.R, 0.2))
     assert (without >= severe - 1e-12).all()
     assert severe.mean() > 0.5
 
 
-def test_saves_before_real_terms_load(cfg):
+def test_saves_before_real_terms_load(cfg, make_world):
     """Specs indexation and government: a save without cpi0 or pub_pp0 loads using its CPI history and prov_pp."""
-    a = World(cfg)
+    a = make_world()
     for _ in range(10):
         a.step()
     d = to_dict(a)

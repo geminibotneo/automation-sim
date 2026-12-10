@@ -15,11 +15,6 @@ from old_saves import without_researchers
 DATA = Path(__file__).resolve().parent.parent / "data"
 
 
-@pytest.fixture(scope="module")
-def cfg():
-    return Config()
-
-
 def _edit(path: Path, fn):
     d = yaml.safe_load(path.read_text())
     fn(d)
@@ -109,10 +104,10 @@ def test_difficulty_below_one_means_capable_earlier(cfg):
     assert np.allclose(_logistic_phi(T, a, 1.0), _logistic_phi(T, a))
 
 
-def test_saves_before_worker_pops_load(cfg):
+def test_saves_before_worker_pops_load(cfg, make_world):
     """A save from before spec worker-pops (knowledge and manual work in separate fields, old indicator
     names) loads and plays on, with its history under the new names."""
-    a = World(cfg)
+    a = make_world()
     for _ in range(10):
         a.step()
     d = without_researchers(to_dict(a), cfg)

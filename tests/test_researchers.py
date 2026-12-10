@@ -10,8 +10,8 @@ from old_saves import without_researchers
 
 
 @pytest.fixture(scope="module")
-def start(cfg):
-    return World(cfg)
+def start(_warm_world):
+    return _warm_world
 
 
 def test_researchers_match_the_data(cfg):
@@ -67,10 +67,10 @@ def test_retraining_into_research(cfg):
     assert np.isclose(rt[0, jk, jr], 0.0005 * 10.0)
 
 
-def test_saves_before_researchers_load(cfg):
+def test_saves_before_researchers_load(cfg, make_world):
     """A save from before spec researchers (no researchers pop, no research work good, one world
     research share) loads: researchers are carved out of knowledge workers, and the game plays on."""
-    a = World(cfg)
+    a = make_world()
     for _ in range(10):
         a.step()
     d = without_researchers(to_dict(a), cfg)
@@ -86,8 +86,8 @@ def test_saves_before_researchers_load(cfg):
     assert abs(b.series("money_check")[-1]) < 1e-6 * b.series("gdp").max()
 
 
-def test_older_save_without_households_or_researchers(cfg):
-    a = World(cfg)
+def test_older_save_without_households_or_researchers(cfg, make_world):
+    a = make_world()
     a.step()
     d = without_researchers(to_dict(a), cfg)
     for field in ("age", "lfp", "part", "demo", "pop_peak", "inc_pp_s", "spread",

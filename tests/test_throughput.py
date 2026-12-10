@@ -36,9 +36,8 @@ def test_throughput_scales_with_automation_and_only_eligible_lines():
         np.testing.assert_allclose(prod_half[:, l], expected)
 
 
-def test_throughput_respects_material_and_labor_limits():
-    cfg = Config()
-    w = World(cfg)
+def test_throughput_respects_material_and_labor_limits(cfg, make_world):
+    w = make_world()
     w.auto_share_prev[:] = 1.0
     # Starve manual workers & robots so construction_yard (heavily manual) cannot hit 2.5x unconstrained.
     w.robots[:] = 0.0
@@ -49,9 +48,8 @@ def test_throughput_respects_material_and_labor_limits():
     assert abs(w.latest("money_check")) < w.money0 * 1e-9
 
 
-def test_throughput_save_load_and_industry_view():
-    cfg = Config()
-    w = World(cfg)
+def test_throughput_save_load_and_industry_view(cfg, make_world):
+    w = make_world()
     w.auto_share_prev[:] = 0.8
     for _ in range(4):
         w.step()

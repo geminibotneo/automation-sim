@@ -33,8 +33,8 @@ def ctx():
 
 
 @given("a new world starting in 2026")
-def new_world(cfg, ctx):
-    ctx["world"] = World(cfg)
+def new_world(make_world, ctx):
+    ctx["world"] = make_world()
 
 
 @when(parsers.re(r'global lever "(?P<lever>[^"]+)" is set to (?P<value>[\d.]+)'))
