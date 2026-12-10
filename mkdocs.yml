@@ -89,3 +89,4 @@ nav:
       - Indicators: reference/indicators.md
       - Events: reference/events.md
       - API endpoints: reference/api.md
+      - Test scenarios: reference/scenarios.md

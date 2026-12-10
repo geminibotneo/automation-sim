@@ -3,18 +3,12 @@ import json
 
 import pytest
 
-from sim import Config, World, report
-from sim.run import run
+from sim import World, report
 
 
 @pytest.fixture(scope="module")
-def cfg():
-    return Config()
-
-
-@pytest.fixture(scope="module")
-def full(cfg):
-    return run(2050, cfg=cfg)
+def full(baseline):
+    return baseline
 
 
 def test_report_before_and_after_the_first_week(cfg):

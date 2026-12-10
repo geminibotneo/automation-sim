@@ -2,8 +2,7 @@
 import numpy as np
 import pytest
 
-from sim import Config, World
-from sim.run import run
+from sim import World
 from sim.saves import from_dict, to_dict
 from sim.world import retraining
 
@@ -11,18 +10,8 @@ from old_saves import without_researchers
 
 
 @pytest.fixture(scope="module")
-def cfg():
-    return Config()
-
-
-@pytest.fixture(scope="module")
 def start(cfg):
     return World(cfg)
-
-
-@pytest.fixture(scope="module")
-def baseline(cfg):
-    return run(2038, cfg=cfg)
 
 
 def test_researchers_match_the_data(cfg):

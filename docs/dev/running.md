@@ -15,10 +15,20 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
 ## Tests
 ```sh
-.venv/bin/python -m pytest
+.venv/bin/python -m pytest                   # full suite
+.venv/bin/python -m pytest -m "not slow"     # skip multi-decade runs
 ```
 
-- `tests/test_sim.py`: a full run, exact money conservation, no NaN or negative values, a calm start, automation takes off (agents do over 90% of knowledge work by 2050), determinism, save/load gives identical results, lever validation, regional overrides, basic income keeps the machines supply, public services and jobs up, public services reach people, the start is recorded before the first week, real output is measured at 2026 prices, mass unemployment pushes wages down, the minimum wage is a floor.
+High-level behavioral and policy tests are written in Gherkin (`tests/features/*.feature`, run via `pytest-bdd`) and published to the wiki's [Test scenarios](../reference/scenarios.md) page so they can be read without opening code. Lower-level invariants, API checks, and save-migration tests live as regular `pytest` modules:
+
+- `tests/features/policy.feature` (`tests/test_policy.py`): readable policy scenarios (minimum wage pulling robot research, unemployment benefits reducing hardship, automation tax slowing robots, regional agent-tax competition, phased automation tax + UBI).
+- `tests/test_sim.py`: core simulation invariants — full run, exact money conservation, no NaN or negative values, calm start, automation takeoff, determinism, save/load roundtrips, lever validation, wages and minimum-wage floor, research spillover, hardship and population dynamics, trade balance, and legacy save compatibility.
+- `tests/test_fiscal.py`: government debt limits, arrears, reserve loans, central-bank liquidity, and `/api/state/budget`.
+- `tests/test_researchers.py`: researcher pop calibration, 2026 R&D spending, research automating before office work, retraining into research, and pre-researcher saves.
+- `tests/test_worker_pops.py`: data-driven worker pops (adding a new pop in YAML only), retraining rules, capability difficulty, and pre-worker-pops saves.
+- `tests/test_throughput.py`: upstream automation throughput scaling, material/labor limits, save/load, and industry view.
+- `tests/test_report.py`: run report Markdown/JSON generation, size cap, resolutions, and automatic checks.
+- `tests/test_game.py`: game stepping, atomic lever-batch validation, and concurrent dashboard reads.
 - `tests/test_server.py`: the server reports its code version (`/api/version`) and restarts itself with the same command (`/api/restart`).
 - `tests/test_docs.py`: every lever is explained on the [Levers](../playing/levers.md) page, every indicator has a description in `data/metrics.yaml` (and every description still matches an indicator), every API route is on the [API](api.md) page, every spec is in the wiki navigation, and the wiki builds with `mkdocs build --strict` (no broken links).
 

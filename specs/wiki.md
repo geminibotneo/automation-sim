@@ -10,7 +10,7 @@ The game's documentation lives as a structured wiki served directly from the gam
 
 ### Structure and generation
 - **Hand-written pages** live in `docs/` (Playing, How the world works, Indicators and events, For agents and developers, Design history). `DESIGN.md` is a short pointer to `docs/`.
-- **Generated pages** (`docs/reference/` and `docs/specs/`, both git-ignored) are built by `tools/gen_docs.py` from `data/*.yaml`, `sim.Config`, a one-week headless run (for the list of recorded indicators), FastAPI routes, and `specs/*.md` (excluding `_template.md`).
+- **Generated pages** (`docs/reference/` and `docs/specs/`, both git-ignored) are built by `tools/gen_docs.py` from `data/*.yaml`, `sim.Config`, a one-week headless run (for the list of recorded indicators), FastAPI routes, `tests/features/*.feature` (executable Gherkin test scenarios, rendered to `docs/reference/scenarios.md`), and `specs/*.md` (excluding `_template.md`).
 - **Indicator metadata** lives in `data/metrics.yaml` (exact names and wildcard families such as `price.*`, with `group`, `description`, `unit`, and `world` aggregation).
 - **Navigation** is configured in `mkdocs.yml` (Material for MkDocs theme, strict mode, anchor validation enabled).
 

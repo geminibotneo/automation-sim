@@ -4,19 +4,7 @@ import numpy as np
 import pytest
 
 from sim import Config, LeverChange, LeverError, World
-from sim.run import run
 from sim.saves import from_dict, to_dict
-
-
-@pytest.fixture(scope="session")
-def cfg():
-    return Config()
-
-
-@pytest.fixture(scope="session")
-def baseline(cfg):
-    """A full 'do nothing' game, 2026-2050."""
-    return run(2050, cfg=cfg)
 
 
 def test_full_run_finishes(baseline):
@@ -228,19 +216,6 @@ def test_leader_keeps_todays_pace(baseline):
     assert cap.max() > 0.96 and 2031 <= year <= 2036, year
 
 
-def test_expensive_manual_work_pulls_robot_research(cfg):
-    """A high minimum wage makes manual work expensive, so more of Europe's research goes to robots."""
-    def robot_split(changes):
-        w = World(cfg)
-        w.apply_changes(changes)
-        for _ in range(104):
-            w.step()
-        return w.series("research_split.robot", "europe")[-1]
-    base = robot_split([])
-    high = robot_split([LeverChange("minimum_wage", 0.9, region="europe")])
-    assert high > base + 0.01, (base, high)
-
-
 def test_spillover_closes_a_fifth_of_the_gap_a_year(cfg):
     """With no research progress anywhere, regions behind the frontier close 20% of the gap a year."""
     c2 = copy.deepcopy(cfg)
@@ -342,16 +317,6 @@ def test_jobless_go_without_more(baseline):
         hi = hi & sustained
         if hi.any():
             assert (j[hi] >= e[hi] - 1e-9).all(), r
-
-
-def test_benefits_reduce_hardship(cfg, baseline):
-    """Spec going-without: raising North America's unemployment benefit to 0.8 lowers jobless hardship."""
-    w = World(cfg)
-    w.apply_changes([LeverChange("unemployment_benefit", 0.8, region="north_america")])
-    t = 19 * 52
-    while w.tick <= t:
-        w.step()
-    assert w.series("going_without.jobless", "north_america")[t] < baseline.series("going_without.jobless", "north_america")[t] - 0.05
 
 
 def test_pops_show_households(baseline):
@@ -677,40 +642,6 @@ def test_transfers_keep_real_value(cfg):
     assert abs(ubi_ratio / cpi_ratio - 1.0) < 0.02
 
 
-def test_automation_tax_slows_robots(cfg, baseline):
-    """Spec government: with automation_tax 0.5 there are fewer robots in 2050 than in the baseline."""
-    w = World(cfg)
-    w.apply_changes([
-        LeverChange("automation_tax", 0.5, key="agents"),
-        LeverChange("automation_tax", 0.5, key="robots"),
-    ])
-    while not w.finished:
-        w.step()
-    assert w.latest("robots") < baseline.latest("robots") * 0.85
-    assert np.abs(w.series("money_check")).max() < 1e-9 * w.money0
-
-
-def test_agent_tax_competes_by_work_region(cfg):
-    """Spec government: taxing agents in one region steers mobile agents to lower-tax regions,
-    the work region collects the tax, and money is conserved."""
-    a = World(cfg)
-    for _ in range(5 * 52):
-        a.step()
-    b = copy.deepcopy(a)
-    na, eu = cfg.ri["north_america"], cfg.ri["europe"]
-    b.apply_changes([LeverChange("automation_tax", 0.8, key="agents", region="north_america")])
-    for _ in range(26):
-        a.step()
-        b.step()
-    # Taxed region loses deployed agents to untaxed regions, collects agent tax, and money_check stays ~0
-    assert b.last["lab"]["agents_dep"][na] < a.last["lab"]["agents_dep"][na]
-    others = np.arange(cfg.R) != na                    # they go to other regions (since spec researchers not
-    assert b.last["lab"]["agents_dep"][others].sum() > a.last["lab"]["agents_dep"][others].sum()   # always Europe)
-    assert b.last["lab"]["agent_tax_work"][na] > 0
-    assert (b.last["lab"]["agent_tax_work"][np.arange(cfg.R) != na] == 0).all()
-    assert np.abs(b.series("money_check")).max() < 1e-9 * b.money0
-
-
 def test_hardship_without_never_below_severe(cfg):
     """Spec going-without: even under severe shop shortages (fill_basic < 0.5), going_without >= going_without_severe."""
     w = World(cfg)
@@ -718,31 +649,6 @@ def test_hardship_without_never_below_severe(cfg):
     without, severe = w._hardship(w.last["hh_groups"], np.full(cfg.R, 0.2))
     assert (without >= severe - 1e-12).all()
     assert severe.mean() > 0.5
-
-
-def test_phased_funded_policy_works(cfg, baseline):
-    """Spec indexation: automation_tax 0.5 + unemployment_benefit 0.6 from 2026 with UBI phased in
-    (0.15 in 2035 -> 0.30 in 2042) keeps CPI < 3, hardship deaths < 150 M, and life expectancy > 70."""
-    w = World(cfg)
-    w.apply_changes([
-        LeverChange("automation_tax", 0.5, key="agents"),
-        LeverChange("automation_tax", 0.5, key="robots"),
-        LeverChange("unemployment_benefit", 0.6),
-    ])
-    while not w.finished:
-        if w.tick == 9 * 52:
-            w.apply_changes([LeverChange("basic_income", 0.15)])
-        elif w.tick == 16 * 52:
-            w.apply_changes([LeverChange("basic_income", 0.30)])
-        w.step()
-    assert w.series("cpi").max() < 3.0
-    # Under Spec government's 15% GDP borrowing ceiling + Spec automation-throughput (1.5x upstream), poorer regions pay ~91%
-    # of requested UBI. Since spec researchers: ~205 M deaths vs. ~255 M in the default baseline (before: ~186 M vs. ~342 M;
-    # the baseline improved more than the policy run).
-    assert w.latest("hardship_deaths_total") < 225.0
-    assert w.latest("hardship_deaths_total") < 0.9 * baseline.latest("hardship_deaths_total")
-    assert w.latest("life_expectancy") > 69.0
-    assert np.abs(w.series("money_check")).max() < 1e-9 * w.money0
 
 
 def test_saves_before_real_terms_load(cfg):
