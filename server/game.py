@@ -21,10 +21,14 @@ class GameError(ValueError):
 
 
 class Game:
-    def __init__(self, seed: int = 1):
-        self.cfg = Config()
+    def __init__(self, seed: int = 1, world: World | None = None):
+        if world is not None:
+            self.world = world
+            self.cfg = world.cfg
+        else:
+            self.cfg = Config()
+            self.world = World(self.cfg, seed=seed)
         self.lock = asyncio.Lock()
-        self.world = World(self.cfg, seed=seed)
         self.running = False
         self.speed = 2
         self.subscribers: set[asyncio.Queue] = set()

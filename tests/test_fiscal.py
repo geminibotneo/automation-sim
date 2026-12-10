@@ -1,4 +1,5 @@
 """Step definitions for tests/features/fiscal.feature (pytest-bdd)."""
+import copy
 from types import SimpleNamespace
 
 import numpy as np
@@ -7,7 +8,8 @@ from fastapi.testclient import TestClient
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from server import app
-from sim import Config, LeverChange, fiscal
+from sim import LeverChange, fiscal
+from sim.config import CAP
 from sim.saves import from_dict, to_dict
 
 scenarios("features/fiscal.feature")
@@ -15,7 +17,11 @@ scenarios("features/fiscal.feature")
 
 @pytest.fixture
 def ctx():
-    return {}
+    data = {}
+    yield data
+    client = data.get("client")
+    if client is not None:
+        client.close()
 
 
 # ---------------------------------------------------------------- Given
@@ -69,7 +75,9 @@ def set_global_lever(ctx, lever, value):
 
 @when(parsers.parse("the debt limit is lowered to {pct:g}% of annual GDP"))
 def lower_debt_limit(ctx, pct):
-    ctx["world"].cfg.params["fiscal"]["debt_limit_gdp"] = pct / 100.0
+    w = ctx["world"]
+    w.cfg = copy.deepcopy(w.cfg)
+    w.cfg.params["fiscal"]["debt_limit_gdp"] = pct / 100.0
 
 
 @when(parsers.parse("prices are shocked to {pct:g}% of baseline"))
@@ -78,7 +86,6 @@ def shock_prices(ctx, pct):
     factor = pct / 100.0
     w.pg *= factor
     w.preg *= factor
-    ctx["shock_factor"] = factor
 
 
 @when(parsers.parse("the simulation runs for {weeks:d} weeks"))
@@ -162,7 +169,7 @@ def inflation_above_buffer(ctx, pct, above):
     factor = pct / 100.0
     w.pg *= factor
     w.preg *= factor
-    buf = np.maximum(w.inc_s[:, 0], 0) * w.cfg.params["fiscal"]["owner_buffer_weeks"]
+    buf = np.maximum(w.inc_s[:, CAP], 0) * w.cfg.params["fiscal"]["owner_buffer_weeks"]
     w.M_cap[:] = buf + above
     ctx["owner_buffer"] = buf
     ctx["net_money_before"] = w.total_money()
@@ -202,7 +209,7 @@ def run_migrated_and_roundtrip(ctx, weeks):
     migrated.money0 = ctx["expected_total_money"]
     for _ in range(weeks):
         migrated.step()
-    ctx["reloaded"] = from_dict(to_dict(migrated), Config())
+    ctx["reloaded"] = from_dict(to_dict(migrated), migrated.cfg)
 
 
 # ---------------------------------------------------------------- Then
@@ -442,7 +449,8 @@ def check_migration_money_preserved(ctx):
 
 @then("itemized government tax history starts empty")
 def check_migration_tax_history_empty(ctx):
-    assert not ctx["migrated"].history.get("gov_worker_tax")
+    for tax in fiscal.TAXES:
+        assert not ctx["migrated"].history.get(f"gov_{tax}")
 
 
 @then("government financing remains active")
@@ -456,5 +464,6 @@ def check_identical_step_history(ctx):
     reloaded = ctx["reloaded"]
     reloaded.step()
     migrated.step()
+    assert set(reloaded.history) == set(migrated.history)
     for name in migrated.history:
-        np.testing.assert_array_equal(reloaded.history[name][-1], migrated.history[name][-1])
+        np.testing.assert_array_equal(reloaded.history[name], migrated.history[name])

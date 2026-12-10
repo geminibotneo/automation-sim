@@ -380,11 +380,12 @@ def gen_specs():
 
 
 # ---------------------------------------------------------------- main
-def main():
-    cfg = Config()
+def main(cfg: Config | None = None, names: list[str] | None = None):
+    cfg = cfg or Config()
     if REF.exists():
         shutil.rmtree(REF)
-    names = recorded_metrics(cfg)
+    if names is None:
+        names = recorded_metrics(cfg)
     docs = load_metric_docs()
     write("index.md", page_ref_index())
     write("levers.md", page_levers(cfg))

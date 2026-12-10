@@ -19,18 +19,18 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest -m "not slow"     # skip multi-decade runs
 ```
 
-High-level behavioral and policy tests are written in Gherkin (`tests/features/*.feature`, run via `pytest-bdd`) and published to the wiki's [Test scenarios](../reference/scenarios.md) page so they can be read without opening code. Lower-level invariants, API checks, and save-migration tests live as regular `pytest` modules:
+All test suites are written in Gherkin (`tests/features/*.feature`, run via `pytest-bdd`) and published to the wiki's [Test scenarios](../reference/scenarios.md) page so they can be read without opening code:
 
 - `tests/features/policy.feature` (`tests/test_policy.py`): readable policy scenarios (minimum wage pulling robot research, unemployment benefits reducing hardship, automation tax slowing robots, regional agent-tax competition, phased automation tax + UBI).
 - `tests/features/fiscal.feature` (`tests/test_fiscal.py`): government financing limits, weekly budget reconciliation, interest arrears and reserve loans, central-bank liquidity, legacy save migration, and `/api/state/budget`.
 - `tests/features/researchers.feature` (`tests/test_researchers.py`): readable researcher scenarios (2026 calibration, regional R&D spending, research automating before office work, research output growth and downstream tech progress, post-automation stability, retraining into research, and pre-researcher saves).
-- `tests/test_sim.py`: core simulation invariants — full run, exact money conservation, no NaN or negative values, calm start, automation takeoff, determinism, save/load roundtrips, lever validation, wages and minimum-wage floor, research spillover, hardship and population dynamics, trade balance, and legacy save compatibility.
-- `tests/test_worker_pops.py`: data-driven worker pops (adding a new pop in YAML only), retraining rules, capability difficulty, and pre-worker-pops saves.
-- `tests/test_throughput.py`: upstream automation throughput scaling, material/labor limits, save/load, and industry view.
-- `tests/test_report.py`: run report Markdown/JSON generation, size cap, resolutions, and automatic checks.
-- `tests/test_game.py`: game stepping, atomic lever-batch validation, and concurrent dashboard reads.
-- `tests/test_server.py`: the server reports its code version (`/api/version`) and restarts itself with the same command (`/api/restart`).
-- `tests/test_docs.py`: every lever is explained on the [Levers](../playing/levers.md) page, every indicator has a description in `data/metrics.yaml` (and every description still matches an indicator), every API route is on the [API](api.md) page, every spec is in the wiki navigation, and the wiki builds with `mkdocs build --strict` (no broken links).
+- `tests/features/sim.feature` (`tests/test_sim.py`): core simulation invariants — full run, exact money conservation, no NaN or negative values, calm start, automation takeoff, determinism, save/load roundtrips, lever validation, wages and minimum-wage floor, research spillover, hardship and population dynamics, trade balance, and legacy save compatibility.
+- `tests/features/worker_pops.feature` (`tests/test_worker_pops.py`): data-driven worker pops (adding a new pop in YAML only), retraining rules, capability difficulty, and pre-worker-pops saves.
+- `tests/features/throughput.feature` (`tests/test_throughput.py`): upstream automation throughput scaling, material/labor limits, save/load, and industry view.
+- `tests/features/report.feature` (`tests/test_report.py`): run report Markdown/JSON generation, size cap, resolutions, and automatic checks.
+- `tests/features/game.feature` (`tests/test_game.py`): game stepping, atomic lever-batch validation, and concurrent dashboard reads.
+- `tests/features/server.feature` (`tests/test_server.py`): the server reports its code version (`/api/version`) and restarts itself with the same command (`/api/restart`).
+- `tests/features/docs.feature` (`tests/test_docs.py`): every lever is explained on the [Levers](../playing/levers.md) page, every indicator has a description in `data/metrics.yaml` (and every description still matches an indicator), every API route is on the [API](api.md) page, every spec is in the wiki navigation, and the wiki builds with `mkdocs build --strict` (no broken links).
 
 ## Batch runs
 ```sh

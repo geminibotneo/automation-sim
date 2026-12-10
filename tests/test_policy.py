@@ -37,17 +37,17 @@ def new_world(make_world, ctx):
     ctx["world"] = make_world()
 
 
-@when(parsers.re(r'global lever "(?P<lever>[^"]+)" is set to (?P<value>[\d.]+)'))
+@when(parsers.re(r'global lever "(?P<lever>[^"]+)" is set to (?P<value>\d+(?:\.\d+)?)'))
 def set_global_lever(ctx, lever, value):
     ctx["world"].apply_changes([LeverChange(lever, float(value))])
 
 
-@when(parsers.re(r'global lever "(?P<lever>[^"]+)" for "(?P<key>[^"]+)" is set to (?P<value>[\d.]+)'))
+@when(parsers.re(r'global lever "(?P<lever>[^"]+)" for "(?P<key>[^"]+)" is set to (?P<value>\d+(?:\.\d+)?)'))
 def set_global_keyed_lever(ctx, lever, key, value):
     ctx["world"].apply_changes([LeverChange(lever, float(value), key=key)])
 
 
-@when(parsers.re(r'"(?P<region>[^"]+)" sets lever "(?P<lever>[^"]+)" to (?P<value>[\d.]+)'))
+@when(parsers.re(r'"(?P<region>[^"]+)" sets lever "(?P<lever>[^"]+)" to (?P<value>\d+(?:\.\d+)?)'))
 def set_regional_lever(ctx, region, lever, value):
     ctx["world"].apply_changes([LeverChange(lever, float(value), region=region)])
 
@@ -55,7 +55,7 @@ def set_regional_lever(ctx, region, lever, value):
 @when("we branch off a policy world")
 def branch_world(ctx):
     ctx["untaxed"] = ctx["world"]
-    ctx["policy"] = copy.deepcopy(ctx["world"])
+    ctx["policy"] = copy.deepcopy(ctx["world"], {id(ctx["world"].cfg): ctx["world"].cfg})
 
 
 @when(parsers.parse('in the policy world "{region}" sets lever "{lever}" for "{key}" to {value:g}'))
@@ -65,8 +65,12 @@ def set_policy_world_lever(ctx, region, lever, key, value):
 
 
 @when(parsers.parse("the simulation runs for {years:d} years"))
-def run_years(ctx, years):
+def run_years(ctx, years, baseline_year_5):
     w = ctx["world"]
+    # Reuse the cached year-5 baseline snapshot when branching from an unmodified 2026 start.
+    if years == 5 and w.tick == 0 and not w.action_log:
+        ctx["world"] = copy.deepcopy(baseline_year_5, {id(baseline_year_5.cfg): baseline_year_5.cfg})
+        return
     target = w.tick + years * 52
     while w.tick < target:
         w.step()
@@ -119,18 +123,21 @@ def peak_world_below(ctx, metric, limit):
 @then(parsers.parse('world "{metric}" is less than {pct:g}% of baseline'))
 def world_less_than_pct_of_baseline(ctx, baseline, metric, pct):
     w = ctx["world"]
+    assert w.tick == baseline.tick, (w.tick, baseline.tick)
     assert w.latest(metric) < (pct / 100.0) * baseline.latest(metric)
 
 
 @then(parsers.parse('world "{metric}" is more than {pct:g}% of baseline'))
 def world_more_than_pct_of_baseline(ctx, baseline, metric, pct):
     w = ctx["world"]
+    assert w.tick == baseline.tick, (w.tick, baseline.tick)
     assert w.latest(metric) > (pct / 100.0) * baseline.latest(metric)
 
 
 @then(parsers.parse('world "{metric}" is at least {delta:g} years higher than baseline'))
 def world_years_higher_than_baseline(ctx, baseline, metric, delta):
     w = ctx["world"]
+    assert w.tick == baseline.tick, (w.tick, baseline.tick)
     assert w.latest(metric) > baseline.latest(metric) + delta
 
 

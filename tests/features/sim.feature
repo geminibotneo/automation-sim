@@ -1,0 +1,250 @@
+Feature: Core simulation invariants and dynamics
+  Core simulation checks covering baseline completion, money conservation,
+  numerical bounds, automation takeoff, determinism, save/load roundtrips and
+  legacy migrations, lever validation, wages and minimum wage, research and
+  spillovers, hardship and households, machine pops, population dynamics,
+  trade balance, and real-terms indexation.
+
+  Scenario: Full baseline run finishes at the configured end tick
+    Given the 2026 to 2050 baseline simulation
+    Then the simulation is finished and history has an entry for every tick through the end tick
+
+  Scenario: Money is conserved on every tick of the baseline run
+    Given the 2026 to 2050 baseline simulation
+    Then maximum money drift stays below 1e-9 of initial money
+
+  Scenario: Baseline history and state contain no NaN or negative values
+    Given the 2026 to 2050 baseline simulation
+    Then every recorded indicator series is finite
+    And populations, employment, machines, prices, and capital stay within valid nonnegative bounds
+
+  Scenario: Warmup leaves 2026 near calibrated unemployment and CPI
+    Given the 2026 to 2050 baseline simulation
+    Then initial world unemployment rate is between 5% and 11%
+    And initial world CPI is within 0.05 of 1.0
+
+  Scenario: Automation takes off over the 2026 to 2050 baseline
+    Given the 2026 to 2050 baseline simulation
+    Then automated share starts below 5% and knowledge work machine share rises from below 5% to above 90%
+    And peak world agent count exceeds 50 times its 2026 starting level
+
+  Scenario: Identical worlds step deterministically
+    Given two fresh worlds initialized with the same configuration
+    When both worlds run for 26 weeks
+    Then every indicator history matches identically between both worlds
+
+  Scenario: Save and load dictionary roundtrip continues identically
+    Given a new world starting in 2026
+    When the world runs for 30 weeks, is saved and reloaded, and both run for 30 more weeks
+    Then every indicator history matches identically between original and reloaded worlds
+
+  Scenario: Invalid lever changes are rejected
+    Given a newly initialized 2026 world before warmup
+    Then unknown levers, missing keys, out-of-range values, and unknown regions raise a lever error
+
+  Scenario: Regional lever overrides take precedence and clear back to global values
+    Given a newly initialized 2026 world before warmup
+    When global "automation_tax" for "robots" is set to 0.2 and "europe" overrides it to 0.5
+    Then resolved "automation_tax.robots" is 0.5 in "europe" and 0.2 in "africa"
+    When the "europe" override for "automation_tax" for "robots" is cleared
+    Then resolved "automation_tax.robots" in "europe" returns to 0.2
+
+  Scenario: Basic income preserves machine fill, requested real public services, and jobs
+    Given a new world starting in 2026 with global "basic_income" set to 0.3
+    When the UBI world runs for 104 weeks against baseline
+    Then machine producer fill stays at least 0.80 in the UBI world
+    And requested real public services stay at least 95% of baseline
+    And unemployment rate stays within 12 percentage points of baseline
+
+  Scenario: Public services cover a substantial share of needs and drop when cut
+    Given a new world starting in 2026
+    Then initial public share of needs is between 20% and 60%
+    When global lever "public_spending" is set to 0.0 and the world runs for 4 weeks
+    Then public share of needs drops below 5%
+
+  Scenario: Provisional week 0 is recorded before stepping and replaced on the first week
+    Given a new world starting in 2026
+    Then before stepping tick is 0 with 1 provisional history row, real GDP within 5% of nominal GDP, and no events
+    When the world steps once
+    Then history still has 1 row with GDP within 2% of the provisional start
+    When the world steps once more
+    Then history has 2 rows
+
+  Scenario: Real output is measured at 2026 prices and grows with automation
+    Given the 2026 to 2050 baseline simulation
+    Then initial real GDP is within 2% of nominal GDP and final real GDP exceeds initial real GDP
+    And final real GDP growth tracks deflated nominal GDP within 70%
+
+  Scenario: Mass knowledge-work unemployment pushes knowledge wages down
+    Given the 2026 to 2050 baseline simulation
+    Then "north_america" knowledge worker employment drops below 30% during the run
+    And final "north_america" knowledge work wage index is below half its starting value
+
+  Scenario: Minimum wage enforces a regional wage floor
+    Given a new world starting in 2026
+    When "europe" sets lever "minimum_wage" to 0.9 and the world runs for 10 weeks
+    Then every labor wage in "europe" stays at or above 90% of initial average wage
+
+  Scenario: No region suffers a hidden labor shortage below 50% fill for more than 26 weeks
+    Given the 2026 to 2050 baseline simulation
+    Then no region and work type stays below 50% labor fill for more than 26 consecutive weeks
+
+  Scenario: Regional wellbeing does not swing wildly after 2040
+    Given the 2026 to 2050 baseline simulation
+    Then after 2040 no region's wellbeing changes by more than 0.25 within any 52-week window
+
+  Scenario: 2026 research share and track split match calibration
+    Given the 2026 to 2050 baseline simulation
+    Then every region starts at its calibrated research investment share with a 40/30/30 agent, robot, and production split
+
+  Scenario: Frontier agent capability reaches 96% between 2031 and 2036
+    Given the 2026 to 2050 baseline simulation
+    Then world frontier agent capability crosses 96% between 2031 and 2036
+
+  Scenario: Technology spillover closes 20% of the frontier gap per year without research
+    Given a world with all research progress rates set to 0 and "north_america" agent tech at 2.0
+    When the world runs for 52 weeks
+    Then "africa" closes roughly 20% of its agent tech gap to the frontier
+
+  Scenario: Regional research share never falls below its 2026 floor
+    Given the 2026 to 2050 baseline simulation
+    Then every region's research investment share stays at or above its 2026 starting share throughout the run
+
+  Scenario: Agent stickiness prevents single-week labor fill crashes
+    Given the 2026 to 2050 baseline simulation
+    Then no region and work type has a single-week labor fill dip of 10 percentage points or more relative to neighboring weeks
+
+  Scenario: World agent output per week lies between regional minimum and maximum
+    Given the 2026 to 2050 baseline simulation
+    Then every week world agent output per week stays between the lowest and highest regional values
+
+  Scenario: Legacy saves without prior agent deployment load and continue cleanly
+    Given a world simulated for 10 weeks and downgraded to remove prior agent deployment
+    When the legacy save is loaded and run for 5 weeks
+    Then world agent output is recomputed as the deployment-weighted regional average and prior deployment initializes on stepping
+
+  Scenario: 2026 hardship matches calibrated undernourishment within one percentage point
+    Given the 2026 to 2050 baseline simulation
+    Then every region's initial going-without share is within 1 percentage point of calibrated undernourishment
+
+  Scenario: Household lognormal spread formulas match Monte Carlo sampling
+    Given lognormal household budget test cases
+    Then analytical share-below and spent-up-to formulas match 100000 sampled households within 1%
+
+  Scenario: Jobless households go without at least as much as employed households when earning less
+    Given the 2026 to 2050 baseline simulation
+    Then wherever unemployment exceeds 10% and employed income leads jobless income for 12 consecutive weeks, jobless hardship is at least employed hardship
+
+  Scenario: Pop view records expose employed and jobless household breakdowns
+    Given the 2026 to 2050 baseline simulation
+    When pop records are fetched for "north_america"
+    Then every worker pop reports employed and jobless households with valid severe hardship ordering
+
+  Scenario: Machine pops appear by role with accurate counts, earnings, and idle robot capital
+    Given the 2026 to 2050 baseline simulation
+    Then machine pops for the world and "north_america" match agent reserves, working agents, working robots, earnings, idle robot bodies, and held capital
+
+  Scenario: Idle agents stay in roles that lost work before spreading by working share
+    Given working agent counts by role and prior role sizes
+    Then idle agent allocation keeps agents in roles that shrank and spreads extra idle agents proportionally
+
+  Scenario: Idle robots incur no running costs while all agents pay compute costs
+    Given a new world starting in 2026
+    When the world runs for 3 weeks
+    Then upstream compute demand covers all agents plus working robots and machine maintenance covers only working robots
+
+  Scenario: Legacy saves without household spread fields load and continue cleanly
+    Given a world simulated for 10 weeks and downgraded to remove household spread fields
+    When the legacy save is loaded and run for 5 weeks
+    Then household spread is restored and "africa" going-without share stays between 0 and 1
+
+  Scenario: 2026 births, deaths, and life expectancy match calibrated demographic data
+    Given the 2026 to 2050 baseline simulation
+    Then week 0 regional births and deaths match calibrated rates within 5% and life expectancy matches within 0.5 years
+
+  @slow
+  Scenario: Without hardship or health care effects, populations follow demographic trends
+    Given a configuration with hardship mortality, famine effects, and health care effects disabled
+    When the simulation runs to 2050
+    Then "africa" grows by 1.60 to 1.85 times while "europe" and "east_asia" shrink
+    And life expectancy stays within 1 year of 2026 values with zero hardship deaths
+
+  Scenario: Going without increases deaths and famine cuts births and life expectancy
+    Given a copy of the baseline world prepared for isolated demography checks
+    When one week of demography is evaluated under calm, shortage, and famine conditions
+    Then shortage raises deaths and lowers life expectancy without cutting births
+    And famine raises deaths further, cuts births, and lowers life expectancy further
+
+  Scenario: Higher health care per person lowers deaths and raises life expectancy
+    Given a copy of the baseline world prepared for isolated demography checks
+    When one week of demography is evaluated at 1x and 2x baseline health care
+    Then doubled health care lowers deaths and raises life expectancy by 0.5 to 6 years in every region
+
+  Scenario: Population changes exactly by weekly births minus deaths and age cohorts sum to pops
+    Given the 2026 to 2050 baseline simulation
+    Then age cohorts sum to each pop's population
+    And week-to-week population changes match weekly births minus deaths and "africa" grows more than 40%
+
+  Scenario: Legacy saves without age groups load, split cohorts, and generate reports
+    Given a world simulated for 10 weeks and downgraded to remove demographic age fields
+    When the legacy save is loaded and run for 5 weeks
+    Then age cohorts sum to each pop's population, population stays positive, and a run report builds cleanly
+
+  Scenario: Failed save write leaves the previous save file intact with no stray temporary files
+    Given a new world saved to disk
+    When a subsequent save fails mid-write
+    Then the previous save file contents remain unchanged and no extra files remain in the directory
+
+  Scenario: Saving to a gzip file and reloading continues identically
+    Given a new world starting in 2026
+    When the world runs for 5 weeks, is saved to a file and reloaded, and both step once
+    Then every indicator history matches identically between original and reloaded worlds
+
+  Scenario: Global traded goods sum to zero net exports and world exports equal imports
+    Given the 2026 to 2050 baseline simulation
+    Then every global traded good has zero regional net exports sum on every week
+    And world exports equal world imports with zero world trade balance
+
+  Scenario: Every region's trade is balanced within 2% of exports in week 0
+    Given the 2026 to 2050 baseline simulation
+    Then every region's week 0 trade balance magnitude is within 2% of its week 0 exports
+
+  Scenario: Region detail and trade views report consistent trade and industry output values
+    Given the 2026 to 2050 baseline simulation
+    Then "north_america" region detail matches trade indicators, industry output value, and net export goods
+    And the trade view lists every region with non-empty output
+
+  Scenario: Hardship deaths total accumulates weekly hardship deaths and fires the global event
+    Given the 2026 to 2050 baseline simulation
+    Then cumulative hardship deaths equal the cumulative weekly integral of hardship death rates
+    And hardship deaths share equals cumulative deaths over 2026 population, total is between 200 and 600 million, and the global hardship deaths event fires
+
+  Scenario: Legacy saves without hardship deaths totals reconstruct cumulative totals from history
+    Given a world simulated for 30 weeks and downgraded to remove hardship deaths total history
+    When the legacy save is loaded and both worlds step once
+    Then the reconstructed hardship deaths total matches the original world and week 0 is NaN
+
+  Scenario: Overview and map views display hardship deaths since 2026
+    Given the 2026 to 2050 baseline simulation
+    Then the overview includes hardship deaths total above 100 million and mentions hardship deaths in its summary
+    And the regions map includes hardship deaths share and life expectancy with nonnegative shares
+
+  Scenario: Real minimum wage scales up when prices double
+    Given a new world starting in 2026
+    When "europe" sets lever "minimum_wage" to 0.9, non-labor prices double, and the world steps once
+    Then "europe" CPI rises above 1.8 and every labor wage meets the CPI-indexed minimum wage floor
+
+  Scenario: Unemployment benefits and UBI preserve real value under inflation and falling wages
+    Given a baseline transfer world and a price-shocked transfer world with 50% higher prices and 50% lower wages
+    When both transfer worlds step once
+    Then CPI rises by 45% to 55% and both benefits and UBI scale with CPI within 2%
+
+  Scenario: Going-without share is never below severe going-without under extreme shop shortages
+    Given a new world starting in 2026
+    When the world steps once and hardship is evaluated at 20% basic goods fill
+    Then going-without is at least severe going-without everywhere and mean severe hardship exceeds 50%
+
+  Scenario: Legacy saves without CPI and public-spending baselines load and continue cleanly
+    Given a world simulated for 10 weeks and downgraded to remove CPI and public-spending baselines
+    When the legacy save is loaded and run for 5 weeks
+    Then CPI baseline is restored accurately, public-spending baseline is positive, and CPI stays finite
