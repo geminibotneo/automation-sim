@@ -53,6 +53,21 @@ def _spent_up_to(m, d, sig):
     return np.where(ok, mm * _Phi(a - sig) + dd * (1 - _Phi(a)), 0.0)
 
 
+def _roles_with_idle(working, total, prev):
+    """Spread idle agents over the roles (mental works) they last had (spec worker-pops; view only).
+    working (R, m): agents at work per owner region and role; total (R,): all agents; prev (R, m) or
+    None: last week's role sizes. Agents a role lost since last week are idle in that role first;
+    any other idle agents (new ones, or more than the roles lost) are spread by the working shares."""
+    idle = np.maximum(total - working.sum(1), 0.0)
+    lost = np.maximum(prev - working, 0.0) if prev is not None else np.zeros_like(working)
+    ls = lost.sum(1)
+    from_lost = np.where(ls > idle, idle / np.maximum(ls, 1e-300), 1.0)[:, None] * lost
+    rest = idle - from_lost.sum(1)
+    ws = working.sum(1, keepdims=True)
+    share = np.where(ws > 0, working / np.maximum(ws, 1e-300), 1.0 / working.shape[1])
+    return working + from_lost + rest[:, None] * share
+
+
 def _logistic_phi(T, d: dict, difficulty=1.0):
     """Capability: the share of a kind of work machines can do. difficulty scales the midpoint
     of the machine's general curve (spec worker-pops)."""
@@ -536,7 +551,22 @@ class World:
                     agent_room=room_ratio, agent_best_v=best_v, agent_rev_owner=agent_rev_owner,
                     agent_rev_net_owner=agent_rev_net_owner, agent_tax_work=agent_tax_work,
                     robot_rev=(M[:, Pi] * wage[:, Pi]).sum(1),
-                    rob_marg=rob_marg, cost_r=cost_r, dep_oj=dep_oj)
+                    rob_marg=rob_marg, cost_r=cost_r, dep_oj=dep_oj,
+                    # by role, counted where the owners live (Pops view): owner x mental / physical work
+                    agent_earn_ow=earn_oj.sum(1), agent_tax_ow=(earn_oj * ta[None, :, None]).sum(1),
+                    robots_dep_w=depR, robot_earn_w=M[:, Pi] * wage[:, Pi])
+
+    def _upkeep(self, lab):
+        """Machines' running needs (R, G): every agent, idle ones too (owners keep them as a reserve
+        and pay for it), and only robots at work (an idle robot body is switched off; spec worker-pops)."""
+        c = self.cfg
+        a = self.agents
+        rb = lab["robots_dep"]
+        q = np.zeros((c.R, c.G))
+        q[:, c.gi["compute"]] = (a * self.ca + rb * self.cr) * K
+        q[:, c.gi["energy"]] = (a * self.ea + rb * self.er) * K
+        q[:, c.gi["machines"]] = rb * self.mr * K
+        return q
 
     def _work_demand(self, Q, A):
         """Work each region's lines need (R, NW), summed line by line per work."""
@@ -820,8 +850,8 @@ class World:
             room = float(self.agent_room)       # unfilled profitable work vs work done, minus idle agents
             if room > 0:
                 g = ga * m * min(1.0, room / 0.10)
-            else:
-                g = np.full(R, max(-0.01, 0.1 * room))
+            else:       # idle agents: owners trim their reserve slowly
+                g = np.full(R, max(-c.tech["agents"]["idle_trim_max"], 0.1 * room))
             self.agents = np.maximum(self.agents * (1 + g), 1e-3)
         # budgets
         hh = P["households"]
@@ -911,10 +941,6 @@ class World:
         q_inv = np.zeros((R, G))
         q_inv[:, gcp] = cp_val.sum(1) / pb[:, gcp]
         q_inv[:, grb] = rb_val / pb[:, grb]
-        q_up = np.zeros((R, G))
-        q_up[:, gc] = (self.agents * self.ca + self.robots * self.cr) * K
-        q_up[:, ge] = (self.agents * self.ea + self.robots * self.er) * K
-        q_up[:, gm] = self.robots * self.mr * K
         scale = np.ones(R)
         annual_gdp = self.annual_gdp()
         financed = not frozen and self.fiscal_active
@@ -943,6 +969,7 @@ class World:
             lab_lim = np.ones_like(Q0)
             for _ in range(3):
                 lab = self._labor(Q, A, rd_w, pb, pol)
+                q_up = self._upkeep(lab)
                 D, Din, S, F, SR, Fin = self._clear(Q, A, fixed, q_up)
                 Fg = np.where(c.is_labor[None, :], 1.0, Fin)
                 Fl = np.ones_like(F)
@@ -954,6 +981,7 @@ class World:
             # labor wanted if only goods (not workers) limited output: sets vacancies
             lab_plan = self._labor(Q0 * lim_g, A, rd_w, pb, pol)
             lab = self._labor(Q, A, rd_w, pb, pol)
+            q_up = self._upkeep(lab)
             D, Din, S, F, SR, Fin = self._clear(Q, A, fixed, q_up)
             fw = lab["f"]
             wage = self.preg[:, c.WG]
@@ -1175,6 +1203,21 @@ class World:
         put("robots", self.robots)
         put("agents_deployed", lab["agents_dep"])
         put("robots_deployed", lab["robots_dep"])
+        # machines by role, counted where their owners live (spec worker-pops): robots at work per
+        # physical work; agents per mental work, idle ones included in the role they last had
+        Mi, Pi = np.where(c.mental)[0], np.where(~c.mental)[0]
+        working = np.zeros((R, c.NW))
+        working[:, Mi] = lab["dep_oj"].sum(1)
+        working[:, Pi] = lab["robots_dep_w"]
+        size = working.copy()
+        prev = [h.get(f"machines.{c.machine_pops[j]}") for j in Mi]
+        prev = np.stack([np.asarray(p[-1][:R], float) for p in prev], 1) if all(prev) else None
+        size[:, Mi] = _roles_with_idle(working[:, Mi], self.agents, prev)
+        for j, name in enumerate(c.machine_pops):
+            put(f"machines.{name}", size[:, j])
+            put(f"machine_working_share.{name}", np.where(size[:, j] > 0, working[:, j] / np.maximum(size[:, j], 1e-300), 1.0),
+                working[:, j].sum() / max(size[:, j].sum(), 1e-300) if size[:, j].sum() > 0 else 1.0)
+        put("robots_idle", np.maximum(self.robots - working[:, Pi].sum(1), 0))
         put("human_workforce", humans_w)
         plan = v["lab_plan"]
         for j, work in enumerate(c.works):

@@ -367,6 +367,59 @@ def test_pops_show_households(baseline):
             assert 0 <= rec["going_without_severe"] <= rec["going_without"] <= 1
 
 
+def test_machine_pops_by_role(baseline):
+    """Spec worker-pops: machines show as one pop per role. Agent roles hold every agent, idle ones
+    (the reserve) included; robot roles hold the robots at work, idle bodies are capital."""
+    from server.views import pops, region_detail
+    c, last = baseline.cfg, baseline.last
+    lab = last["lab"]
+    for region in (None, "north_america"):
+        ix = slice(None) if region is None else [c.ri[region]]
+        d = pops(baseline, region)
+        mach = [p for p in d["pops"] if p["kind"] != "human"]
+        assert [p["pop"] for p in mach] == c.machine_pops
+        agents = [p for p in mach if p["kind"] == "agent"]
+        assert sum(p["people_m"] for p in agents) == pytest.approx(baseline.agents[ix].sum(), rel=1e-3)
+        assert sum(p["machine"]["working_m"] for p in agents) == pytest.approx(lab["dep_oj"][ix].sum(), rel=1e-3)
+        robots = [p for p in mach if p["kind"] == "robot"]
+        assert sum(p["people_m"] for p in robots) == pytest.approx(lab["robots_dep"][ix].sum(), rel=1e-3)
+        for ps, rev in ((agents, last["agent_rev"]), (robots, last["robot_rev"])):
+            earned = sum(i["per_person_week"] * p["people_m"] * 1e-3 for p in ps for i in p["income"] if i["source"].startswith("Earnings"))
+            assert earned == pytest.approx(rev[ix].sum(), rel=1e-3)
+        assert d["idle_robot_bodies_m"] == pytest.approx(baseline.robots[ix].sum() - lab["robots_dep"][ix].sum(), rel=1e-3, abs=1e-6)
+        for p in d["pops"]:
+            if p.get("headcount_metric"):
+                assert p["headcount_metric"] in baseline.history, p["pop"]
+    held = region_detail(baseline, "north_america")["automated"]["capital_held"][0]
+    assert held["good"] == "robot_bodies" and held["held_m"] == pytest.approx(float(baseline.robots[c.ri["north_america"]]), rel=1e-3)
+
+
+def test_idle_agents_keep_their_role():
+    """Spec worker-pops: agents a role lost since last week are idle in that role; other idle
+    agents are spread by the working shares."""
+    from sim.world import _roles_with_idle
+    working = np.array([[60.0, 30.0]])
+    prev = np.array([[80.0, 30.0]])          # research lost 20 agents
+    size = _roles_with_idle(working, np.array([110.0]), prev)
+    assert size.tolist() == [[80.0, 30.0]]
+    size = _roles_with_idle(working, np.array([101.0]), prev)       # only 11 idle: all from research
+    assert size.tolist() == [[71.0, 30.0]]
+    size = _roles_with_idle(working, np.array([119.0]), prev)       # 9 more than research lost
+    assert size.ravel() == pytest.approx([86.0, 33.0])
+    assert _roles_with_idle(working, np.array([90.0]), None).tolist() == [[60.0, 30.0]]
+
+
+def test_idle_robots_cost_nothing(cfg):
+    """Spec worker-pops: every agent pays running costs (idle ones are a paid reserve); only robots
+    at work do, an idle robot body is switched off."""
+    w = World(cfg)
+    for _ in range(3):
+        w.step()
+    lab, q_up, c = w.last["lab"], w.last["q_up"], w.cfg
+    assert q_up[:, c.gi["compute"]] == pytest.approx((w.agents * w.ca + lab["robots_dep"] * w.cr) * 1e-3, rel=1e-9)
+    assert q_up[:, c.gi["machines"]] == pytest.approx(lab["robots_dep"] * w.mr * 1e-3, rel=1e-9)
+
+
 def test_saves_before_households_load(cfg):
     """Spec going-without: a save without households or income spread loads and plays on."""
     a = World(cfg)
