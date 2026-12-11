@@ -33,11 +33,6 @@ def new_fiscal_world(ctx, make_world):
     ctx["initial_policies"] = {k: v.copy() for k, v in w.levers.resolved().items()}
 
 
-@given("the default 2026 to 2050 baseline simulation")
-def default_baseline_world(ctx, baseline):
-    ctx["world"] = baseline
-
-
 @given(parsers.parse(
     "annual GDP falls to {pct:g}% of its starting level with bonds equal to GDP and owners owing {loans:g} in reserve loans to the treasury"
 ))
@@ -391,12 +386,6 @@ def check_cpi_recovers_downward(ctx):
     cpi = ctx["world"].series("cpi")[1:]
     assert cpi[-1] < cpi[0]
     assert cpi.min() > 0.95
-
-
-@then(parsers.parse("final world CPI stays between {low:g} and {high:g}"))
-def check_final_cpi_band(ctx, low, high):
-    cpi = ctx["world"].latest("cpi")
-    assert low <= cpi <= high, cpi
 
 
 @then("requested spending levers are unchanged")

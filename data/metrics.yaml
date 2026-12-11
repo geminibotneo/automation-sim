@@ -100,6 +100,16 @@ metrics:
     description: Share of the pop's people with a job.
     unit: share
     world: total employed / total
+  underemployment.*:
+    group: People and jobs
+    description: Share of the employed's working time that was idle this week. The unemployment benefit pays for it (spec underemployment).
+    unit: share
+    world: total idle time / total working time of the employed
+  quits.*:
+    group: People and jobs
+    description: People whose household quit its job this week (including dependents), because the unemployment benefit pays more than a full week's wage after tax (spec underemployment).
+    unit: millions of people / week
+    world: sum
 
   # --- output and income
   gdp:
@@ -522,6 +532,16 @@ metrics:
     group: Technology and capital
     description: Operational building complexes of this type in the region (spec buildings).
     unit: buildings
+    world: sum
+  target.*:
+    group: Technology and capital
+    description: "Owners' target stock (spec owner-investment): for a building type, the buildings its demand needs (as full as in 2026, plus expected growth); target.robots, the robots that could be deployed profitably at planned work. Owners close part of the gap to it each week, best return first."
+    unit: buildings (robots in millions)
+    world: sum
+  invest_use.*:
+    group: Technology and capital
+    description: "Where owners' investment money went this week (spec owner-investment): rd = research, maintenance = upkeep of operational buildings, buildings = new and repaired buildings, robots = robot bodies, unspent = money no gap with a good enough return needed, kept as cash."
+    unit: bn credits / week
     world: sum
   buildings_derelict.*:
     group: Technology and capital

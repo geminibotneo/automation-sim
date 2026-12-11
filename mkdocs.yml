@@ -71,10 +71,12 @@ nav:
       - "Discrete buildings": specs/buildings.md
       - "Government": specs/government.md
       - "Industry and trade view": specs/industry-and-trade-view.md
+      - "Owner investment": specs/owner-investment.md
       - "Population and hardship": specs/population.md
       - "Research": specs/research.md
       - "Run report": specs/run-report.md
       - "Stockpiling and warehouses (draft)": specs/stockpiling.md
+      - "Underemployment, quitting and staffing": specs/underemployment.md
       - "Version and restart": specs/version-and-restart.md
       - "Wiki": specs/wiki.md
       - "Worker pops and labor": specs/worker-pops.md

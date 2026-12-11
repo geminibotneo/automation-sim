@@ -18,7 +18,7 @@ Generated from the current game state at any tick (including week 0) in two equi
    - no invalid values (NaN, negative people, prices, or capacity);
    - largest week-to-week jumps in main indicators;
    - hidden labor shortages (`labor_fill < 0.5` for > 26 consecutive weeks on planned demand);
-   - wellbeing swings (largest 1-year change per region after early settle-in);
+   - wellbeing swings (largest 1-year change per region after 2040; information, not a pass/fail check);
    - research within `[rd_min, rd_max]` ([research](research.md)).
 5. **Events:** every triggered event with date and region.
 6. **Indicator descriptions:** description, unit, and world aggregation rule from `data/metrics.yaml`.

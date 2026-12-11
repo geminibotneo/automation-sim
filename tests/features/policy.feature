@@ -13,7 +13,7 @@ Feature: Government policy scenarios
 
   Scenario: Higher unemployment benefits reduce jobless hardship
     Given a new world starting in 2026
-    When "north_america" sets lever "unemployment_benefit" to 0.8
+    When "north_america" sets lever "unemployment_benefit" to 0.5
     And the simulation runs for 4 years
     Then "north_america" "going_without.jobless" is at least 0.05 lower than baseline
 

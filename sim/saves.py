@@ -28,6 +28,7 @@ STATE_ATTRS = [
     "fiscal_active", "bonds", "legacy_debt", "interest_arrears", "reserve_loans", "cb_money",
     "auto_share_prev", "prod_last", "rd_share0", "rd_res_share", "rd_units0",
     "buildings", "build_progress", "derelicts", "wear", "repair_progress", "derelict_decay", "maint_fill",
+    "need_s", "trend_s", "normal_use", "rob_best", "rob_target", "alloc_s", "work_s",
 ]
 
 
@@ -83,6 +84,9 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.auto_share_prev = np.zeros((cfg.R, cfg.NW))  # saves made before spec automation-throughput
     w.prod_last = np.ones((cfg.R, cfg.L))
     w.rd_units0 = None                     # saves made before spec researchers: research units count from loading
+    # saves made before spec owner-investment: demand, 2026 use and robot targets start from the next week
+    w.need_s = w.trend_s = w.normal_use = w.rob_best = w.rob_target = w.alloc_s = w.work_s = None
+    w.inv_plan = None
     for k, v in d["state"].items():
         setattr(w, k, _dec(v))
     # Create missing goods arrays at the saved width before adding any new goods.

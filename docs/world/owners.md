@@ -25,8 +25,18 @@ Owners add agents (up to 2% more a week) while their agents earn more **after th
 
 ## Investment
 - **R&D:** 6% of investment in 2026 and at least that afterwards; more when the region's knowledge-work, manual-work and goods-input bills grow faster than investment (at most 30%). It is split over the technology tracks by those bills (see [Technology](technology.md#who-pays-for-research)). R&D buys 70% knowledge work and 30% compute.
-- The rest goes to building types and robots **in proportion to their existing capital**, tilted by `exp((smoothed ROI − normal ROI) / 0.03)`, capped at e^±4 ([decision 5](../design/decisions.md)).
+- **Maintenance** of operational buildings comes next ([spec buildings](../specs/buildings.md)).
+- The rest is spent on **gaps to target stocks** ([spec owner-investment](../specs/owner-investment.md)):
+    - **Target per building type:** the capacity its demand needs, as full as in 2026, plus six months of the demand's growth. Demand is the larger of two signals: unmet demand (demand ÷ supply of what it makes) and demand held back by high prices (the utilization owners would choose at today's margin, without the 100% ceiling, at most twice today's capacity).
+    - **Target for robots:** the robots that could be deployed profitably on automatable physical work at planned output.
+    - Owners want to close **4% of each gap a week** (and replace retiring robots).
+    - **Best return first:** options are ranked by smoothed return and funded in that order until the money runs out. An option is funded fully at or above its normal (2026) return, and not at all 3 points below it.
+    - **Steering takes weeks:** each option's share of the money moves 20% of the way toward its best-first share each week, so owners need about 10 weeks to turn to a new direction.
+    - **Money no gap needs stays as cash**, which owners draw on later (2% a week).
 - Building money buys **construction points**, robot money buys **robot bodies**.
+- Before 2026 (the settle-in) investment is still split in proportion to existing capital, tilted by returns, so the start is calm.
+
+The **Investment** tab of the dashboard shows each week's funding ladder, target against stock over time, where the investment money went, and (for the world) the share of each gap funded.
 
 !!! note "Not modelled yet"
     Owners investing in another region ([open question 2](../design/open-questions.md)).

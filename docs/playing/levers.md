@@ -15,7 +15,9 @@ Tax on the income of each human pop: wages and benefits for workers, **profit** 
 Tax on what agents and robots earn, taken **before** the earnings reach their owners. Agents are taxed in the region where they **work** (not where their owner lives), so a region with a lower tax attracts mobile agents and importing regions collect revenue when foreign agents displace local workers. Owners count the tax when deciding where and whether to deploy or build machines ([spec government](../specs/government.md)).
 
 ### `unemployment_benefit`
-A weekly benefit for each jobless worker, as a share of the region's **2026** average wage, adjusted for consumer prices ([spec government](../specs/government.md)). It keeps its buying power when wages fall or prices move.
+A weekly benefit for **unworked time**, as a share of the region's **2026** average wage, adjusted for consumer prices ([spec government](../specs/government.md), [spec underemployment](../specs/underemployment.md)). Jobless workers get all of it; employed workers with too few hours get it for their idle time, so short work never pays less than no work. It keeps its buying power when wages fall or prices move.
+
+When the benefit pays more than a full week's wage after tax, workers quit: each week the share equal to the benefit's lead (10% more → 10% quit), and the jobless take such jobs that much more slowly. The default, 0.25, is a little below what a manual job at the default minimum wage pays after income tax (0.3 × (1 − 15%) ≈ 0.255). Knowledge workers and researchers pay 22% income tax, so on the minimum wage they get 0.234 and slowly quit.
 
 ### `minimum_wage`
 The lowest wage anyone may be paid, as a share of the region's **2026** average wage, adjusted for consumer prices ([spec government](../specs/government.md)). Wages never fall below it. Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment** rather than as a wage collapse. Set it to 0 to see the other outcome. See [Labor, wages and jobs](../world/labor.md#minimum-wage).

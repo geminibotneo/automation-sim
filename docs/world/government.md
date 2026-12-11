@@ -7,7 +7,7 @@ Each region has a government with its own cash and its own [lever](../playing/le
 - **Automation tax** on agents' and robots' earnings ([`automation_tax`](../playing/levers.md#automation_tax)). Agents are taxed by the **work region** (not the owner's home region), so regions can compete on tax rates and importing regions collect revenue when foreign agents displace local workers ([spec government](../specs/government.md)).
 
 ## Spending
-- **Transfers:** unemployment benefit per jobless worker and basic income, both set as a share of the region's **2026 average wage × consumer prices (2026 = 1)** ([spec government](../specs/government.md)).
+- **Transfers:** unemployment benefit for unworked time (each jobless worker, and the idle time of the employed, [spec underemployment](../specs/underemployment.md)) and basic income, both set as a share of the region's **2026 average wage × consumer prices (2026 = 1)** ([spec government](../specs/government.md)).
 - **R&D funding:** lever × smoothed revenue.
 - **Public services:** purchases of services (60%) and health care (40%) in **real units per person**:
 

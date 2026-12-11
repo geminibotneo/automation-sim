@@ -334,6 +334,47 @@ def capital_held(w: World, ix) -> list:
              "note": "Robot bodies at work are the robotic worker pops; idle bodies are switched off and cost nothing to run, but still wear out."}]
 
 
+def investment(w: World, region: str | None = None) -> dict:
+    """Owners' investment plan this week (spec owner-investment). For a region: each option (building
+    types and robots) in funding order (best smoothed return first) with its return, hurdle, target,
+    stock, gap, wanted and funded spending, and the money for new capital. For the world: the share
+    of each region's wanted spending that was funded, per option."""
+    c = w.cfg
+    plan = getattr(w, "inv_plan", None)
+    ids = [*c.buildings, "robots"]
+    base = {**clock_info(w), "region": region, "options": ids}
+    if plan is None:
+        return {**base, "available": False,
+                "summary": "No investment plan yet: owners plan from 2026, and after loading a save the plan appears after one simulated week."}
+
+    def option(i, o):
+        roi, hurdle = plan["roi"][i, o], plan["hurdle"][i, o]
+        return {"id": ids[o], "roi": r(roi) if np.isfinite(roi) else None, "hurdle": r(hurdle) if np.isfinite(hurdle) else None,
+                "target": r(plan["target"][i, o]), "stock": r(plan["stock"][i, o]), "gap": r(plan["gap"][i, o]),
+                "want": r(plan["want"][i, o]), "funded": r(plan["funded"][i, o])}
+
+    if region is None:
+        want, funded = plan["want"], plan["funded"]
+        share = np.where(want > 1e-12, funded / np.maximum(want, 1e-12), np.nan)
+        rows = [{"region": c.regions[i], "name": c.region_names[i],
+                 "funded_share": [r(x) if np.isfinite(x) else None for x in share[i]],
+                 "budget": r(plan["budget"][i]), "unspent": r(plan["unspent"][i])} for i in range(c.R)]
+        tot_b, tot_u = float(plan["budget"].sum()), float(plan["unspent"].sum())
+        return {**base, "available": True, "regions": rows,
+                "summary": f"Owners worldwide had {r(tot_b)} bn credits a week for new capital and left {r(tot_u)} unspent."}
+    i = c.ri[region]
+    roi = np.where(np.isfinite(plan["roi"][i]), plan["roi"][i], -np.inf)
+    order = np.argsort(-roi, kind="stable")
+    opts = [option(i, int(o)) for o in order]
+    b, u = float(plan["budget"][i]), float(plan["unspent"][i])
+    wanted = float(plan["want"][i].sum())
+    return {**base, "available": True, "name": c.region_names[i], "funding_order": opts,
+            "after_rd": r(plan["rest"][i]), "maintenance": r(plan["maintenance"][i]), "budget": r(b),
+            "wanted": r(wanted), "unspent": r(u),
+            "summary": (f"Owners had {r(b)} bn credits for new capital after research and maintenance and wanted {r(wanted)}; "
+                        + ("money ran out before every gap was funded." if wanted > b * 1.0001 else f"{r(u)} was left unspent and kept as cash."))}
+
+
 def regions_summary(w: World) -> dict:
     """Key numbers for every region at once (for the map)."""
     c = w.cfg

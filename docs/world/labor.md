@@ -26,13 +26,17 @@ where **D is the planned labor demand**: the work needed for the output that goo
 The wage indices (`wage_index.<work>`) compare wages with 2026.
 
 ## Minimum wage
-Wages never fall below `minimum_wage × the region's 2026 average wage × consumer prices (2026 = 1)` (the [`minimum_wage` lever](../playing/levers.md#minimum_wage), default 0.3; [spec government](../specs/government.md)). Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment**. Without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, and automation showed up as a wage collapse instead ([decision 15](../design/decisions.md)).
+Wages never fall below `minimum_wage × the region's 2026 average wage × consumer prices (2026 = 1)` (the [`minimum_wage` lever](../playing/levers.md#minimum_wage), default 0.3; [spec government](../specs/government.md)). Below the floor, jobless people stay jobless instead of undercutting machines, so automation shows up as **unemployment**. Only jobless people willing to work at the current wage push it down: when the benefit pays more, the same share that would quit holds back. Without a floor, humans were rehired at a few percent of the 2026 wage, cheaper than robots, and automation showed up as a wage collapse instead ([decision 15](../design/decisions.md)).
 
 ## Hiring, layoffs and retraining
 At the end of each week, per worker pop:
 
-- **Layoffs:** 4% a week of employed people beyond the jobs that were actually worked.
-- **Hiring:** 8% a week of open jobs, filled from the pop's own jobless. Open jobs are counted at the output goods allow (ignoring the labor shortage itself), so a labor shortage leads to hiring instead of a permanent cut ([decision 13](../design/decisions.md)).
-- **Retraining:** jobless people move into another worker pop when it has open jobs it can't fill from its own jobless, at that pop's entry rate `retrain_in`: 0.3% a week into knowledge work, 2% into manual work, 0.05% into research ([spec research](../specs/research.md)). With more than two pops, each pop's jobless and each pop's open jobs are shared out in proportion ([spec worker-pops](../specs/worker-pops.md)). The [`retraining_subsidy`](../playing/levers.md#retraining_subsidy) lever speeds this up to four times. Their savings and age mix move with them. Only humans retrain: machines move between the kinds of work they can do.
+Employment is at will on both sides ([spec underemployment](../specs/underemployment.md)):
 
-Layoff and hiring rates are in `data/params.yaml` under `labor`; entry rates in `data/pops.yaml`.
+- **Jobs kept:** firms keep jobs for the work humans did, averaged over about 4 weeks (never below this week's work). Work that falls short of the employed's time is **idle time**, paid by the [unemployment benefit](../playing/levers.md#unemployment_benefit) (`underemployment.<pop>`).
+- **Layoffs:** employed people beyond the jobs kept are let go the same week. A one-week dip becomes idle time; a lasting fall becomes layoffs.
+- **Quitting:** when the benefit pays more than a full week's wage after tax, the share of the employed equal to the benefit's lead quits each week (`quits.<pop>`).
+- **Hiring:** 20% a week of open jobs, filled from the pop's own jobless, slowed by the benefit's lead the same way. Jobs are open only where every employed person was busy (a labor shortage); they are counted at the output goods allow (ignoring the labor shortage itself), so a labor shortage leads to hiring instead of a permanent cut ([decision 13](../design/decisions.md)).
+- **Retraining:** jobless people move into another worker pop when it has open jobs it can't fill from its own jobless (slowed by that pop's benefit lead), at that pop's entry rate `retrain_in`: 0.3% a week into knowledge work, 2% into manual work, 0.05% into research ([spec research](../specs/research.md)). With more than two pops, each pop's jobless and each pop's open jobs are shared out in proportion ([spec worker-pops](../specs/worker-pops.md)). The [`retraining_subsidy`](../playing/levers.md#retraining_subsidy) lever speeds this up to four times. Their savings and age mix move with them. Only humans retrain: machines move between the kinds of work they can do.
+
+Layoff, hiring, staffing and quitting parameters are in `data/params.yaml` under `labor`; entry rates in `data/pops.yaml`.

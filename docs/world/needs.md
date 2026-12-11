@@ -15,7 +15,7 @@ Households then buy **tier by tier** until their budget runs out: first the rest
 ## Who goes short
 A pop is not one household ([spec population](../specs/population.md)):
 
-- **Households with and without a job.** Each worker pop's budget is split between its employed households (wages after tax) and its jobless ones (unemployment benefit); both get any basic income, and savings are shared per head. People count with their dependents. Owners are one group. See [Pops](pops.md#human-pops).
+- **Households with and without a job.** Each worker pop's budget is split between its employed households (wages after tax, plus the benefit for idle time) and its jobless ones (unemployment benefit); both get any basic income, and savings are shared per head. People count with their dependents. Owners are one group. See [Pops](pops.md#human-pops).
 - **Incomes are spread within each group.** Budgets follow a log-normal distribution around the group's average, with one **spread** per region. The game works with the formula, not with individual households, so it costs nothing extra.
 - **The spread is set from today's hunger:** in 2026 the share of people who can't afford all their basic needs equals today's undernourishment, `undernourished` in `data/pops.yaml` (2% in rich regions, 15% in South Asia, 20% in Africa). Without the spread almost nobody would go short in 2026, because basic needs are scaled to each region's 2026 income. The spreads come out at 0.34–0.58, an income inequality within a group (Gini) of 0.19–0.31.
 
