@@ -91,6 +91,12 @@ async def trade():
     return views.trade(game.world)
 
 
+@app.get("/api/state/goods")
+async def goods():
+    """Stocks of storable goods: world totals and weeks of cover, and each region's reserves and storage fill."""
+    return views.goods(game.world)
+
+
 @app.get("/api/state/markets")
 async def markets():
     return views.markets(game.world)

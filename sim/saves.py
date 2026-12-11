@@ -28,7 +28,11 @@ STATE_ATTRS = [
     "fiscal_active", "bonds", "legacy_debt", "interest_arrears", "reserve_loans", "cb_money",
     "auto_share_prev", "prod_last", "rd_share0", "rd_res_share", "rd_units0",
     "buildings", "build_progress", "derelicts", "wear", "repair_progress", "derelict_decay", "maint_fill",
+    "stock_comm", "stock_hh", "use_s", "cons_s", "hh_drawn", "hh_short", "house_share",
 ]
+
+# Per-building-type state, (R, B) (spec buildings); warehouses were added after it (spec stockpiling).
+BUILDING_STATE = ["cap", "buildings", "build_progress", "derelicts", "wear", "repair_progress", "derelict_decay", "maint_fill"]
 
 
 def _enc(v):
@@ -95,6 +99,7 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     _upgrade_people(w, cfg)
     _upgrade_researchers(w, cfg)
     _upgrade_households(w, cfg)
+    _upgrade_warehouses(w, cfg)
     _upgrade_buildings(w, cfg)
     w.rng = np.random.default_rng(w.seed)
     w._fired = {tuple(k) for k in d["fired"]}
@@ -107,6 +112,7 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
             world = np.average(regional, weights=deployed) if deployed.sum() > 0 else regional.mean()
             w.history["agent_output_per_week"][tick] = np.append(regional, world)
     _upgrade_real_terms(w, cfg)
+    _upgrade_stockpiling(w, cfg)
     if not hasattr(w, "fiscal_active") or not w.fiscal_active:
         fiscal.initialize(w)
     elif not hasattr(w, "cb_money"):
@@ -256,6 +262,44 @@ def _upgrade_buildings(w: World, cfg: Config) -> None:
     w.derelict_decay = np.zeros((cfg.R, cfg.B), dtype=float)
     w.maint_fill = np.ones((cfg.R, cfg.B), dtype=float)
     w.cap = w.buildings * cfg.unit_capacity[None, :]
+
+
+def _upgrade_warehouses(w: World, cfg: Config) -> None:
+    """Saves made before spec stockpiling have no warehouse building type: add it with no warehouses.
+    Its normal return is the robots' (the 2026 average building return); built-in storage on the
+    other buildings is there at once."""
+    wb = cfg.warehouse_b
+    if wb is None or np.shape(w.cap)[1] == cfg.B:
+        return
+    assert np.shape(w.cap)[1] == cfg.B - 1, "only the warehouse type can be added"
+    for k in BUILDING_STATE:
+        if hasattr(w, k):
+            a = np.asarray(getattr(w, k))
+            fill = 1.0 if k == "maint_fill" else 0
+            setattr(w, k, np.insert(a, wb, np.array(fill, dtype=a.dtype), axis=1))
+    if w.roi0 is not None:                  # (R, B + 1): buildings, then robots
+        w.roi0 = np.insert(w.roi0, wb, w.roi0[:, -1], axis=1)
+    if w.roi_s is not None:
+        w.roi_s = np.insert(w.roi_s, wb, np.nan, axis=1)
+
+
+def _upgrade_stockpiling(w: World, cfg: Config) -> None:
+    """Saves made before spec stockpiling hold no stocks: owners start with only their idle robot bodies,
+    pantries are empty, and normal use and consumption start from the first week played."""
+    if hasattr(w, "stock_comm"):
+        return
+    w.stock_comm = np.zeros((cfg.R, cfg.G))
+    w.stock_hh = np.zeros((cfg.R, cfg.NP, cfg.G))
+    w.use_s = None
+    w.cons_s = None
+    w.hh_drawn = np.zeros((cfg.R, cfg.NP, cfg.G))
+    w.hh_short = np.zeros((cfg.R, cfg.NP, cfg.G))
+    w.house_share = None
+    if cfg.rb_good is not None:
+        idle = w.history.get("robots_idle")
+        idle = np.asarray(idle[-1], float)[: cfg.R] if idle else np.zeros(cfg.R)
+        w._auto_params()
+        w.stock_comm[:, cfg.rb_good] = np.maximum(np.nan_to_num(idle), 0) * w.body_cost * 1e-3
 
 
 def _upgrade_real_terms(w: World, cfg: Config) -> None:

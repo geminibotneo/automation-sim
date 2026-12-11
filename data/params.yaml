@@ -77,3 +77,23 @@ labor:
   layoff_rate: 0.04        # share of surplus workers who become unemployed per week
   rehire_rate: 0.08        # share of matching vacancies filled from the unemployed per week
   retrain_subsidy_boost: 3.0
+
+# Stocks of storable goods (spec stockpiling). Weeks are weeks of use: commercial stocks per
+# week of the region's use of the good, household pantries per week of the pop's consumption.
+stockpiling:
+  enabled: true
+  target_weeks_comm: {food: 3, clothing: 6, electronics: 5, household_goods: 6, raw_materials: 4, chips: 4, machines: 4}
+  lambda_restock: 0.10       # share of the gap to the target owners buy each week
+  lambda_release: 0.10       # share of the stock above target offered to the world each week while it is short
+  max_stock_multiple: 2.0    # unsold output is stored only while the stock is below this multiple of its target; the rest is lost
+  restock_fill_floor: 0.95   # restocking stops as last week's fill of the good falls to this
+  use_smoothing: 0.05        # how fast the region's normal use follows its use
+  target_weeks_hh: {food: 2, clothing: 4, electronics: 4, household_goods: 4}
+  lambda_hh_restock: 0.10
+  consumption_smoothing: 0.02   # how fast a pop's normal consumption follows what it consumes
+  warehouse_target_fill: 0.75
+  warehouse_roi_slope: 1.0   # warehouse return above / below normal per unit of commercial fill above / below target
+  init_weeks_comm: {food: 2.7, clothing: 5.4, electronics: 4.5, household_goods: 5.4, raw_materials: 3.6, chips: 3.6, machines: 3.6}
+  init_weeks_hh: {food: 1.8, clothing: 3.6, electronics: 3.6, household_goods: 3.6}
+  init_fill: 0.70            # 2026: warehouses are sized so commercial storage starts this full
+  idle_robot_wear: 0.0       # share of idle robot bodies retired a week (active robots: robots.retire_rate)

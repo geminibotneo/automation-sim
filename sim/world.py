@@ -109,6 +109,8 @@ class World:
             while self.tick < 0:
                 self.step()
         self._discretize_buildings()
+        if self.cfg.stock_on:
+            self._fit_pantries(frozen=False)      # houses are whole buildings now
         fiscal.initialize(self)
         self._mark_start()
         if warmup:
@@ -199,6 +201,17 @@ class World:
         self.roi0 = None
         self.roi_s = None
         self.transfers_s = np.zeros(R)
+        # Stocks of storable goods (spec stockpiling): owners' commercial stocks (the robot_bodies
+        # column holds idle robot bodies, in units), households' pantries per pop, the region's
+        # smoothed use of each good, each pop's normal consumption, and how much each pop drew from
+        # its pantry last week (hh_short: how much it wanted to). house_share: each pop's share of household storage.
+        self.stock_comm = np.zeros((R, G))
+        self.stock_hh = np.zeros((R, NP, G))
+        self.use_s = None
+        self.cons_s = None
+        self.hh_drawn = np.zeros((R, NP, G))
+        self.hh_short = np.zeros((R, NP, G))
+        self.house_share = None
         self._auto_params()
 
     def _auto_params(self):
@@ -255,6 +268,167 @@ class World:
     def _productivity(self, A: np.ndarray, frozen: bool) -> np.ndarray:
         """Combined building efficiency x automation throughput (R, L)."""
         return self._building_efficiency(frozen)[:, None] * self._auto_throughput(A, frozen)
+
+    # ------------------------------------------------------------- stockpiling
+    def _storage(self, frozen: bool = False) -> dict:
+        """Storage per region (spec stockpiling), bn units: commercial (warehouses + on-site storage of
+        other operational buildings) and household (houses). During the settle-in, buildings are
+        still continuous capacity."""
+        c = self.cfg
+        n = np.maximum(self.cap, 0.0) / c.unit_capacity[None, :] if frozen else self.buildings.astype(float)
+        st = n * c.storage_per_building[None, :]
+        wh = st[:, c.warehouse_b] if c.warehouse_b is not None else np.zeros(c.R)
+        comm = st[:, ~c.is_house].sum(1)
+        hh = st[:, c.is_house].sum(1)
+        return dict(comm=comm, warehouse=wh, onsite=comm - wh, hh=hh)
+
+    def _comm_used(self) -> np.ndarray:
+        """Commercial storage in use (R,): every storable good owners hold, idle robot bodies included."""
+        return self.stock_comm[:, self.cfg.storable].sum(1)
+
+    def _hh_cap_pop(self, cap_hh) -> np.ndarray:
+        """Household storage per pop (R, NP): by each pop's share of the region's housing (spec stockpiling)."""
+        share = self.house_share
+        if share is None:
+            share = self.N / np.maximum(self.N.sum(1, keepdims=True), 1e-300)
+        return cap_hh[:, None] * share
+
+    def _restock_gate(self) -> np.ndarray:
+        """Restocking slows as last week's fill of a good falls (R, G): stocks aren't rebuilt in a shortage."""
+        fl = float(self.cfg.stock.get("restock_fill_floor", 0.95))
+        return np.clip((self.fill_last - fl) / max(1 - fl, 1e-9), 0.0, 1.0)
+
+    def _comm_plan(self, frozen: bool) -> dict:
+        """Owners' target stocks and restocking demand this week (spec stockpiling), (R, G) units."""
+        c = self.cfg
+        sp = c.stock
+        cap = self._storage(frozen)["comm"]
+        used = self._comm_used()
+        if self.use_s is None:
+            target = np.zeros((c.R, c.G))
+        else:
+            target = c.target_weeks_comm[None, :] * self.use_s
+            room = np.maximum(cap - self.stock_comm[:, c.storable & ~c.stock_trade].sum(1), 0)   # beside idle robots
+            tt = target.sum(1)
+            target *= np.where(tt > room, room / np.maximum(tt, 1e-300), 1.0)[:, None]
+        gap = np.maximum(target - self.stock_comm, 0) * c.stock_trade[None, :]
+        q = sp["lambda_restock"] * gap * self._restock_gate()
+        head = np.maximum(cap - used, 0)
+        tq = q.sum(1)
+        q *= np.where(tq > head, head / np.maximum(tq, 1e-300), 1.0)[:, None]
+        return dict(target=target, restock=q, cap=cap)
+
+    def _pantry_plan(self, budget, pb, frozen: bool, qc_full) -> dict:
+        """Each pop's pantry target and restocking (spec stockpiling): (R, NP, G) units, and its cost
+        (R, NP) bn, paid out of the pop's consumption budget. qc_full: what the pop would buy to
+        consume this week with its whole budget."""
+        c = self.cfg
+        sp = c.stock
+        cap_pop = self._hh_cap_pop(self._storage(frozen)["hh"])
+        z = np.zeros((c.R, c.NP, c.G))
+        if self.cons_s is None:
+            return dict(target=z, q=z, cost=np.zeros((c.R, c.NP)), cap=cap_pop)
+        target = c.target_weeks_hh[None, None, :] * self.cons_s
+        tt = target.sum(-1)
+        target *= np.where(tt > cap_pop, cap_pop / np.maximum(tt, 1e-300), 1.0)[:, :, None]
+        # no restocking while the pop is short of its normal consumption (drawing on its pantry, or
+        # wanting to and finding it empty): pantries are rebuilt once budgets and shops are back to normal
+        short = np.maximum(self.hh_short, np.maximum(self.cons_s - qc_full, 0))
+        drawing = np.clip(1 - short / np.maximum(0.02 * self.cons_s, 1e-300), 0.0, 1.0)
+        q = sp["lambda_hh_restock"] * np.maximum(target - self.stock_hh, 0) * c.pantry * drawing
+        q *= self._restock_gate()[:, None, :]
+        head = np.maximum(cap_pop - self.stock_hh.sum(-1), 0)
+        tq = q.sum(-1)
+        q *= np.where(tq > head, head / np.maximum(tq, 1e-300), 1.0)[:, :, None]
+        cost = (q * pb[:, None, :]).sum(-1)
+        lim = 0.2 * np.maximum(budget, 0)                 # at most a fifth of the budget
+        q *= np.where(cost > lim, lim / np.maximum(cost, 1e-300), 1.0)[:, :, None]
+        cost = (q * pb[:, None, :]).sum(-1)
+        return dict(target=target, q=q, cost=cost, cap=cap_pop)
+
+    def _release(self, D, Din, S, stk) -> np.ndarray:
+        """Stock owners sell this week (R, G) (spec stockpiling); restocking demand never draws stocks.
+        Local first: stock above target covers the region's own imports (no import surcharge).
+        Buffers: while the world market is short, each region draws its stock (below target too) to
+        cover its own buyers' share of the shortage. Exports: stock still above target is offered to
+        the world while it is short, lambda_release of it a week, or all of it when even producers
+        are short of the good."""
+        c = self.cfg
+        m = (c.stock_trade & c.is_global)[None, :]
+        avail = np.where(m, np.maximum(stk["avail"], 0), 0.0)
+        want = np.maximum(D - stk["own"], 0)
+        excess = np.maximum(avail - stk["target"], 0)
+        local = np.minimum(excess, np.maximum(want - S, 0))
+        S1 = S + local
+        short = np.maximum(want.sum(0) - S1.sum(0), 0)
+        unmet = want * (short / np.maximum(want.sum(0), 1e-300))[None, :]
+        buffer = np.minimum(avail - local, unmet)
+        S2 = S1 + buffer
+        short2 = np.maximum(want.sum(0) - S2.sum(0), 0)
+        excess2 = np.maximum(avail - local - buffer - stk["target"], 0)
+        severe = Din.sum(0) > S2.sum(0)
+        offer = excess2 * np.where(severe, 1.0, c.stock["lambda_release"])[None, :]
+        tot = offer.sum(0)
+        offer *= np.where(tot > short2, short2 / np.maximum(tot, 1e-300), 1.0)[None, :]
+        return np.where(m, local + buffer + offer, 0.0)
+
+    def _update_comm_stocks(self, frozen, S, D, Din, F, Fin, SR, rel, q_restock, q_hh, target) -> dict:
+        """Owners' stocks after the markets (spec stockpiling): stock sold leaves, restocking arrives,
+        unsold output is stored while there is room and the stock is below max_stock_multiple x its
+        target (the rest is lost), then spoilage. Returns the week's flows (R, G) units."""
+        c = self.cfg
+        trade = c.stock_trade[None, :]
+        sold = rel * SR
+        got = q_restock * F
+        self.stock_comm = np.where(trade, np.maximum(self.stock_comm - sold + got, 0), self.stock_comm)
+        unsold = np.maximum(S - rel, 0) * (1 - SR) * c.storable[None, :]
+        keep = np.maximum(float(c.stock.get("max_stock_multiple", 2.0)) * target - self.stock_comm, 0)
+        unsold = np.where(trade, np.minimum(unsold, keep), unsold)
+        if frozen and c.rb_good is not None:      # the robot fleet stays fixed in the settle-in
+            unsold[:, c.rb_good] = 0.0
+        head = np.maximum(self._storage(frozen)["comm"] - self._comm_used(), 0)
+        tu = unsold.sum(1)
+        stored = unsold * np.where(tu > head, head / np.maximum(tu, 1e-300), 1.0)[:, None]
+        self.stock_comm = np.where(trade, self.stock_comm + stored, self.stock_comm)
+        spoiled = np.where(trade, self.stock_comm * c.spoilage[None, :], 0.0)
+        self.stock_comm = self.stock_comm - spoiled
+        use = np.where(trade, np.maximum(Din * Fin + (D - Din) * F - got - q_hh.sum(1) * F, 0), 0.0)
+        a = float(c.stock.get("use_smoothing", 0.05))
+        self.use_s = use if self.use_s is None else self.use_s + a * (use - self.use_s)
+        lost = np.maximum(S - rel, 0) * (1 - SR) * c.storable[None, :] - stored
+        return dict(sold=sold, restocked=got, stored=stored, lost=lost, spoiled=spoiled, use=use)
+
+    def _update_pantries(self, qc_eat, qc_full, hhp, F, pb, flows):
+        """Pantries after the markets (spec stockpiling). Pops draw on them to cover what the shops
+        couldn't deliver and any fall of their budget below normal consumption; restocking arrives; then
+        spoilage. Returns the fill of each good counting pantry draws (R, G) and the value of what pops
+        drew beyond the shops' shortfall (R, NP), which eases their budgets."""
+        c = self.cfg
+        pan = c.pantry[None, None, :]
+        short_mkt = np.where(pan, qc_eat * (1 - F)[:, None, :], 0.0)
+        short_inc = np.where(pan, np.maximum(self.cons_s - qc_full, 0), 0.0) if self.cons_s is not None else 0.0
+        self.hh_short = short_mkt + short_inc
+        drawn = np.minimum(self.stock_hh, self.hh_short)
+        drawn_mkt = np.minimum(drawn, short_mkt)
+        got = hhp["q"] * F[:, None, :]
+        self.stock_hh = np.maximum(self.stock_hh - drawn + got, 0)
+        spoiled = self.stock_hh * c.spoilage[None, None, :]
+        self.stock_hh = self.stock_hh - spoiled
+        consumed = np.where(pan, qc_eat * F[:, None, :] + drawn, 0.0)
+        a = float(c.stock.get("consumption_smoothing", 0.02))
+        self.cons_s = consumed if self.cons_s is None else self.cons_s + a * (consumed - self.cons_s)
+        self.hh_drawn = drawn
+        gh = c.gi["housing"]
+        hs = qc_eat[:, :, gh]
+        self.house_share = np.where(hs.sum(1, keepdims=True) > 0, hs / np.maximum(hs.sum(1, keepdims=True), 1e-300),
+                                    self.N / np.maximum(self.N.sum(1, keepdims=True), 1e-300))
+        bought = qc_eat.sum(1)
+        Fw = np.where(c.pantry[None, :], np.minimum(1.0, F + drawn_mkt.sum(1) / np.maximum(bought, 1e-300)), F)
+        boost = ((drawn - drawn_mkt) * pb[:, None, :]).sum(-1)
+        if flows is not None:
+            flows.update(hh_drawn=drawn, hh_restocked=got, hh_spoiled=spoiled, hh_consumed=consumed,
+                         hh_bought=np.where(pan, qc_eat * F[:, None, :], 0.0))
+        return Fw, boost
 
     def _buyer_prices(self) -> np.ndarray:
         c = self.cfg
@@ -590,10 +764,11 @@ class World:
         """Work each region's lines need (R, NW), summed line by line per work."""
         return np.stack([(Q * A[:, :, g]).sum(1) for g in self.cfg.WG], 1)
 
-    def _clear(self, Q, A, fixed, upkeep):
+    def _clear(self, Q, A, fixed, upkeep, stk=None):
         """Match supply and demand. Producers and machine upkeep get their inputs first (Fin);
         households, government and investment share what is left (F). SR = share sold.
-        Din (returned) includes the upkeep."""
+        Din (returned) includes the upkeep. stk: owners' stocks (spec stockpiling); what they sell
+        from them (rel, returned) is part of S."""
         c = self.cfg
         Din = (Q[:, :, None] * A).sum(1)
         Din[:, c.is_labor] = 0
@@ -602,6 +777,10 @@ class World:
         S = np.zeros_like(D)
         for l in range(c.L):
             S[:, c.line_output[l]] += Q[:, l]
+        rel = np.zeros_like(D)
+        if stk is not None:
+            rel = self._release(D, Din, S, stk)
+            S = S + rel
         F = np.ones_like(D)
         Fin = np.ones_like(D)
         SR = np.ones_like(D)
@@ -617,7 +796,7 @@ class World:
         rest_r = np.maximum(S[:, rg] - Din[:, rg], 0)
         F[:, rg] = np.where(fixed[:, rg] > 0, np.minimum(1, rest_r / np.maximum(fixed[:, rg], 1e-12)), 1)
         SR[:, rg] = np.where(S[:, rg] > 0, np.minimum(1, D[:, rg] / np.maximum(S[:, rg], 1e-12)), 1)
-        return D, Din, S, F, SR, Fin
+        return D, Din, S, F, SR, Fin, rel
 
     # ------------------------------------------------------------ calibration
     def _calibrate(self):
@@ -766,6 +945,35 @@ class World:
         self.calib_profit = profit
         self.prov_pp = prov
         self.rob_marg = self.qr * c.prod_w[:, Pi].max(1)
+        if c.stock_on:
+            self._calibrate_stocks(dem, q)
+
+    def _calibrate_stocks(self, use, cons):
+        """2026 stocks (spec stockpiling): init_weeks_comm weeks of each region's use held by owners,
+        init_weeks_hh weeks of each pop's consumption in its pantry, and enough warehouses that
+        commercial storage starts init_fill full after the other buildings' on-site storage."""
+        c = self.cfg
+        sp = c.stock
+        self.use_s = np.where(c.stock_trade[None, :], use, 0.0)
+        self.cons_s = np.where(c.pantry[None, None, :], cons, 0.0)
+        self.house_share = None
+        self.stock_comm = c.init_weeks_comm[None, :] * self.use_s
+        self.stock_hh = c.init_weeks_hh[None, None, :] * self.cons_s
+        if c.warehouse_b is not None:
+            wb = c.warehouse_b
+            self.cap[:, wb] = 0.0
+            onsite = self._storage(frozen=True)["comm"]
+            need = self._comm_used() / float(sp.get("init_fill", 0.7)) - onsite
+            n = np.ceil(np.maximum(need, 0.0) / c.storage_per_building[wb])      # whole warehouses: at most init_fill full
+            self.cap[:, wb] = (n + 1e-9) * c.unit_capacity[wb]
+        self._fit_pantries(frozen=True)
+
+    def _fit_pantries(self, frozen: bool):
+        """Scale pantries down to fit each pop's share of household storage (calibration, and again once
+        houses become whole buildings)."""
+        cap_pop = self._hh_cap_pop(self._storage(frozen=frozen)["hh"])
+        held = self.stock_hh.sum(-1)
+        self.stock_hh *= np.where(held > cap_pop, cap_pop / np.maximum(held, 1e-300), 1.0)[:, :, None]
 
     def _discretize_buildings(self):
         """Convert continuous capacity into discrete operational buildings and fractional build progress (spec buildings)."""
@@ -923,19 +1131,38 @@ class World:
         roi = np.full((R, c.B + 1), np.nan)
         kval = np.zeros((R, c.B + 1))
         for b in range(c.B):
+            kval[:, b] = (self.cap[:, b] * c.build_cost[b]) if frozen else (self.buildings[:, b] * c.unit_build_cost[b])
+            if not c.has_lines[b]:          # warehouses: no output margin, see below
+                continue
             ls = [l for l in range(L) if c.line_building[l] == b]
             best = (margin[:, ls] * sell_out[:, ls] ** 2 * productivity[:, ls]).max(1)
             roi[:, b] = best * 52 / (c.build_cost[b] * pb[:, gcp])
-            kval[:, b] = (self.cap[:, b] * c.build_cost[b]) if frozen else (self.buildings[:, b] * c.unit_build_cost[b])
         cost_r = self.cr * self.pg[c.gi["compute"]] + self.er * pb[:, c.gi["energy"]] + self.mr * pb[:, c.gi["machines"]]
         if not frozen:
             roi[:, c.B] = (self.rob_marg - cost_r) * 52 / (self.body_cost * pb[:, grb])
             # robots: capital at least a small seed so a new technology can take off
             kval[:, c.B] = np.maximum(self.robots * self.body_cost * K, ip["seed_capital"] * kval[:, : c.B].sum(1))
+        bl = c.has_lines
+        if c.stock_on and c.warehouse_b is not None:
+            # Warehouses (spec stockpiling): a normal return (the region's average building return at
+            # calibration), above it while commercial storage is fuller than target, below it while emptier.
+            wb = c.warehouse_b
+            sp = c.stock
+            if self.roi0 is None:
+                bk = np.where(bl, kval[:, : c.B], 0.0)
+                base = (np.where(bl, roi[:, : c.B], 0.0) * bk).sum(1) / np.maximum(bk.sum(1), 1e-12)
+            else:
+                base = self.roi0[:, wb]
+            cap_c = self._storage(frozen)["comm"]
+            fill = self._comm_used() / np.maximum(cap_c, 1e-12)
+            roi[:, wb] = base + sp["warehouse_roi_slope"] * (fill - sp["warehouse_target_fill"])
         if self.roi0 is None:           # "normal" return of each option = return at calibration
             self.roi0 = roi.copy()
-            bk = kval[:, : c.B]
-            self.roi0[:, c.B] = (roi[:, : c.B] * bk).sum(1) / np.maximum(bk.sum(1), 1e-12)
+            # (summed over the same array shapes as before warehouses, so the result is bit-identical)
+            bk = np.where(bl, kval[:, : c.B], 0.0) if c.stock_on else kval[:, : c.B]
+            self.roi0[:, c.B] = (np.where(bl, roi[:, : c.B], 0.0) * bk).sum(1) / np.maximum(bk.sum(1), 1e-12)
+            if c.stock_on and c.warehouse_b is not None:
+                self.roi0[:, c.warehouse_b] = base
         if self.roi_s is None:
             self.roi_s = roi.copy()
         self.roi_s = np.where(np.isfinite(roi) & np.isfinite(self.roi_s), self.roi_s + ip["roi_smoothing"] * (roi - self.roi_s), roi)
@@ -968,7 +1195,19 @@ class World:
         # Government's requested primary spending at this week's prices.
         rd_requested = pol["rd_funding"] * np.maximum(self.gov_rev_s, 0)
         kshare = ip["rd_work_share"]
-        qc, tiers, qprov, hh_groups = self._consume(budget, pb, self.prov_pp)
+        stk = q_restock = hhp = None
+        if c.stock_on:
+            # Stocks (spec stockpiling): pops fill their pantries out of their budgets, owners
+            # restock towards their targets; both buy on the markets like everyone else.
+            qc_full = self._consume(budget, pb, self.prov_pp)[0]     # what pops would buy to consume
+            hhp = self._pantry_plan(budget, pb, frozen, qc_full)
+            qc_eat, tiers, qprov, hh_groups = self._consume(budget - hhp["cost"], pb, self.prov_pp)
+            qc = qc_eat + hhp["q"]
+            cplan = self._comm_plan(frozen)
+            q_restock = cplan["restock"]
+            stk = dict(avail=self.stock_comm.copy(), target=cplan["target"], own=q_restock + hhp["q"].sum(1))
+        else:
+            qc, tiers, qprov, hh_groups = self._consume(budget, pb, self.prov_pp)
         private_demand = qc.sum(1)
         gs, gh = c.gi["services"], c.gi["health_care"]
         gc, ge, gm = c.gi["compute"], c.gi["energy"], c.gi["machines"]
@@ -1007,6 +1246,8 @@ class World:
             q_rd[:, gc] = rd_val * (1 - kshare) / pb[:, gc]
             q_pub = q_pub_requested * scale[:, None]
             fixed = private_demand + q_pub + q_inv + q_rd
+            if q_restock is not None:
+                fixed = fixed + q_restock
             # 4/5 labor, goods, production (a few passes so input shortages limit output)
             Q0 = self.cap[:, c.line_building] * self.util * self.mix * productivity
             Q = Q0
@@ -1018,7 +1259,7 @@ class World:
             for _ in range(3):
                 lab = self._labor(Q, A, rd_w, pb, pol)
                 q_up = self._upkeep(lab)
-                D, Din, S, F, SR, Fin = self._clear(Q, A, fixed, q_up)
+                D, Din, S, F, SR, Fin, rel = self._clear(Q, A, fixed, q_up, stk)
                 Fg = np.where(c.is_labor[None, :], 1.0, Fin)
                 Fl = np.ones_like(F)
                 Fl[:, c.WG] = lab["f"]
@@ -1030,7 +1271,7 @@ class World:
             lab_plan = self._labor(Q0 * lim_g, A, rd_w, pb, pol)
             lab = self._labor(Q, A, rd_w, pb, pol)
             q_up = self._upkeep(lab)
-            D, Din, S, F, SR, Fin = self._clear(Q, A, fixed, q_up)
+            D, Din, S, F, SR, Fin, rel = self._clear(Q, A, fixed, q_up, stk)
             fw = lab["f"]
             wage = self.preg[:, c.WG]
             # 7 money flows ---------------------------------------------------
@@ -1073,6 +1314,9 @@ class World:
             primary = transfers + rd_spent_gov + pub_spent
             gov_rev = tax_w.sum(1) + tax_cap + tax_auto
             owner_change = net_cap - cons[:, CAP] - inv_spent_cp - inv_spent_rb - rd_spent_cap
+            if q_restock is not None:       # owners pay for restocking out of their cash (spec stockpiling)
+                restock_spent = (q_restock * F * pb)[:, nonlab].sum(1)
+                owner_change = owner_change - restock_spent
             if not financed:
                 break
             credit = np.minimum(opening_credit, fiscal.credit_available(self, annual_gdp, self.M_cap + owner_change))
@@ -1173,6 +1417,9 @@ class World:
         self.agent_room = lab_plan["agent_room"]
         self.agent_best_v = lab_plan["agent_best_v"]
         self.rob_marg = lab_plan["rob_marg"]
+        stock_flows = None
+        if c.stock_on:
+            stock_flows = self._update_comm_stocks(frozen, S, D, Din, F, Fin, SR, rel, q_restock, hhp["q"], stk["target"])
         # 8 pops adapt ----------------------------------------------------------
         lp = P["labor"]
         sub = pol["retraining_subsidy"]
@@ -1193,13 +1440,24 @@ class World:
         self.M_pop[:, WI] = money + (rt * per_s).sum(1) - mv * money
         sh = self.age[:, WI] / np.maximum(NWp, 1e-300)[:, :, None]      # (R, pop, age)
         self.age[:, WI] += np.einsum("rsd,rsa->rda", rt, sh) - rt_out[:, :, None] * sh
+        if c.stock_on:                  # pantries move with the people too (spec stockpiling)
+            held = self.stock_hh[:, WI]
+            per_h = np.where(NWp > 0, 1 / np.maximum(NWp, 1e-12), 0)[:, :, None] * held
+            self.stock_hh[:, WI] = held + np.einsum("rsd,rsg->rdg", rt, per_h) - mv[:, :, None] * held
         self.N[:, WI] += rt_in - rt_out
         self.emp[:, WI] += hire + rt_in - lay
         self.emp = np.clip(self.emp, 0, self.N)
         # wellbeing
         wb = c.wb_weights
-        fill_basic = np.array([(c.need_basic * F[r] * pb[r]).sum() / max((c.need_basic * pb[r]).sum(), 1e-12) for r in range(R)])
-        fill_every = np.array([(c.need_everyday * F[r] * pb[r]).sum() / max((c.need_everyday * pb[r]).sum(), 1e-12) for r in range(R)])
+        Fw = F
+        if c.stock_on:
+            # Pantries (spec stockpiling): pops draw on them when the shops are short or their budgets
+            # fall below their normal consumption; what they draw counts as consumed.
+            Fw, boost = self._update_pantries(qc_eat, qc_full, hhp, F, pb, stock_flows)
+            if boost.max() > 0:
+                _, tiers, _, hh_groups = self._consume(budget - hhp["cost"] + boost, pb, self.prov_pp)
+        fill_basic = np.array([(c.need_basic * Fw[r] * pb[r]).sum() / max((c.need_basic * pb[r]).sum(), 1e-12) for r in range(R)])
+        fill_every = np.array([(c.need_everyday * Fw[r] * pb[r]).sum() / max((c.need_everyday * pb[r]).sum(), 1e-12) for r in range(R)])
         wb_t = (wb["basic"] * tiers[:, :, 0] * fill_basic[:, None] + wb["everyday"] * tiers[:, :, 1] * fill_every[:, None]
                 + wb["luxury"] * tiers[:, :, 2])
         self.wellbeing += hh["wellbeing_smoothing"] * (wb_t - self.wellbeing)
@@ -1248,10 +1506,21 @@ class World:
             self.cap = self.buildings * c.unit_capacity[None, :]
         if not frozen:
             new_rob = (rb_val / pb[:, grb] * F[:, grb]) / (self.body_cost * K)
-            self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
+            if c.stock_on:
+                # Robot bodies (spec stockpiling): robots at work wear out, idle bodies keep (idle_robot_wear);
+                # unsold bodies a region made join its owners' idle fleet while there is storage.
+                act = np.minimum(lab["robots_dep"], self.robots)
+                idle = np.maximum(self.robots - act, 0)
+                stored_rb = stock_flows["stored"][:, grb] / (self.body_cost * K)
+                self.robots = (self.robots - act * c.tech["robots"]["retire_rate"]
+                               - idle * float(c.stock.get("idle_robot_wear", 0.0)) + new_rob + stored_rb)
+            else:
+                self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
+        if c.rb_good is not None:       # idle robot bodies are owners' stock of robot_bodies, in units
+            self.stock_comm[:, c.rb_good] = np.maximum(self.robots - lab["robots_dep"], 0) * self.body_cost * K
         # 10 indicators and events -------------------------------------------
         self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rd_w", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "trade_q", "trade_p", "trade_sur", "op",
-                                                                     "qc", "qprov", "tiers", "demo_out", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross", "tax_w", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
+                                                                     "qc", "qprov", "tiers", "stock_flows", "rel", "demo_out", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross", "tax_w", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
         if self.tick >= 0:
             self._record(locals())
         elif self.tick == -1:
@@ -1476,10 +1745,29 @@ class World:
         put("agent_output_per_week", aout, (aout * dep_w).sum() / dep_w.sum() if dep_w.sum() > 0 else aout.mean())
         be = self._building_efficiency(frozen=False)
         for b, name in enumerate(c.buildings):
-            put(f"capacity.{name}", self.cap[:, b] * be)
+            if c.has_lines[b]:              # warehouses store, they don't make anything
+                put(f"capacity.{name}", self.cap[:, b] * be)
             put(f"buildings.{name}", self.buildings[:, b])
             put(f"buildings_derelict.{name}", self.derelicts[:, b])
             put(f"buildings_progress.{name}", self.build_progress[:, b])
+        # stocks and storage (spec stockpiling)
+        st = self._storage()
+        held = self.stock_comm + self.stock_hh.sum(1)
+        D_, Din_ = v["D"], v["Din"]
+        used_wk = Din_ * v["Fin"] + (D_ - Din_) * v["F"]
+        use = np.where(c.stock_trade[None, :], self.use_s, used_wk) if self.use_s is not None else used_wk
+        for gi in np.where(c.storable)[0]:
+            gname = c.goods[gi]
+            put(f"stock_comm.{gname}", self.stock_comm[:, gi])
+            if c.pantry[gi]:
+                put(f"stock_hh.{gname}", self.stock_hh[:, :, gi].sum(1))
+            u = use[:, gi]
+            put(f"stock_weeks.{gname}", np.where(u > 1e-12, held[:, gi] / np.maximum(u, 1e-12), 0.0),
+                held[:, gi].sum() / u.sum() if u.sum() > 1e-12 else 0.0)
+        put("storage_comm_cap", st["comm"])
+        put("storage_comm_used", self._comm_used())
+        put("storage_hh_cap", st["hh"])
+        put("storage_hh_used", self.stock_hh.sum((1, 2)))
         for gi, gname in enumerate(c.goods):
             if c.is_labor[gi]:
                 continue

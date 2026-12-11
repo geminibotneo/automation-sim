@@ -5,65 +5,94 @@
 #   initial_production_share: where the world's output of a global good
 #     is produced at the start (NA, EU, EA, SA, LA, AF, ME). Rough guesses
 #     from FAO / IEA / SIA / UNIDO / IFR orders of magnitude.
+#   storable: physical goods owners and households can hold in stock (spec stockpiling);
+#     energy, compute, regional goods and work are used the week they are made.
+#   spoilage: share of a stock lost each week (food perishes; manufactured goods age
+#     slowly; raw materials, machines and idle robot bodies keep).
 goods:
   - id: food
+    storable: true
+    spoilage: 0.025
     kind: consumer
     scope: global
     initial_production_share: [0.12, 0.12, 0.25, 0.20, 0.14, 0.12, 0.05]
   - id: energy
+    storable: false
     kind: consumer
     scope: global
     initial_production_share: [0.18, 0.12, 0.30, 0.10, 0.07, 0.06, 0.17]
   - id: raw_materials
+    storable: true
+    spoilage: 0.0
     kind: input
     scope: global
     initial_production_share: [0.12, 0.06, 0.25, 0.08, 0.15, 0.14, 0.20]
   - id: chips
+    storable: true
+    spoilage: 0.004
     kind: input
     scope: global
     initial_production_share: [0.10, 0.08, 0.75, 0.03, 0.01, 0.00, 0.03]
   - id: compute
+    storable: false
     kind: input
     scope: global
     initial_production_share: [0.45, 0.18, 0.27, 0.03, 0.02, 0.01, 0.04]
   - id: clothing
+    storable: true
+    spoilage: 0.003
     kind: consumer
     scope: global
     initial_production_share: [0.03, 0.06, 0.50, 0.25, 0.06, 0.06, 0.04]
   - id: electronics
+    storable: true
+    spoilage: 0.004
     kind: consumer
     scope: global
     initial_production_share: [0.07, 0.07, 0.70, 0.08, 0.04, 0.01, 0.03]
   - id: household_goods
+    storable: true
+    spoilage: 0.003
     kind: consumer
     scope: global
     initial_production_share: [0.12, 0.15, 0.45, 0.10, 0.08, 0.05, 0.05]
   - id: machines
+    storable: true
+    spoilage: 0.0
     kind: capital
     scope: global
     initial_production_share: [0.15, 0.25, 0.45, 0.05, 0.04, 0.02, 0.04]
   - id: robot_bodies
+    storable: true
+    spoilage: 0.0
     kind: capital
     scope: global
     initial_production_share: [0.10, 0.20, 0.60, 0.03, 0.02, 0.00, 0.05]
   - id: services
+    storable: false
     kind: consumer
     scope: regional
   - id: health_care
+    storable: false
     kind: consumer
     scope: regional
   - id: housing
+    storable: false
     kind: consumer
     scope: regional
   - id: construction_points
+    storable: false
     kind: capital
     scope: regional
   - id: knowledge_work
+    storable: false
     kind: labor
     scope: regional
   - id: manual_work
+    storable: false
     kind: labor
     scope: regional
   - id: research_work      # spec researchers
+    storable: false
     kind: labor
     scope: regional

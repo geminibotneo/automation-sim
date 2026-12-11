@@ -74,7 +74,7 @@ nav:
       - "Population and hardship": specs/population.md
       - "Research": specs/research.md
       - "Run report": specs/run-report.md
-      - "Stockpiling and warehouses (draft)": specs/stockpiling.md
+      - "Stockpiling and warehouses": specs/stockpiling.md
       - "Version and restart": specs/version-and-restart.md
       - "Wiki": specs/wiki.md
       - "Worker pops and labor": specs/worker-pops.md
