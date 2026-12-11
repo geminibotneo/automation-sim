@@ -6,12 +6,14 @@
 ## Why
 The default world is laissez-faire: no employment contracts, work is bought by the hour like any other good. Firms pay only for hours worked, so keeping someone on costs them nothing, and "firing" has no economic meaning. Until now the model still fired people (at once) and rehired them slowly (20% of open jobs a week), while robots switched on and off all at once. After the owner-investment and stockpiling merge this produced swings: in Africa a free fleet of unsold robot bodies switched on in 2043 (16 million robots, the people they replaced laid off), all off again in 2045 (storage 113% full), and people came back far slower than the robots left, leaving labor shortages and a research dip.
 
-This spec replaces fixed rates with **one rule for everyone, human or machine: the bigger the gain, the faster the move.** Each week, the share that moves is the relative gain times one sensitivity, between 0% and 100%:
+This spec replaces fixed rates with **one rule for everyone, human or machine: the bigger the gain, the faster the move.** Each week, the share that moves is the relative gain times one sensitivity, between 0% and `max_share` (25%: at full speed about 68% of a pool moves in 4 weeks, 90% in 8):
 - people quit when the benefit beats the wage, and rejoin when the wage beats the benefit;
 - people retrain when another kind of work pays more than their current mix of work and benefit;
 - robots and agents switch on when they earn more than their running cost, and off when they earn less.
 
-Robots also **live somewhere**: every robot body takes commercial storage, working or idle, like people need housing. Its rent is part of what a robot costs.
+Robots also **live somewhere**: every robot takes commercial storage, working or idle, like people need housing. Its rent is part of what a robot costs.
+
+**As built: the weekly cap.** At first a 100% gain moved a whole pool in one week. Every weekly move (quitting, rejoining, retraining, machines entering, leaving and moving) is now `min(s × gain, max_share)` with `switching.max_share` 0.25, so a full move takes about a month. The unwilling share (step 2) is not a move and stays uncapped.
 
 Employment contracts (firms pay for idle hours, firing becomes a real decision) are left for politics: a policy lever later.
 
@@ -50,7 +52,9 @@ Per region and worker pop. `pw` = work units one person does in a full week; `s`
     - machines in service work up to the profitable work there is (the `phi × work` limit); their work goes first, and humans share the rest (step 1);
     - **agents** choose region and kind of work as now (best earnings after tax); an agent moves to a better placement at a weekly share `min(s × (better / current − 1), 1)`, `better` being the best placement that still has room; movers that find none go back. This replaces `tech.deploy_ramp` and `labor.agent_move_per_week`. Agent fleet growth and trimming (`growth_max`, `idle_trim_max`) stay.
 
-9. **Robots live in storage.** Every robot body, in service or idle, uses commercial storage (its body units, as idle bodies do today).
+   - **Placed once a week.** Agents and robots choose their placement once, at the start of the week, against last week's planned work (`D_want`, saved); every labor pass of the week uses that placement. Output is cut only to what the placed machines and **all** available humans can do (machines do at most φ of it). Before, each pass placed agents again at its own output: the cut kept the pass where agents had spread elsewhere, and the final pass at the cut output placed more agents who took every position, leaving humans idle in a "shortage" (South Asia's office output fell to 6–9% of plan).
+
+9. **Robots live in storage.** Every robot, in service or idle, uses commercial storage: `robots.storage_per_robot` (1,000 units, about a hundredth of a 2026 body's cost; a humanoid is about half a cubic metre), fixed however cheap bodies get. At first a robot took its body units (its cost): one humanoid took as much space as a truckload of bulk goods, and storage, not capability, limited automation.
     - Robots bought and unsold bodies joining the fleet are limited to the free room, like goods deposits.
     - Robots without room (storage shrank, or the fleet outgrew it) stay in the fleet but wear at `robots.unhoused_wear` (0.02 a week) instead of the normal rate, until the fleet fits.
     - The warehouse target counts the whole fleet. 2026 warehouses are sized so storage, including the fleet, starts `init_fill` full.

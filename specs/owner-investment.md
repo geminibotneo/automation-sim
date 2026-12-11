@@ -35,11 +35,11 @@ Tick phase: the investment plan in the owners' budget step (`World._invest_plan`
    ```
    gap[o]   = max(target[o] − stock[o], 0)        buildings: operational + under construction; robots: robot count
    want[b]  = gap_close_per_week · gap[b] · construction points per building · price
-   want[R]  = min(retire_rate · robots + gap_close_per_week · gap[R], free storage room in bodies + retire_rate · robots) · body cost · price
+   want[R]  = min(retire_rate · robots + gap_close_per_week · gap[R], free storage room in robots + retire_rate · robots) · body cost · price
    ```
    The CP bought for a building type repair its derelicts first, as before (spec buildings).
 
-6. **Hurdle.** Wanted spending is scaled by `clip((roi_s − roi0) / hurdle_band + 1, 0, 1)`: full at or above the option's normal return, fading to zero `hurdle_band` below it, so there is no knife-edge. `roi_s` is the smoothed return already computed, and `roi0` the return at calibration (robots: the capital-weighted average building return). Robots' return is what a robot earns at its best work after the automation tax, minus running cost and **rent** for its storage space, per body bought. Rent = body units × warehouse cost per unit of space × (warehouse depreciation + the warehouses' normal return a week), so robots are bought where they pay for their housing too ([spec gig-labor-market](gig-labor-market.md)).
+6. **Hurdle.** Wanted spending is scaled by `clip((roi_s − roi0) / hurdle_band + 1, 0, 1)`: full at or above the option's normal return, fading to zero `hurdle_band` below it, so there is no knife-edge. `roi_s` is the smoothed return already computed, and `roi0` the return at calibration (robots: the capital-weighted average building return). Robots' return is what the **next robot bought** earns after the automation tax at the best work that still has room, minus running cost and **rent** for its storage space, per body bought; with no room left the next robot would sit idle and earns nothing (it also pays no running cost). Rent = `storage_per_robot` × warehouse cost per unit of space × (warehouse depreciation + the warehouses' normal return a week), so robots are bought where they pay for their housing too ([spec gig-labor-market](gig-labor-market.md)).
 
 7. **Funding: best return first.** Options are sorted by smoothed return, highest first. Each is funded up to its wanted spending until `M` runs out; the last one is funded in part. This is the **best-first plan**.
 

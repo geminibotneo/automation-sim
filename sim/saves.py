@@ -28,12 +28,12 @@ STATE_ATTRS = [
     "fiscal_active", "bonds", "legacy_debt", "interest_arrears", "reserve_loans", "cb_money",
     "auto_share_prev", "prod_last", "rd_share0", "rd_res_share", "rd_units0",
     "buildings", "build_progress", "derelicts", "wear", "repair_progress", "derelict_decay", "maint_fill",
-    "need_s", "trend_s", "normal_use", "rob_best", "rob_target", "alloc_s", "rob_on", "rob_unhoused", "fric_share", "premium0",
+    "need_s", "trend_s", "normal_use", "rob_next", "rob_target", "alloc_s", "rob_on", "D_want", "rob_unhoused", "fric_share", "premium0",
     "stock_comm", "stock_hh", "use_s", "cons_s", "hh_drawn", "hh_short", "house_share",
 ]
 
-# State older saves hold that is no longer used: the 4-week staffing average (spec gig-labor-market).
-DROPPED = {"work_s"}
+# State older saves hold that is no longer used: the 4-week staffing average and the best robot's pay (spec gig-labor-market).
+DROPPED = {"work_s", "rob_best"}
 
 # Per-building-type state, (R, B) (spec buildings); warehouses were added after it (spec stockpiling).
 BUILDING_STATE = ["cap", "buildings", "build_progress", "derelicts", "wear", "repair_progress", "derelict_decay", "maint_fill"]
@@ -92,7 +92,7 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.prod_last = np.ones((cfg.R, cfg.L))
     w.rd_units0 = None                     # saves made before spec researchers: research units count from loading
     # saves made before spec owner-investment: demand, 2026 use and robot targets start from the next week
-    w.need_s = w.trend_s = w.normal_use = w.rob_best = w.rob_target = w.alloc_s = None
+    w.need_s = w.trend_s = w.normal_use = w.rob_next = w.rob_target = w.alloc_s = None
     w.inv_plan = None
     for k, v in d["state"].items():
         if k in DROPPED:
@@ -323,6 +323,8 @@ def _upgrade_gig_labor(w: World, cfg: Config) -> None:
         w.premium0 = w.wage0 * cfg.prod_w * (1 - t_w)
     if not hasattr(w, "fric_share"):        # people between jobs: the 2026 unemployment rate
         w.fric_share = np.broadcast_to(cfg.unemployed_share[:, None], (cfg.R, cfg.NW)).copy()
+    if not hasattr(w, "D_want"):            # placed against this week's planned work until there is a last week
+        w.D_want = None
     if hasattr(w, "rob_on"):
         return
     dep = w.history.get("robots_deployed")

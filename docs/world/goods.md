@@ -24,7 +24,7 @@ Eight goods are **storable** (`storable: true` in `data/goods.yaml`): food, clot
     - *commercial* storage: warehouses, plus on-site storage at its other buildings;
     - *household* storage: its houses, shared between the pops by their share of the housing.
   Every building type has a `storage_per_building` ([Buildings](buildings.md#storage-and-warehouses)).
-- **Robots live in storage.** The whole robot fleet, in service or idle, is owners' stock of robot bodies and takes commercial storage, like people need housing. Owners buy only robots that fit in the free room, robots keep their place before goods deposits, and robots without room wear out at 2% a week instead of 0.2% ([spec gig-labor-market](../specs/gig-labor-market.md)).
+- **Robots live in storage.** The whole robot fleet, in service or idle, is owners' stock of robot bodies and takes commercial storage, like people need housing: 1,000 units a robot (`robots.storage_per_robot`), however cheap bodies get. Owners buy only robots that fit in the free room, robots keep their place before goods deposits, and robots without room wear out at 2% a week instead of 0.2% ([spec gig-labor-market](../specs/gig-labor-market.md)).
 - **Owners' stocks** (`stock_comm.<good>`):
     - Owners aim to hold a few weeks of the region's use of each good (`target_weeks_comm`).
     - Below that, they buy a tenth of the gap a week. They don't buy while the good was short last week.

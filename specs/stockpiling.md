@@ -71,7 +71,7 @@ Today every good is produced, bought, and consumed in the same week: unsold outp
 6. **Robot bodies in the stock system.**
    - The fleet `robots[r]` (millions) is every robot body a region owns.
      - Robots at work are the *Robotic worker* pops.
-     - The whole fleet is owners' stock: `stock_comm[r, robot_bodies] = robots × body cost` in units. **Robots live in storage** like people need housing ([spec gig-labor-market](gig-labor-market.md)): every body uses commercial storage, in service or idle.
+     - The whole fleet is owners' stock: `stock_comm[r, robot_bodies] = robots × body cost` in units. **Robots live in storage** like people need housing ([spec gig-labor-market](gig-labor-market.md)): every robot uses `robots.storage_per_robot` of commercial storage, in service or idle (not its body units).
    - New bodies bought join the fleet and enter service gradually while profitable ([worker-pops](worker-pops.md) step 3). Owners buy only what fits in the free room (plus the place of the robots wearing out), and that room is reserved before goods restocking: robots keep their place and goods deposits wait.
    - Unsold `robot_bodies` output a region made joins its owners' idle fleet while there is free room, instead of being lost.
    - **Wear:**

@@ -26,6 +26,7 @@ def _best_margin(w):
 @given("the switching sensitivity from the parameters")
 def sensitivity(cfg, ctx):
     ctx["s"] = cfg.params["switching"]["sensitivity"]
+    ctx["cap"] = cfg.params["switching"]["max_share"]
 
 
 @given("a new world starting in 2026")
@@ -58,7 +59,7 @@ def storage_full(cfg, ctx):
     trade = cfg.stock_trade
     cap = w._storage()["comm"][r]
     held = w.stock_comm[r, trade]
-    w.stock_comm[r, trade] = held * (cap - w.stock_comm[r, ~trade].sum()) / held.sum()
+    w.stock_comm[r, trade] = held * (cap - w._robot_space()[r]) / held.sum()
     ctx["r"], ctx["robots0"] = r, w.robots.copy()
     w.step()
 
@@ -69,27 +70,29 @@ def run_weeks(ctx, weeks):
         ctx["world"].step()
 
 
-@then("the share that moves is the gain times the sensitivity, capped at everyone, and nothing without a gain")
+@then("the share that moves is the gain times the sensitivity, capped at the weekly maximum, and nothing without a gain")
 def one_rule(ctx):
-    s = ctx["s"]
-    gain = np.array([-2.0, -0.1, 0.0, 0.05, 0.5, 1 / s, 3.0, np.inf])
-    np.testing.assert_allclose(switch_share(gain, s), np.minimum(s * np.maximum(gain, 0), 1))
-    assert switch_share(gain, s)[0] == 0 and switch_share(gain, s)[-1] == 1
+    s, cap = ctx["s"], ctx["cap"]
+    assert 0 < cap <= 1
+    gain = np.array([-2.0, -0.1, 0.0, 0.05, cap / s, 1 / s, 3.0, np.inf])
+    got = switch_share(gain, s, cap)
+    np.testing.assert_allclose(got, np.minimum(s * np.maximum(gain, 0), cap))
+    assert got[0] == 0 and got[-1] == cap
 
 
-@then("robots in service grow by at most min(sensitivity x best margin, 1) of the idle robots")
+@then("robots in service grow by at most min(sensitivity x best margin, weekly cap) of the idle robots")
 def entering_bounded(cfg, ctx):
     w = ctx["world"]
     s = cfg.params["switching"]["sensitivity"]
     grew = w.rob_on - ctx["on0"]
-    bound = switch_share(ctx["margin"], s) * ctx["idle0"]
+    bound = switch_share(ctx["margin"], s, cfg.params["switching"]["max_share"]) * ctx["idle0"]
     assert (grew <= bound * (1 + 1e-9) + 1e-12).all(), (grew, bound)
 
 
-@then("in a region where robots earn less than twice their running cost only part of the idle robots enter")
+@then("in a region with idle robots and a positive margin only part of the idle robots enter")
 def partly(cfg, ctx):
     w = ctx["world"]
-    part = (ctx["margin"] > 0) & (ctx["margin"] < 1) & (ctx["idle0"] > 1e-6)
+    part = (ctx["margin"] > 0) & (ctx["idle0"] > 1e-6)
     assert part.any(), ctx["margin"]
     grew = (w.rob_on - ctx["on0"])[part]
     assert (grew > 0).all() and (grew < ctx["idle0"][part]).all()
@@ -128,16 +131,23 @@ def purchases_fit(cfg, ctx):
     assert new <= cfg.tech["robots"]["retire_rate"] * ctx["robots0"][r] * (1 + 1e-9) + 1e-12
 
 
-@then("a robot's weekly rent is its body units times the warehouse cost of space times depreciation plus the warehouses' normal return")
+@then("a robot's weekly rent is its storage space times the warehouse cost of space times depreciation plus the warehouses' normal return")
 def rent(cfg, ctx):
     w = ctx["world"]
     wb = cfg.warehouse_b
     pb = w._buyer_prices()
     space = cfg.unit_build_cost[wb] / cfg.storage_per_building[wb] * pb[:, cfg.gi["construction_points"]]
-    expected = w.body_cost * space * (cfg.depreciation[wb] + w.roi0[:, wb] / 52)
+    expected = cfg.tech["robots"]["storage_per_robot"] * space * (cfg.depreciation[wb] + w.roi0[:, wb] / 52)
     rent = w._robot_rent(pb)
     np.testing.assert_allclose(rent, expected)
     assert (rent > 0).all()
+
+
+@then("each robot takes its storage_per_robot of commercial storage, whatever its body costs")
+def robot_space(cfg, ctx):
+    w = ctx["world"]
+    goods = w.stock_comm[:, cfg.storable & cfg.stock_trade].sum(1)
+    np.testing.assert_allclose(w._comm_used() - goods, w.robots * cfg.tech["robots"]["storage_per_robot"] * K)
 
 
 @then("saving and reloading produces identical next-week history")

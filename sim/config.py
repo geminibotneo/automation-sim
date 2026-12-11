@@ -169,6 +169,8 @@ class Config:
             return out
         self.comm_goods = self.storable.copy()            # owners hold every storable good
         self.rb_good = self.gi.get("robot_bodies")
+        # storage one robot takes, units (a humanoid: about a hundredth of its 2026 body cost)
+        self.robot_space = float(self.tech["robots"].get("storage_per_robot", 1000.0))
         trade = self.storable.copy()                      # goods owners restock and sell from stock
         if self.rb_good is not None:
             trade[self.rb_good] = False                   # idle robot bodies are the robot fleet's reserve

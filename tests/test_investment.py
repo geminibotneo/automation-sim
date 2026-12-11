@@ -109,7 +109,7 @@ def robots_profitable(ctx):
     w = ctx["world"]
     B = w.cfg.B
     w.roi_s[:, B] = w.roi0[:, B] + 5.0          # smoothed robot return far above normal
-    w.rob_best = w.rob_marg * 0 + 1e6            # each robot's best work pays a lot
+    w.rob_next = w.rob_marg * 0 + 1e6            # the next robot's work pays a lot
     w.rob_target = w.robots * 1000 + 100.0       # far more work than robots
     w.alloc_s = None                             # no spending habit to steer away from
 
@@ -158,7 +158,7 @@ def unspent(ctx):
 def save_roundtrip(cfg, ctx):
     w = ctx["world"]
     loaded = from_dict(to_dict(w), cfg)
-    for k in ("need_s", "trend_s", "normal_use", "rob_best", "rob_target", "alloc_s"):
+    for k in ("need_s", "trend_s", "normal_use", "rob_next", "rob_target", "alloc_s"):
         np.testing.assert_array_equal(getattr(loaded, k), getattr(w, k))
     w.step()
     loaded.step()
@@ -169,7 +169,7 @@ def save_roundtrip(cfg, ctx):
 @then("a save without investment state loads and steps with money conserved")
 def legacy(cfg, ctx):
     saved = to_dict(ctx["world"])
-    for k in ("need_s", "trend_s", "normal_use", "rob_best", "rob_target", "alloc_s"):
+    for k in ("need_s", "trend_s", "normal_use", "rob_next", "rob_target", "alloc_s"):
         del saved["state"][k]
     old = from_dict(saved, cfg)
     assert old.inv_plan is None and old.need_s is None

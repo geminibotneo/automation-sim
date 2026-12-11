@@ -111,13 +111,14 @@ def high_benefit(ctx):
     w.step([LeverChange.from_dict(dict(lever="unemployment_benefit", value=1.5))])
 
 
-@then("pops whose wage the benefit beats by 100% or more all quit and nobody rejoins them")
+@then("pops whose wage the benefit beats by the weekly cap or more lose the capped share and nobody rejoins them")
 def all_quit(ctx):
     w = ctx["world"]
+    cap = w.cfg.params["switching"]["max_share"]
     lead, quits = w.last["ben_lead"], w.last["quits"]
-    full = lead >= 1
+    full = lead >= cap
     assert full.any()
-    np.testing.assert_allclose(quits[full], ctx["emp0"][full], rtol=1e-9)
+    np.testing.assert_allclose(quits[full], cap * ctx["emp0"][full], rtol=1e-9)
     assert (w.last["rejoins"][full] == 0).all()
 
 
@@ -125,8 +126,8 @@ def all_quit(ctx):
 def some_quit(ctx):
     w = ctx["world"]
     lead, quits = w.last["ben_lead"], w.last["quits"]
-    part = (lead > 0) & (lead < 1)
-    assert part.any()
+    part = (lead > 0) & (lead < w.cfg.params["switching"]["max_share"])
+    assert part.any(), lead
     np.testing.assert_allclose(quits[part], lead[part] * ctx["emp0"][part], rtol=1e-9)
 
 
@@ -148,11 +149,11 @@ def fifth_off(ctx):
     w.step()
 
 
-@then("each pop's rejoins are min(wage lead, 1) of the people off its roster who aren't between jobs")
+@then("each pop's rejoins are min(wage lead, weekly cap) of the people off its roster who aren't between jobs")
 def rejoin_rule(ctx):
     w = ctx["world"]
     L = w.last
     assert (ctx["free"] > 0).all()
     np.testing.assert_allclose(L["free"], ctx["free"], rtol=1e-12)
-    np.testing.assert_allclose(L["rejoins"], np.minimum(L["wage_lead"], 1.0) * ctx["free"], rtol=1e-12)
+    np.testing.assert_allclose(L["rejoins"], np.minimum(L["wage_lead"], w.cfg.params["switching"]["max_share"]) * ctx["free"], rtol=1e-12)
     assert ((L["wage_lead"] > 0) & (L["wage_lead"] < 1)).any() or (L["rejoins"] > 0).all()

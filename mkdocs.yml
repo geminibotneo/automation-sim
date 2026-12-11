@@ -77,6 +77,7 @@ nav:
       - "Research": specs/research.md
       - "Run report": specs/run-report.md
       - "Stockpiling and warehouses": specs/stockpiling.md
+      - "Storage rent": specs/storage-rent.md
       - "Underemployment, quitting and staffing": specs/underemployment.md
       - "Version and restart": specs/version-and-restart.md
       - "Wiki": specs/wiki.md
