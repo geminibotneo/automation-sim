@@ -1,6 +1,24 @@
-# Automation Sim
+<div class="wiki-hero" markdown>
+<div class="wiki-hero-top">
+<img class="wiki-hero-logo" src="assets/generated/favicon.svg" alt="Automation Sim">
+<div>
+<h1>Automation Sim</h1>
+<p class="wiki-hero-sub">Economic simulation of 2026–2050 · 7 regions · weekly ticks · humans, AI agents &amp; robots</p>
+</div>
+</div>
 
-A grand-strategy-style **economic simulation** of the years 2026–2050, in which human work is gradually taken over by AI agents and robots. The player is an abstract "spirit of progress" who sets government tax and transfer policy and watches the economy react. There is no win condition: the game reports indicators.
+<p class="wiki-hero-lead">A grand-strategy-style <strong>economic simulation</strong> in which human work is gradually taken over by AI agents and robots. The player is an abstract "spirit of progress" who sets government tax and transfer policy and watches the economy react. There is no win condition: the game reports indicators.</p>
+
+<div class="wiki-portrait-strip" markdown>
+<span class="wiki-portrait-chip" style="--c:#5fd08a" markdown><img src="assets/generated/pops/capitalists.webp" alt="Owners"> [Owners](world/pops.md)</span>
+<span class="wiki-portrait-chip" style="--c:#6fb3ff" markdown><img src="assets/generated/pops/knowledge_workers.webp" alt="Knowledge workers"> [Knowledge workers](world/pops.md)</span>
+<span class="wiki-portrait-chip" style="--c:#3f7fd0" markdown><img src="assets/generated/pops/manual_workers.webp" alt="Manual workers"> [Manual workers](world/pops.md)</span>
+<span class="wiki-portrait-chip" style="--c:#4fd1c5" markdown><img src="assets/generated/pops/researchers.webp" alt="Researchers"> [Researchers](world/pops.md)</span>
+<span class="wiki-portrait-chip" style="--c:#b98cff" markdown><img src="assets/generated/pops/agentic_knowledge_workers.webp" alt="Agents"> [Agents](world/pops.md#agents-and-robots)</span>
+<span class="wiki-portrait-chip" style="--c:#dcc6ff" markdown><img src="assets/generated/pops/agentic_researchers.webp" alt="Agentic researchers"> [Agentic researchers](world/pops.md#agents-and-robots)</span>
+<span class="wiki-portrait-chip" style="--c:#ffc14d" markdown><img src="assets/generated/pops/robotic_manual_workers.webp" alt="Robots"> [Robots](world/pops.md#agents-and-robots)</span>
+</div>
+</div>
 
 **Two players use the same game through one API:**
 
@@ -9,14 +27,38 @@ A grand-strategy-style **economic simulation** of the years 2026–2050, in whic
 
 ## How to read this wiki
 
-| If you want to… | Read |
-|---|---|
-| play | [Getting started](playing/getting-started.md), [The dashboard](playing/dashboard.md), [Levers](playing/levers.md) |
-| understand why the economy does what it does | **How the world works**, starting with [Time, money and units](world/units.md) and [The weekly tick](world/tick.md) |
-| know what a chart means | [Indicators and events](indicators.md) |
-| look up an exact number | **Reference**: generated from the game's data files, so it is always current |
-| connect a program or agent | [API](dev/api.md) |
-| change the game | [Changing the game (specs)](dev/specs-process.md) and the [decision log](design/decisions.md) |
+<div class="wiki-grid" markdown>
+<div class="wiki-card" markdown>
+<div class="wiki-card-head" markdown><span class="wiki-card-icon">🎮</span> [Getting started](playing/getting-started.md)</div>
+
+Open the dashboard, step through time, and explore [the dashboard](playing/dashboard.md) and policy [levers](playing/levers.md).
+</div>
+<div class="wiki-card" markdown>
+<div class="wiki-card-head" markdown><span class="wiki-card-icon">🌍</span> [How the world works](world/units.md)</div>
+
+Start with time, money and units, then trace [pops](world/pops.md), [buildings](world/buildings.md), [goods](world/goods.md), and [the weekly tick](world/tick.md).
+</div>
+<div class="wiki-card" markdown>
+<div class="wiki-card-head" markdown><span class="wiki-card-icon">📊</span> [Indicators and events](indicators.md)</div>
+
+Understand what every chart measures and when milestone or crisis events fire.
+</div>
+<div class="wiki-card" markdown>
+<div class="wiki-card-head" markdown><span class="wiki-card-icon">📚</span> [Reference (generated)](reference/index.md)</div>
+
+Exact numbers, recipes, starting values, and curves rebuilt from `data/` on every deploy.
+</div>
+<div class="wiki-card" markdown>
+<div class="wiki-card-head" markdown><span class="wiki-card-icon">🔌</span> [API &amp; developers](dev/api.md)</div>
+
+Connect a script or autonomous agent, run tests, and see [how the code is structured](dev/architecture.md).
+</div>
+<div class="wiki-card" markdown>
+<div class="wiki-card-head" markdown><span class="wiki-card-icon">📐</span> [Specs &amp; design](specs/index.md)</div>
+
+Feature specs, [how to change the game](dev/specs-process.md), and the [decision log](design/decisions.md).
+</div>
+</div>
 
 ## Where the truth lives
 

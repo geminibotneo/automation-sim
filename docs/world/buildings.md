@@ -4,17 +4,17 @@ Buildings are defined in `data/buildings.yaml`; every recipe is on the [building
 
 | Building | Outputs |
 |---|---|
-| farm | food |
-| mine | raw_materials |
-| power_plant | energy |
-| chip_fab | chips |
-| data_centre | compute |
-| **factory** | clothing, electronics, household_goods, machines, robot_bodies: it chooses its mix |
-| medical_centre | health_care |
-| service_hub | services |
-| construction_yard | construction_points |
-| house | housing (rent) |
-| **warehouse** | nothing: commercial storage ([spec stockpiling](../specs/stockpiling.md)) |
+| 🌾 [farm](../reference/buildings.md#farm) | 🍞 food |
+| ⛏️ [mine](../reference/buildings.md#mine) | 🪨 raw_materials |
+| ⚡ [power_plant](../reference/buildings.md#power_plant) | ⚡ energy |
+| 💽 [chip_fab](../reference/buildings.md#chip_fab) | 💾 chips |
+| 🖥️ [data_centre](../reference/buildings.md#data_centre) | 🖥️ compute |
+| 🏭 [**factory**](../reference/buildings.md#factory) | 👕 clothing, 📱 electronics, 🧺 household_goods, ⚙️ machines, 🦾 robot_bodies: it chooses its mix |
+| 🏥 [medical_centre](../reference/buildings.md#medical_centre) | 🏥 health_care |
+| 🏬 [service_hub](../reference/buildings.md#service_hub) | 🏬 services |
+| 🏗️ [construction_yard](../reference/buildings.md#construction_yard) | 🏗️ construction_points |
+| 🏠 [house](../reference/buildings.md#house) | 🏠 housing (rent) |
+| 📦 [**warehouse**](../reference/buildings.md#warehouse) | nothing: commercial storage ([spec stockpiling](../specs/stockpiling.md)) |
 
 Each building type has, per region:
 

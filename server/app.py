@@ -274,13 +274,21 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
 # ------------------------------------------------------------------ wiki
+class _RevalidatingStaticFiles(StaticFiles):
+    """Force browsers to revalidate wiki pages via ETag so rebuilds show up immediately."""
+    async def get_response(self, path: str, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers.setdefault("Cache-Control", "no-cache")
+        return resp
+
+
 @app.get("/wiki", include_in_schema=False)
 async def wiki_root():
     return RedirectResponse("/wiki/")
 
 
 if (WIKI_DIR / "index.html").exists():
-    app.mount("/wiki", StaticFiles(directory=WIKI_DIR, html=True), name="wiki")
+    app.mount("/wiki", _RevalidatingStaticFiles(directory=WIKI_DIR, html=True), name="wiki")
 else:
     @app.get("/wiki/", include_in_schema=False)
     async def wiki_missing():
