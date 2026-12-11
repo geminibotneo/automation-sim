@@ -1,70 +1,87 @@
-"""Build the world map relief image (web/map/relief.webp).
+"""Build the world map textures (web/map/relief.webp and web/map/regions.png).
 
-Source: Natural Earth "Cross Blended Hypsometric Tints with Shaded Relief and
-Water" 1:50m (HYP_50M_SR_W, public domain, naturalearthdata.com).
+Sources (both public domain, naturalearthdata.com):
+- HYP_50M_SR_W: Natural Earth "Cross Blended Hypsometric Tints with Shaded Relief and Water", 1:50m.
+- the region outlines written by tools/worldmap/build_regions.js.
 
-Reprojects the equirectangular raster to the Natural Earth projection, cropped
-to the latitudes the map shows, at 2x the SVG width. The projection constants
-must match tools/worldmap/build_regions.js.
+Both textures are equirectangular (longitude -180..180 left to right, latitude 90..-90 top to bottom);
+the dashboard (web/worldmap.js) projects them on the GPU.
+- relief.webp: land relief, a dark ocean with a soft glow along the coasts, and faint country borders.
+- regions.png: grayscale, the region id x 32 per pixel (0 = sea or land outside the regions; ids in the
+  order build_regions.js lists them, which must match REGION_ORDER in web/worldmap.js).
 
-    python tools/worldmap/build_raster.py path/to/HYP_50M_SR_W.tif web/map/relief.webp
+    python tools/worldmap/build_raster.py HYP_50M_SR_W.tif regions.geo.json web/map
 """
+import json
+import os
 import sys
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw, ImageFilter
 
 Image.MAX_IMAGE_PIXELS = None
 
-W = 1000                      # SVG width
-LAT_TOP, LAT_BOTTOM = 84.0, -58.0
-SCALE = 2                     # raster pixels per SVG unit
+W, H = 8192, 4096
+OCEAN = np.array([15, 33, 52], dtype=np.float32)
+OCEAN_DEEP = np.array([9, 20, 34], dtype=np.float32)
+GLOW = np.array([95, 143, 184], dtype=np.float32)
+BORDER = (59, 51, 38, 80)
 
 
-def fx(p):
-    p2 = p * p; p4 = p2 * p2
-    return 0.870700 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4))
+def px(lon, lat):
+    return ((lon + 180) / 360 * W, (90 - lat) / 180 * H)
 
 
-def fy(p):
-    p2 = p * p; p4 = p2 * p2
-    return p * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4)))
+def unwrapped(ring):
+    """The ring with longitudes kept within 180 degrees of the previous point, and the 360-degree shifts
+    needed to draw all of it inside the map."""
+    out = [ring[0]]
+    for lon, lat in ring[1:]:
+        prev = out[-1][0]
+        out.append([lon + 360 * round((prev - lon) / 360), lat])
+    lons = [p[0] for p in out]
+    shifts = [0] + ([-360] if max(lons) > 180 else []) + ([360] if min(lons) < -180 else [])
+    return out, shifts
 
 
-def dfy(p):
-    p2 = p * p; p4 = p2 * p2
-    return 1.007226 + p2 * (3 * 0.015085 + p4 * (7 * -0.044475 + 9 * 0.028874 * p2 - 11 * 0.005916 * p4))
+def fill(draw, polygons, value):
+    for poly in polygons:
+        for k, ring in enumerate(poly):
+            ring, shifts = unwrapped(ring)
+            for s in shifts:
+                draw.polygon([px(lon + s, lat) for lon, lat in ring], fill=value if k == 0 else 0)
 
 
-K = W / (2 * np.pi * fx(0.0))                  # SVG units per projected unit
-Y0 = fy(np.radians(LAT_TOP))
-H = K * (Y0 - fy(np.radians(LAT_BOTTOM)))
+def main(tif, geo_path, out_dir):
+    geo = json.load(open(geo_path))
+    ids = Image.new("L", (W, H), 0)
+    d = ImageDraw.Draw(ids)
+    for i, r in enumerate(geo["regions"], start=1):
+        fill(d, geo["polygons"][r], i * 32)
+    land = Image.new("L", (W, H), 0)
+    fill(ImageDraw.Draw(land), [p for r in geo["regions"] for p in geo["polygons"][r]] + geo["other_land"], 255)
 
+    relief = np.asarray(Image.open(tif).convert("RGB").resize((W, H), Image.LANCZOS), dtype=np.float32)
+    mask = np.asarray(land, dtype=np.float32)[..., None] / 255
+    glow = np.asarray(land.filter(ImageFilter.GaussianBlur(18)), dtype=np.float32)[..., None] / 255
+    far = np.asarray(land.filter(ImageFilter.GaussianBlur(160)), dtype=np.float32)[..., None] / 255
+    ocean = OCEAN_DEEP + (OCEAN - OCEAN_DEEP) * np.clip(far * 3, 0, 1)
+    ocean = ocean + (GLOW - ocean) * np.clip(glow, 0, 1) * 0.45
+    rgb = Image.fromarray(np.clip(relief * mask + ocean * (1 - mask), 0, 255).astype(np.uint8), "RGB").convert("RGBA")
 
-def main(src, dst):
-    im = np.asarray(Image.open(src).convert("RGB"))
-    sh, sw = im.shape[:2]
-    ow, oh = W * SCALE, int(round(H * SCALE))
-    xs = (np.arange(ow) + 0.5) / SCALE
-    ys = (np.arange(oh) + 0.5) / SCALE
-    X = (xs - W / 2) / K
-    Y = Y0 - ys / K
-    # invert y(p) = Y with Newton
-    p = Y.copy()
-    for _ in range(25):
-        p -= (fy(p) - Y) / dfy(p)
-    lat = np.degrees(p)
-    lon = np.degrees(X[None, :] / fx(p)[:, None])
-    inside = np.abs(lon) <= 180
-    col = np.clip(((lon + 180) / 360 * sw).astype(int), 0, sw - 1)
-    row = np.clip(((90 - lat) / 180 * sh).astype(int), 0, sh - 1)[:, None].repeat(ow, 1)
-    out = im[row, col]
-    out[~inside] = 0
-    alpha = np.where(inside, 255, 0).astype(np.uint8)
-    rgba = np.dstack([out, alpha])
-    Image.fromarray(rgba, "RGBA").save(dst, "WEBP", quality=82, method=6)
-    print(f"{dst}: {ow}x{oh} (SVG {W}x{H:.1f})")
+    lines = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ld = ImageDraw.Draw(lines)
+    for line in geo["borders"]:
+        line, shifts = unwrapped(line)
+        for s in shifts:
+            ld.line([px(lon + s, lat) for lon, lat in line], fill=BORDER, width=2)
+    rgb = Image.alpha_composite(rgb, lines).convert("RGB")
+
+    rgb.save(os.path.join(out_dir, "relief.webp"), "WEBP", quality=80, method=6)
+    ids.save(os.path.join(out_dir, "regions.png"), optimize=True)
+    for f in ("relief.webp", "regions.png"):
+        print(f, os.path.getsize(os.path.join(out_dir, f)) // 1024, "KB")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:3])
+    main(*sys.argv[1:4])

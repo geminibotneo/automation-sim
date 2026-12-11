@@ -81,12 +81,6 @@ function techSection(level, frontier, research, gap) {
 }
 
 // ---------------------------------------------------------------- map setup
-// Region outlines and the relief image are built by tools/worldmap (Natural Earth data, Natural Earth projection).
-// Label anchors are in the map's SVG units.
-const REGION_LABELS = {
-  north_america: [205, 105], latin_america: [300, 290], europe: [560, 80], middle_east: [530, 170],
-  africa: [540, 265], south_asia: [690, 190], east_asia: [800, 150],
-};
 const ICONS = { farm: '🌾', mine: '⛏️', power_plant: '⚡', chip_fab: '💽', data_centre: '🖥️', factory: '🏭',
                 medical_centre: '🏥', service_hub: '🏬', construction_yard: '🏗️', house: '🏠', warehouse: '📦' };
 const BUILDING_NAMES = { farm: 'Farms', mine: 'Mines', power_plant: 'Power plants', chip_fab: 'Chip fabs', data_centre: 'Data centres',
@@ -164,12 +158,13 @@ const METRICS = {
 const PALETTES = { bad: ['#26475a', '#e0b04a', '#e2533f'], good: ['#b8463d', '#c9a646', '#3fae74'], auto: ['#25324d', '#6a5bc0', '#d2a8ff'] };
 
 function hex(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
-function mixColor(stops, t) {
+function mixRgb(stops, t) {
   t = Math.max(0, Math.min(1, t));
   const seg = t * (stops.length - 1), i = Math.min(Math.floor(seg), stops.length - 2), u = seg - i;
   const a = hex(stops[i]), b = hex(stops[i + 1]);
-  return `rgb(${a.map((x, k) => Math.round(x + (b[k] - x) * u)).join(',')})`;
+  return a.map((x, k) => Math.round(x + (b[k] - x) * u));
 }
+const mixColor = (stops, t) => `rgb(${mixRgb(stops, t).join(',')})`;
 
 // ---------------------------------------------------------------- state
 const S = { region: null, tab: 'overview', metric: 'terrain', time: null, map: null, detail: null, levers: null, building: null };
@@ -202,44 +197,19 @@ function renderKpis() {
 }
 
 // ---------------------------------------------------------------- map
-async function buildMap() {
-  const geo = await (await fetch('/static/map/regions.json')).json();
-  const svg = $('#map'), W = geo.width, H = geo.height;
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-  const land = Object.values(geo.regions).join('');
-  let html = `<defs>
-    <radialGradient id="ocean" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#16314a"/><stop offset="1" stop-color="#0a1626"/></radialGradient>
-    <clipPath id="globe"><path d="${geo.outline}"/></clipPath>
-    <clipPath id="landClip"><path d="${land}"/></clipPath>
-    <filter id="coastGlow"><feGaussianBlur stdDeviation="3"/></filter>
-  </defs>
-  <rect width="${W}" height="${H}" rx="10" fill="url(#ocean)"/>
-  <g clip-path="url(#globe)">
-    <path d="${land}" fill="none" stroke="#5f8fb8" stroke-opacity=".35" stroke-width="5" filter="url(#coastGlow)"/>
-    <image href="/static/map/relief.webp" width="${W}" height="${H}" clip-path="url(#landClip)"/>
-    <path class="borders" d="${geo.borders}"/>`;
-  for (const [id, d] of Object.entries(geo.regions)) html += `<path class="land" data-r="${id}" d="${d}"/>`;
-  html += `</g>`;
-  for (const [id, [x, y]] of Object.entries(REGION_LABELS)) {
-    html += `<g class="rtext" data-r="${id}">
-      <text class="rlabel" x="${x}" y="${y}" text-anchor="middle" data-role="name"></text>
-      <text class="rvalue" x="${x}" y="${y + 16}" text-anchor="middle" data-role="value"></text></g>`;
-  }
-  svg.innerHTML = html;
-  svg.querySelectorAll('path.land').forEach(p => {
-    p.addEventListener('click', e => { e.stopPropagation(); selectRegion(p.dataset.r); });
-    p.addEventListener('mousemove', e => showTip(p.dataset.r, e));
-    p.addEventListener('mouseleave', () => $('#tooltip').classList.add('hidden'));
+// The map itself is web/worldmap.js (WebGL): flat when zoomed in, a globe when zoomed out.
+let worldMap = null;
+function buildMap() {
+  worldMap = new WorldMap($('#mapWrap'), {
+    onHover: (id, e) => id && e ? showTip(id, e) : $('#tooltip').classList.add('hidden'),
+    onClick: id => selectRegion(id),
   });
-  svg.addEventListener('click', () => selectRegion(null));
-  renderMap();
 }
 
 function renderMap() {
-  if (!S.map || !$('#map path.land')) return;
+  if (!S.map || !worldMap) return;
   const M = METRICS[S.metric];
   $('#mapTitle').textContent = M.title || M.label;
-  $('#map').classList.toggle('terrain', !!M.terrain);
   let lo, hi, tf;
   if (M.terrain) {
     // no stats: just the landscape
@@ -251,20 +221,14 @@ function renderMap() {
   } else {
     [lo, hi] = M.range; tf = v => (v - lo) / (hi - lo);
   }
-  const pal = PALETTES[M.kind];
+  const pal = PALETTES[M.kind], regions = {};
   for (const r of S.map.regions) {
-    const p = document.querySelector(`#map path.land[data-r="${r.region}"]`), t = document.querySelector(`#map .rtext[data-r="${r.region}"]`);
-    if (!p || !t) continue;
     const v = !M.terrain && r.metrics ? r.metrics[S.metric] : null;
-    p.style.fill = v == null ? '' : mixColor(pal, tf(v));
-    p.classList.toggle('sel', S.region === r.region);
     const name = r.name.replace(' & North Africa', M.terrain ? ' & N. Africa' : '');
-    t.querySelector('[data-role=name]').textContent = M.terrain ? name.toUpperCase() : name;
-    t.querySelector('[data-role=value]').textContent = v == null ? '' : M.fmt(v);
+    regions[r.region] = { name: M.terrain ? name.toUpperCase() : name, value: v == null ? '' : M.fmt(v),
+                          tint: v == null ? null : mixRgb(pal, tf(v)) };
   }
-  // draw the selected outline on top of its neighbours
-  const sel = document.querySelector('#map path.land.sel');
-  if (sel) sel.parentNode.appendChild(sel);
+  worldMap.setView({ terrain: !!M.terrain, regions, selected: S.region });
   if (M.terrain) { $('#legend').innerHTML = ''; return; }
   const stops = pal.map((c, i) => `${c} ${i * 100 / (pal.length - 1)}%`).join(',');
   $('#legend').innerHTML = `<span>${M.fmt(lo)}</span><span class="bar" style="background:linear-gradient(90deg,${stops})"></span><span>${M.fmt(hi)}</span>`;

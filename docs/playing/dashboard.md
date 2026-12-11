@@ -8,7 +8,9 @@ The code version under the logo (git commit and date; hover for when the server 
 ## World map
 A relief map of the world (Natural Earth coastlines and shaded relief, grouped into the game's regions). It opens on **Terrain**, which shows only the landscape and the region names. Picking another view tints each region by that indicator, over the terrain, and shows its value.
 
-The map's region outlines and relief image (`web/map/`) are built by the scripts in `tools/worldmap/`.
+Scroll (or pinch, or the **+** / **−** buttons) to zoom up to 4×; drag to pan. Zooming out past the whole map curls it into a **globe**, which you drag to spin. The buttons in the corner jump to the globe or back to the whole flat map.
+
+The map is drawn with WebGL2 (`web/worldmap.js`). Its textures (`web/map/`) are built by the scripts in `tools/worldmap/`.
 
 The views include **Deaths** (the share of the 2026 population who died from hardship since 2026) and **Life exp.** (life expectancy). The unemployment view counts only the living: after a famine it can look calm while the deaths view shows what happened ([spec population](../specs/population.md)).
 
