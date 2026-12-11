@@ -181,12 +181,25 @@ def region_detail(w: World, region: str) -> dict:
 
     A = w._coefs()[i]
     prod = getattr(w, "prod_last", np.ones((c.R, c.L)))[i]
+    be = float(w._building_efficiency(frozen=False)[i])
     industries = []
     ps = w._seller_prices()[i]
     for b, bname in enumerate(c.buildings):
         ls = [l for l in range(c.L) if c.line_building[l] == b]
-        cap = w.cap[i, b]
-        ind = {"building": bname, "capacity": r(cap), "outputs": []}
+        cap_base = float(w.cap[i, b])
+        cap = cap_base * be
+        ind = {
+            "building": bname,
+            "buildings": int(w.buildings[i, b]),
+            "under_construction": r(w.build_progress[i, b]),
+            "derelicts": int(w.derelicts[i, b]),
+            "repair_progress": r(w.repair_progress[i, b]),
+            "unit_capacity": r(c.unit_capacity[b]),
+            "building_efficiency": r(be),
+            "maintenance_fill": r(w.maint_fill[i, b]),
+            "capacity": r(cap),
+            "outputs": [],
+        }
         out_total = 0.0
         eff_cap = 0.0
         out_value = 0.0
@@ -202,7 +215,7 @@ def region_detail(w: World, region: str) -> dict:
                  "mix": r(w.mix[i, l]), "throughput": r(p_l)}
             if last is not None and w.mrel0 is not None:
                 o["margin"] = r(last["mrel"][i, l])
-                o["normal_margin"] = r(w.mrel0[i, l] / p_l)
+                o["normal_margin"] = r(w.mrel0[i, l] / (be * p_l))
             ind["outputs"].append(o)
         ind["output"] = r(out_total)
         ind["output_value"] = r(out_value)
@@ -210,7 +223,9 @@ def region_detail(w: World, region: str) -> dict:
         ind["utilization"] = r(out_total / eff_cap) if eff_cap > 0 else 0.0
         ind["jobs_m"] = {work: r(jobs[j]) for j, work in enumerate(c.works)}
         if w.history.get(f"capacity.{bname}") and len(w.history[f"capacity.{bname}"]) > 52:
-            ind["capacity_change_1y"] = r(cap / w.history[f"capacity.{bname}"][-53][i] - 1)
+            prev_cap = w.history[f"capacity.{bname}"][-53][i]
+            if prev_cap > 0:
+                ind["capacity_change_1y"] = r(cap / prev_cap - 1)
         industries.append(ind)
 
     pb = w._buyer_prices()[i]
@@ -323,13 +338,17 @@ def regions_summary(w: World) -> dict:
     """Key numbers for every region at once (for the map)."""
     c = w.cfg
     rows = []
+    be = w._building_efficiency(frozen=False)
     for i, reg in enumerate(c.regions):
         row = {"region": reg, "name": c.region_names[i], "population_m": r(w.N[i].sum()),
                "people": {name: r(w.N[i, k]) for k, name in enumerate(c.pop_types)},
                "employed_m": r(float(w.emp[i, c.WI].sum())),
                "unemployed_m": r(float((w.N[i, c.WI] - w.emp[i, c.WI]).sum())),
                "agents_m": r(w.agents[i]), "robots_m": r(w.robots[i]),
-               "capacity": {b: r(w.cap[i, j]) for j, b in enumerate(c.buildings)}}
+               "capacity": {b: r(w.cap[i, j] * be[i]) for j, b in enumerate(c.buildings)},
+               "buildings": {b: int(w.buildings[i, j]) for j, b in enumerate(c.buildings)},
+               "under_construction": {b: r(w.build_progress[i, j]) for j, b in enumerate(c.buildings)},
+               "derelicts": {b: int(w.derelicts[i, j]) for j, b in enumerate(c.buildings)}}
         if w.history["gdp"]:
             row["metrics"] = {m: r(w.history[m][-1][i]) for m in MAP_METRICS}
         rows.append(row)

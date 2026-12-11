@@ -27,6 +27,7 @@ STATE_ATTRS = [
     "age", "lfp", "part", "demo", "pop_peak",
     "fiscal_active", "bonds", "legacy_debt", "interest_arrears", "reserve_loans", "cb_money",
     "auto_share_prev", "prod_last", "rd_share0", "rd_res_share", "rd_units0",
+    "buildings", "build_progress", "derelicts", "wear", "repair_progress", "derelict_decay", "maint_fill",
 ]
 
 
@@ -94,6 +95,7 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     _upgrade_people(w, cfg)
     _upgrade_researchers(w, cfg)
     _upgrade_households(w, cfg)
+    _upgrade_buildings(w, cfg)
     w.rng = np.random.default_rng(w.seed)
     w._fired = {tuple(k) for k in d["fired"]}
     w.history = defaultdict(list, {RENAMED.get(k, k): [np.array(row) for row in v] for k, v in d["history"].items()})
@@ -236,6 +238,24 @@ def _upgrade_households(w: World, cfg: Config) -> None:
         rest = np.maximum(w.inc_s[:, k] - ben[:, k] * jobless[:, k] * K, 0)
         w.inc_pp_s[:, k, 0] = rest / np.maximum(w.emp[:, k] * K, 1e-300)
     w.inc_pp_s[:, CAP, 0] = w.inc_s[:, CAP] / np.maximum(w.N[:, CAP] * K, 1e-300)
+
+
+def _upgrade_buildings(w: World, cfg: Config) -> None:
+    """Saves made before spec buildings store continuous cap only: convert cap / unit_capacity
+    into discrete buildings and build_progress."""
+    if hasattr(w, "buildings"):
+        if not hasattr(w, "maint_fill"):
+            w.maint_fill = np.ones((cfg.R, cfg.B), float)
+        return
+    raw = np.maximum(w.cap, 0.0) / cfg.unit_capacity[None, :]
+    w.buildings = np.floor(raw).astype(np.int64)
+    w.build_progress = raw - w.buildings
+    w.derelicts = np.zeros((cfg.R, cfg.B), dtype=np.int64)
+    w.wear = np.zeros((cfg.R, cfg.B), dtype=float)
+    w.repair_progress = np.zeros((cfg.R, cfg.B), dtype=float)
+    w.derelict_decay = np.zeros((cfg.R, cfg.B), dtype=float)
+    w.maint_fill = np.ones((cfg.R, cfg.B), dtype=float)
+    w.cap = w.buildings * cfg.unit_capacity[None, :]
 
 
 def _upgrade_real_terms(w: World, cfg: Config) -> None:

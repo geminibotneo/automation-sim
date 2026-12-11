@@ -17,19 +17,20 @@ Buildings are defined in `data/buildings.yaml`; every recipe is on the [building
 
 Each building type has, per region:
 
-- a **capacity**: units of output per week;
+- a count of operational **buildings** (continental-scale complexes), plus fractional construction progress, **derelicts**, wear, and repair progress ([spec buildings](../specs/buildings.md));
+- a **unit capacity**: output units/week per building at 2026 technology (`T_production = 1`);
 - a **recipe** per output: inputs per unit of output, including knowledge and manual work;
-- a **build cost** in construction points per unit of capacity;
-- a weekly **depreciation** rate.
+- a **build cost** in construction points per unit of capacity (`unit_build_cost = unit_capacity × build_cost` per building);
+- a weekly **depreciation** rate (which sets weekly maintenance needs and derelict decay).
 
 All buildings belong to the region's owners. The factory chooses its mix by margins, and also makes more of what other producers are short of (see [Owners' decisions](owners.md#factory-output-mix)). The service hub isn't in the original sector list; it stands for retail, hospitality, finance, education and so on, where most human jobs are ([decision 1](../design/decisions.md)).
 
 ## How much gets produced
-1. **Planned output** per line = capacity × utilization × mix (the mix only matters for the factory). Owners set utilization and the mix (see [Owners' decisions](owners.md)).
+1. **Planned output** per line = `buildings × unit_capacity × utilization × mix × building_efficiency × automation_throughput` (the mix only matters for the factory). Owners set utilization and the mix (see [Owners' decisions](owners.md)).
 2. **Limits:** each line is limited by its scarcest input. The model makes three passes:
     - **goods** limits come from the latest pass;
     - the **labor** limit keeps the tightest value seen, because labor supply is fixed within a week. Otherwise output flips between the plan and near zero ([decision 12](../design/decisions.md)).
-3. Production technology lowers every non-labor input by `T_production^−0.3` (see [Technology](technology.md)).
+3. Production technology lowers every non-labor input by `T_production^−0.3` and increases output per building by `T_production^production_capacity_exp` (see [Technology](technology.md)).
 
-## Building and wearing out
-Owners' investment buys construction points; each point adds `1 / build_cost` of capacity. Capacity depreciates every week. Robot investment buys robot bodies instead, which become robots ([Pops](pops.md#agents-and-robots)).
+## Building, maintenance, and derelicts
+Owners reserve construction spending for **maintenance** first (`buildings × unit_build_cost × depreciation` construction points per week), then allocate remaining investment across building types and robots by ROI. Delivered construction points cover maintenance first; any shortfall accumulates as wear and moves whole buildings into **derelicts** (which produce nothing and require no maintenance). Leftover construction points repair derelicts first at 30% of full build cost, then advance new construction (`build_progress`), bringing new buildings online in whole-building steps. Unrepaired derelicts decay at the building's normal depreciation rate. Robot investment buys robot bodies instead, which become robots ([Pops](pops.md#agents-and-robots)).

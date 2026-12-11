@@ -120,7 +120,8 @@ def page_technology(cfg: Config) -> str:
         out.append(f"\n## {kind.capitalize()}\n")
         out.append(table(["Parameter", "Value"], [[f"`{k}`", v] for k, v in t[kind].items()]))
     out.append(f"\nDeployment ramp: machines are fully deployed at a margin of {t['deploy_ramp']:.0%} over their "
-               f"running cost. Production technology scales non-labor inputs by `T^{t['production_input_exp']}`.\n")
+               f"running cost. Production technology scales non-labor inputs by `T^{t['production_input_exp']}` "
+               f"and output per building by `T^{t['production_capacity_exp']}`.\n")
     a, r = t["agents"], t["robots"]
     rows = []
     for T in (1, 1.5, 2, 3, 4, 5, 7, 10, 15, 20, 30):
@@ -160,9 +161,9 @@ def page_buildings(cfg: Config) -> str:
            "How production works is explained on the [Buildings and production](../world/buildings.md) page. "
            "Recipes are inputs per unit of output at 2026 prices (cost shares). Labor inputs are rescaled per "
            "region at the start so that jobs match each region's workforce.\n\n",
-           table(["Building", "Build cost (construction points per unit of capacity)", "Depreciation per week",
+           table(["Building", "Unit capacity (2026)", "Build cost (CP per unit capacity)", "Depreciation per week",
                   "Outputs"],
-                 [[f"`{n}`", d["build_cost"], d["depreciation"], ", ".join(d["outputs"])] for n, d in b.items()])]
+                 [[f"`{n}`", d["unit_capacity"], d["build_cost"], d["depreciation"], ", ".join(d["outputs"])] for n, d in b.items()])]
     for n, d in b.items():
         out.append(f"\n## {n}\n\n")
         for o, rec in d["outputs"].items():

@@ -70,6 +70,8 @@ class Config:
         self.buildings = list(b.keys())
         self.B = len(self.buildings)
         self.build_cost = np.array([b[x]["build_cost"] for x in self.buildings], float)
+        self.unit_capacity = np.array([b[x]["unit_capacity"] for x in self.buildings], float)
+        self.unit_build_cost = self.unit_capacity * self.build_cost
         self.depreciation = np.array([b[x]["depreciation"] for x in self.buildings], float)
         self.lines: list[tuple[str, str]] = []
         rows = []

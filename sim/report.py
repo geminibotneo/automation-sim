@@ -114,9 +114,14 @@ def checks(w: World) -> list[dict]:
     # impossible values
     bad = [m for m, rows in h.items() if not np.isfinite(np.array(rows, float)).all()]
     neg = []
-    for name, arr in (("people", w.N), ("employment", w.emp), ("capacity", w.cap), ("robots", w.robots)):
+    for name, arr in (("people", w.N), ("employment", w.emp), ("capacity", w.cap), ("robots", w.robots),
+                      ("buildings", w.buildings), ("derelicts", w.derelicts),
+                      ("build_progress", w.build_progress), ("repair_progress", w.repair_progress),
+                      ("wear", w.wear), ("derelict_decay", w.derelict_decay)):
         if (np.asarray(arr) < 0).any():
             neg.append(name)
+    if (w.wear >= 1.0).any() or (w.derelict_decay >= 1.0).any():
+        neg.append("wear/decay >= 1")
     if (w.pg <= 0).any() or (w.preg <= 0).any():
         neg.append("prices")
     if (w.agents <= 0).any():
