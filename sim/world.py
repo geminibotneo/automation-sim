@@ -108,6 +108,7 @@ class World:
         if warmup:
             while self.tick < 0:
                 self.step()
+        self._discretize_buildings()
         fiscal.initialize(self)
         self._mark_start()
         if warmup:
@@ -146,6 +147,13 @@ class World:
         self.preg = np.ones((R, G))
         self.sur = np.zeros((R, G))
         self.cap = np.zeros((R, B))
+        self.buildings = np.zeros((R, B), dtype=np.int64)
+        self.build_progress = np.zeros((R, B), dtype=float)
+        self.derelicts = np.zeros((R, B), dtype=np.int64)
+        self.wear = np.zeros((R, B), dtype=float)
+        self.repair_progress = np.zeros((R, B), dtype=float)
+        self.derelict_decay = np.zeros((R, B), dtype=float)
+        self.maint_fill = np.ones((R, B), dtype=float)
         self.util = np.ones((R, L))
         self.mix = np.ones((R, L))
         self.sigma = np.ones((R, NW))      # calibration scale of each work's input coefficients
@@ -227,8 +235,14 @@ class World:
         A[:, :, c.WG] *= self.sigma[:, None, :]
         return A
 
-    def _productivity(self, A: np.ndarray, frozen: bool) -> np.ndarray:
-        """Effective throughput per unit of installed capacity (R, L), spec automation-throughput."""
+    def _building_efficiency(self, frozen: bool = False) -> np.ndarray:
+        """Tech-driven output multiplier per building complex (R,), spec buildings."""
+        if frozen:
+            return np.ones(self.cfg.R)
+        return self.T["production"] ** self.cfg.tech["production_capacity_exp"]
+
+    def _auto_throughput(self, A: np.ndarray, frozen: bool) -> np.ndarray:
+        """Automation throughput multiplier per production line (R, L), spec automation-throughput."""
         c = self.cfg
         prod = np.ones((c.R, c.L))
         if frozen or not np.any(c.line_throughput_max > 1.0):
@@ -237,6 +251,10 @@ class World:
         auto = (work * self.auto_share_prev[:, None, :]).sum(2) / np.maximum(work.sum(2), 1e-12)
         prod += (c.line_throughput_max[None, :] - 1.0) * auto
         return prod
+
+    def _productivity(self, A: np.ndarray, frozen: bool) -> np.ndarray:
+        """Combined building efficiency x automation throughput (R, L)."""
+        return self._building_efficiency(frozen)[:, None] * self._auto_throughput(A, frozen)
 
     def _buyer_prices(self) -> np.ndarray:
         c = self.cfg
@@ -749,6 +767,22 @@ class World:
         self.prov_pp = prov
         self.rob_marg = self.qr * c.prod_w[:, Pi].max(1)
 
+    def _discretize_buildings(self):
+        """Convert continuous capacity into discrete operational buildings and fractional build progress (spec buildings)."""
+        c = self.cfg
+        raw = np.maximum(self.cap, 0.0) / c.unit_capacity[None, :]
+        self.buildings = np.floor(raw).astype(np.int64)
+        self.build_progress = raw - self.buildings
+        self.derelicts = np.zeros((c.R, c.B), dtype=np.int64)
+        self.wear = np.zeros((c.R, c.B), dtype=float)
+        self.repair_progress = np.zeros((c.R, c.B), dtype=float)
+        self.derelict_decay = np.zeros((c.R, c.B), dtype=float)
+        self.maint_fill = np.ones((c.R, c.B), dtype=float)
+        cap_before = self.cap.copy()
+        self.cap = self.buildings * c.unit_capacity[None, :]
+        ratio = np.where(self.cap > 0, cap_before / np.maximum(self.cap, 1e-12), 1.0)
+        self.util = np.clip(self.util * ratio[:, c.line_building], 0.01, 1.0)
+
     def _provision_pp(self, services, health_care):
         """Public services and health care delivered (bn units / week, per region) -> units per person."""
         c = self.cfg
@@ -813,7 +847,9 @@ class World:
         pb = self._buyer_prices()
         ps = self._seller_prices()
         # 3 owner decisions -------------------------------------------------
-        productivity = self._productivity(A, frozen)
+        building_eff = self._building_efficiency(frozen)
+        auto_throughput = self._auto_throughput(A, frozen)
+        productivity = building_eff[:, None] * auto_throughput
         unit_cost = (A * pb[:, None, :]).sum(-1)
         out_price = ps[:, c.line_output]
         margin = out_price - unit_cost
@@ -890,7 +926,7 @@ class World:
             ls = [l for l in range(L) if c.line_building[l] == b]
             best = (margin[:, ls] * sell_out[:, ls] ** 2 * productivity[:, ls]).max(1)
             roi[:, b] = best * 52 / (c.build_cost[b] * pb[:, gcp])
-            kval[:, b] = self.cap[:, b] * c.build_cost[b]
+            kval[:, b] = (self.cap[:, b] * c.build_cost[b]) if frozen else (self.buildings[:, b] * c.unit_build_cost[b])
         cost_r = self.cr * self.pg[c.gi["compute"]] + self.er * pb[:, c.gi["energy"]] + self.mr * pb[:, c.gi["machines"]]
         if not frozen:
             roi[:, c.B] = (self.rob_marg - cost_r) * 52 / (self.body_cost * pb[:, grb])
@@ -905,18 +941,30 @@ class World:
         self.roi_s = np.where(np.isfinite(roi) & np.isfinite(self.roi_s), self.roi_s + ip["roi_smoothing"] * (roi - self.roi_s), roi)
         roi = self.roi_s
         self.roi = roi
+        # Maintenance first (spec buildings): reserve construction spending to keep operational buildings
+        # maintained before allocating remaining investment by ROI.
+        maint_val = self.buildings * c.unit_build_cost[None, :] * c.depreciation[None, :] * pb[:, [gcp]]
         for r in range(R):
             ok = np.isfinite(roi[r]) & (kval[r] > 0)
             tilt = np.clip((roi[r] - self.roi0[r]) / ip["roi_sigma"], -ip["max_tilt"], ip["max_tilt"])
             w = np.where(ok, kval[r] * np.exp(np.nan_to_num(tilt)), 0.0)
-            w /= w.sum()
+            ws = w.sum()
+            if ws > 0:
+                w /= ws
             spend = rest[r]
+            mtot = maint_val[r].sum()
             if frozen:   # settle-in: only replace retiring robots, the robot count stays fixed
                 rb_val[r] = min(spend, self.robots[r] * c.tech["robots"]["retire_rate"] * self.body_cost[r] * K * pb[r, grb])
                 cp_val[r] = (spend - rb_val[r]) * w[: c.B] / max(w[: c.B].sum(), 1e-12)
                 continue
-            cp_val[r] = spend * w[: c.B]
             rb_val[r] = spend * w[c.B]
+            cp_spend = spend - rb_val[r]
+            if mtot > 0 and cp_spend < mtot:
+                cp_val[r] = maint_val[r] * (cp_spend / mtot)
+            else:
+                new_cp = max(cp_spend - mtot, 0.0)
+                wb_sum = w[: c.B].sum()
+                cp_val[r] = maint_val[r] + (new_cp * w[: c.B] / wb_sum if wb_sum > 0 else 0.0)
         # Government's requested primary spending at this week's prices.
         rd_requested = pol["rd_funding"] * np.maximum(self.gov_rev_s, 0)
         kshare = ip["rd_work_share"]
@@ -1041,7 +1089,7 @@ class World:
         self.dep_prev = lab["dep_oj"]
         if not frozen:
             self.auto_share_prev = lab["M"] / np.maximum(lab["D"], 1e-12)
-        self.prod_last = productivity
+        self.prod_last = auto_throughput
         net = np.zeros((R, NP))
         net[:, CAP] = net_cap
         net[:, WI] = gross - tax_w + ben_p[:, WI] + ubi
@@ -1160,10 +1208,44 @@ class World:
         gh_ = c.gi["health_care"]
         health_pp = ((qc[:, :, gh_] * F[:, gh_][:, None]).sum(1) + qprov[:, :, gh_].sum(1)) / np.maximum(self.N.sum(1), 1e-300)
         demo_out = self._demography(hh_without, hh_severe, health_pp) if not frozen else None
-        # 9 construction, robots, depreciation --------------------------------
+        # 9 construction, maintenance, repair, decay, robots ------------------
         cp_got = cp_val / pb[:, [gcp]] * F[:, [gcp]]
-        self.cap += cp_got / c.build_cost[None, :]
-        self.cap *= 1 - c.depreciation[None, :]
+        if frozen:
+            self.cap += cp_got / c.build_cost[None, :]
+            self.cap *= 1 - c.depreciation[None, :]
+        else:
+            ubc = c.unit_build_cost[None, :]
+            maint_need = self.buildings * ubc * c.depreciation[None, :]
+            maint_paid = np.minimum(cp_got, maint_need)
+            self.maint_fill = np.where(maint_need > 0, maint_paid / np.maximum(maint_need, 1e-12), 1.0)
+            # disrepair -> derelicts
+            shortfall_cp = np.maximum(maint_need - cp_got, 0.0)
+            self.wear += shortfall_cp / ubc
+            fell = np.minimum(self.buildings, np.floor(self.wear).astype(np.int64))
+            self.buildings -= fell
+            self.derelicts += fell
+            self.wear = np.where(self.buildings > 0, self.wear - fell, 0.0)
+            # leftover CP -> repair derelicts first (at repair_cost_share), then new construction
+            cp_left = np.maximum(cp_got - maint_paid, 0.0)
+            rep_cost = float(ip["repair_cost_share"]) * ubc
+            need_rep_cp = np.maximum(self.derelicts - self.repair_progress, 0.0) * rep_cost
+            cp_to_rep = np.where(self.derelicts > 0, np.minimum(cp_left, need_rep_cp), 0.0)
+            self.repair_progress += cp_to_rep / rep_cost
+            repaired = np.minimum(self.derelicts, np.floor(self.repair_progress + 1e-12).astype(np.int64))
+            self.derelicts -= repaired
+            self.buildings += repaired
+            self.repair_progress = np.where(self.derelicts > 0, np.maximum(self.repair_progress - repaired, 0.0), 0.0)
+            cp_to_build = cp_left - cp_to_rep
+            self.build_progress += cp_to_build / ubc
+            built = np.floor(self.build_progress).astype(np.int64)
+            self.buildings += built
+            self.build_progress -= built
+            # derelict decay
+            self.derelict_decay += self.derelicts * c.depreciation[None, :]
+            demolished = np.minimum(self.derelicts, np.floor(self.derelict_decay).astype(np.int64))
+            self.derelicts -= demolished
+            self.derelict_decay = np.where(self.derelicts > 0, self.derelict_decay - demolished, 0.0)
+            self.cap = self.buildings * c.unit_capacity[None, :]
         if not frozen:
             new_rob = (rb_val / pb[:, grb] * F[:, grb]) / (self.body_cost * K)
             self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
@@ -1392,8 +1474,12 @@ class World:
         aout = self.qa * (c.prod_w * wage)[:, c.mental].max(1)
         dep_w = lab["agents_dep"]                   # world: averaged over agents working in each region
         put("agent_output_per_week", aout, (aout * dep_w).sum() / dep_w.sum() if dep_w.sum() > 0 else aout.mean())
+        be = self._building_efficiency(frozen=False)
         for b, name in enumerate(c.buildings):
-            put(f"capacity.{name}", self.cap[:, b])
+            put(f"capacity.{name}", self.cap[:, b] * be)
+            put(f"buildings.{name}", self.buildings[:, b])
+            put(f"buildings_derelict.{name}", self.derelicts[:, b])
+            put(f"buildings_progress.{name}", self.build_progress[:, b])
         for gi, gname in enumerate(c.goods):
             if c.is_labor[gi]:
                 continue

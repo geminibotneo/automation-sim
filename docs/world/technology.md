@@ -37,7 +37,7 @@ The base shares are 40/30/30, so in 2026 research is split 40/30/30. Afterwards 
 |---|---|---|
 | **agent** | agents | output per agent `q = q0 · T^q_exp`; compute per agent `compute0 · T^compute_exp`; capability φ |
 | **robot** | robots | output per robot `q = q0 · T^q_exp`; compute per robot; body cost `body_cost0 · T^body_cost_exp`; capability φ |
-| **production** | all recipes | every non-labor input × `T^production_input_exp` |
+| **production** | all recipes & buildings | every non-labor input × `T^production_input_exp`; building output × `T^production_capacity_exp` |
 
 ## Capability φ
 φ is the share of a kind of work machines **can** do: agents for mental work (from their agent technology), robots for physical work (from their robot technology):

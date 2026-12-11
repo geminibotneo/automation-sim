@@ -1,6 +1,7 @@
 # Buildings and their recipes.
 #   build_cost: construction_points needed per 1 unit/week of output capacity
 #               (= capital-to-output ratio in weeks; napkin)
+#   unit_capacity: output units/week per building complex at 2026 tech (T_production = 1)
 #   depreciation: share of capacity lost per week
 #   outputs: good -> inputs per 1 unit of output (cost shares at 2026 prices).
 #            knowledge_work / manual_work are labor inputs; the calibration
@@ -9,36 +10,42 @@
 buildings:
   farm:
     build_cost: 150
-    depreciation: 0.0008
+    unit_capacity: 0.12
+    depreciation: 0.00068
     outputs:
       food: {manual_work: 0.30, knowledge_work: 0.03, energy: 0.08, machines: 0.07, raw_materials: 0.08}
   mine:
     build_cost: 150
-    depreciation: 0.0008
+    unit_capacity: 0.3
+    depreciation: 0.00068
     throughput_max: 1.5
     outputs:
       raw_materials: {manual_work: 0.25, knowledge_work: 0.03, energy: 0.15, machines: 0.10}
   power_plant:
     build_cost: 300
-    depreciation: 0.0006
+    unit_capacity: 0.25
+    depreciation: 0.00050
     throughput_max: 1.5
     outputs:
       energy: {raw_materials: 0.30, manual_work: 0.12, knowledge_work: 0.04, machines: 0.06}
   chip_fab:
     build_cost: 250
-    depreciation: 0.0012
+    unit_capacity: 0.15
+    depreciation: 0.0010
     throughput_max: 1.5
     outputs:
       chips: {raw_materials: 0.10, energy: 0.10, knowledge_work: 0.20, manual_work: 0.10, machines: 0.15}
   data_centre:
     build_cost: 150
-    depreciation: 0.0015
+    unit_capacity: 0.15
+    depreciation: 0.0012
     throughput_max: 1.5
     outputs:
       compute: {energy: 0.20, chips: 0.25, knowledge_work: 0.08, manual_work: 0.02, machines: 0.02}
   factory:
     build_cost: 100
-    depreciation: 0.0008
+    unit_capacity: 0.5
+    depreciation: 0.00068
     throughput_max: {machines: 1.5}
     outputs:
       clothing: {raw_materials: 0.25, energy: 0.05, manual_work: 0.30, knowledge_work: 0.05, machines: 0.05}
@@ -48,24 +55,28 @@ buildings:
       robot_bodies: {raw_materials: 0.15, chips: 0.20, energy: 0.04, manual_work: 0.15, knowledge_work: 0.15, machines: 0.05}
   medical_centre:
     build_cost: 150
-    depreciation: 0.0008
+    unit_capacity: 0.35
+    depreciation: 0.00068
     outputs:
       health_care: {knowledge_work: 0.35, manual_work: 0.20, energy: 0.03, household_goods: 0.07, electronics: 0.03, compute: 0.02}
   # Not in the original sector list: retail, hospitality, finance, education...
   # Most human jobs are here, so the economy needs it to absorb the workforce.
   service_hub:
     build_cost: 80
-    depreciation: 0.0008
+    unit_capacity: 0.7
+    depreciation: 0.00068
     outputs:
       services: {knowledge_work: 0.30, manual_work: 0.30, energy: 0.03, household_goods: 0.04, compute: 0.03, electronics: 0.02}
   construction_yard:
     build_cost: 60
-    depreciation: 0.0008
+    unit_capacity: 0.4
+    depreciation: 0.00068
     throughput_max: 1.5
     outputs:
       construction_points: {raw_materials: 0.30, machines: 0.10, energy: 0.05, manual_work: 0.30, knowledge_work: 0.05}
   house:
     build_cost: 700
-    depreciation: 0.0004
+    unit_capacity: 0.4
+    depreciation: 0.0003
     outputs:
       housing: {raw_materials: 0.03, energy: 0.02, manual_work: 0.03}

@@ -41,6 +41,7 @@ investment:
   # Latin America ~0.6%, Africa ~0.4%, Middle East & N. Africa ~0.9% (spec researchers)
   rd_gdp_share: [0.034, 0.022, 0.026, 0.0065, 0.006, 0.004, 0.009]
   rd_work_share: 0.7       # share of R&D spending that buys work; the rest buys compute
+  repair_cost_share: 0.30  # cost to repair a derelict building as a share of unit_build_cost (spec buildings)
 
 households:
   savings: {knowledge_workers: 0.08, manual_workers: 0.04, researchers: 0.08}

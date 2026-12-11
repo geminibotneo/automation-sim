@@ -179,7 +179,7 @@ function mixColor(stops, t) {
 }
 
 // ---------------------------------------------------------------- state
-const S = { region: null, tab: 'overview', metric: 'unemployment_rate', time: null, map: null, detail: null, levers: null };
+const S = { region: null, tab: 'overview', metric: 'unemployment_rate', time: null, map: null, detail: null, levers: null, building: null };
 
 async function api(path, body) {
   const r = await fetch(path, body !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -502,35 +502,38 @@ const TABS = {
 
   async pops() { return popsTab(); },
 
-  async industry() {
-    if (!S.region) return await worldTrade() + `<p class="muted">Select a region on the map to see its industries.</p>` + await worldIndustry();
+  async buildings() {
+    if (!S.region) return worldBuildings();
     const d = await getDetail();
-    const maxCap = Math.max(...d.industries.filter(i => i.building !== 'house').map(i => i.capacity));
-    const card = i => {
-      const util = i.utilization || 0;
-      const out = i.outputs;
-      const m = out.length === 1 && out[0].margin != null ? out[0] : null;
-      const mixColors = ['#6fb3ff', '#b98cff', '#5fd08a', '#ffc14d', '#ff7a66'];
-      return `<div class="ind" id="ind-${i.building}">
-        <div class="ih"><span class="icon">${ICONS[i.building]}</span><div><b>${BUILDING_NAMES[i.building]}</b>
-          <small>${out.map(o => pretty(o.good)).join(', ')}</small></div></div>
-        <div class="meter" style="margin-top:6px" title="capacity relative to the region's largest industry"><span style="width:${i.building === 'house' ? 100 : 100 * i.capacity / maxCap}%;background:var(--accent)"></span></div>
-        <div class="rows">
-          <span>Capacity /wk</span><span>${num(i.capacity)}${i.capacity_change_1y != null ? ` <em class="${i.capacity_change_1y >= 0 ? 'up' : 'down'}" style="font-style:normal">${i.capacity_change_1y >= 0 ? '+' : ''}${(100 * i.capacity_change_1y).toFixed(0)}%</em>` : ''}</span>
-          ${i.throughput && i.throughput > 1.005 ? `<span>Throughput</span><span>${i.throughput.toFixed(2)}×</span>` : ''}
-          <span>Utilization</span><span>${pct(util)}</span>
-          <span>Jobs ${Object.keys(i.jobs_m).map(w => workName(w)[0].toUpperCase()).join(' / ')}</span><span>${Object.values(i.jobs_m).map(people).join(' / ')}</span>
-          ${m ? `<span>Margin (normal)</span><span class="${m.margin >= m.normal_margin ? 'up' : 'down'}">${pct(m.margin)} <span class="muted">(${pct(m.normal_margin)})</span></span>` : ''}
-        </div>
-        ${out.length > 1 ? `<div class="mixbar">${out.map((o, k) => `<span title="${pretty(o.good)} ${pct(o.mix)}" style="width:${100 * o.mix}%;background:${mixColors[k % 5]}"></span>`).join('')}</div>
-          <div class="keyrow">${out.map((o, k) => `<span><i style="background:${mixColors[k % 5]}"></i>${pretty(o.good)}</span>`).join('')}</div>` : ''}
-      </div>`;
-    };
+    if (S.building) {
+      const rec = d.industries.find(i => i.building === S.building);
+      if (rec) return buildingDetail(rec, d);
+      S.building = null;
+    }
+    const totOp = d.industries.reduce((a, i) => a + (i.buildings || 0), 0);
+    const totDer = d.industries.reduce((a, i) => a + (i.derelicts || 0), 0);
+    const rows = d.industries.map(i => {
+      const mf = i.maintenance_fill != null ? i.maintenance_fill : 1;
+      const warn = mf < 0.995 ? ` <span class="${mf < 0.85 ? 'down' : ''}" style="${mf >= 0.85 ? 'color:var(--warn)' : ''}" title="Under-maintained (${pct(mf)})">⚠</span>` : '';
+      const uc = i.under_construction || 0;
+      return `<tr class="bldgRow" id="bldg-${i.building}" data-bldg="${i.building}" title="Click for details">
+        <td>${ICONS[i.building]} ${BUILDING_NAMES[i.building]}${warn}</td>
+        <td>${i.buildings}</td>
+        <td class="${uc > 0.005 ? '' : 'muted'}">+${uc.toFixed(1)}</td>
+        <td class="${i.derelicts > 0 ? 'down' : 'muted'}">${i.derelicts}</td>
+        <td class="muted" style="width:14px;text-align:right">›</td>
+      </tr>`;
+    }).join('');
+    return `<p class="summary">${esc(d.name)} operates <b>${totOp}</b> building complexes${totDer > 0 ? ` (<span class="down">${totDer} derelict</span>)` : ''}. Click a building for details.</p>
+      <table class="t"><tr><th>Building</th><th>Active</th><th>Building</th><th>Derelict</th><th></th></tr>${rows}</table>`;
+  },
+
+  async industry() {
+    if (!S.region) return await worldTrade() + `<p class="muted">Select a region on the map to see its trade and capital.</p>` + await worldIndustry();
+    const d = await getDetail();
     const made = d.industries.filter(i => i.output_value > 0).map(i => ({ building: i.building,
       goods: i.outputs.filter(o => o.output_value > 0).map(o => ({ good: o.good, output_value: o.output_value })) }));
-    return `${outputTreemap(made, d.name)}${d.trade ? tradeSection(d.trade) : ''}
-      <h4>Industries</h4><p class="summary">Output capacity is in billions of credits per week at 2026 prices. Jobs are millions of worker-equivalents (humans, agents and robots).</p>
-      <div class="indGrid">${d.industries.map(card).join('')}</div>${capitalHeld(d.automated.capital_held)}`;
+    return `${outputTreemap(made, d.name)}${d.trade ? tradeSection(d.trade) : ''}${capitalHeld(d.automated.capital_held)}`;
   },
 
   async charts() {
@@ -636,7 +639,7 @@ function outputTreemap(made, where) {
       title: `${BUILDING_NAMES[b.building]}: ${pretty(g.good)}, ${num(g.output_value)} bn / week (${pct(g.output_value / total)})`,
       attr: `data-ind="${b.building}"` })) }));
   return `<h4>What ${esc(where)} makes · ${num(total)} bn / week</h4>${boxTreemap(groups)}
-    <p class="muted" style="font-size:12px">Output by value at this week's prices, grouped by industry.${S.region ? ' Click a tile to see its industry below.' : ''}</p>`;
+    <p class="muted" style="font-size:12px">Output by value at this week's prices, grouped by industry.${S.region ? ' Click a tile to inspect its buildings.' : ''}</p>`;
 }
 
 function kindKey() {
@@ -701,6 +704,122 @@ function capitalHeld(list) {
       <span>Idle, switched off</span><span>${people(k.held_m - k.in_use_m)}</span>` : ''}
       <span>Wear</span><span>${pct(k.wear_per_week)} / week</span>
     </div><p class="muted" style="font-size:11px;margin:6px 0 0">${esc(k.note)}</p></div>`).join('')}</div>`;
+}
+
+function buildingDetail(i, d) {
+  const util = i.utilization || 0;
+  const out = i.outputs;
+  const m = out.length === 1 && out[0].margin != null ? out[0] : null;
+  const prog = Math.min(1, Math.max(0, i.under_construction || 0));
+  const rep = Math.min(1, Math.max(0, i.repair_progress || 0));
+  const mf = i.maintenance_fill != null ? i.maintenance_fill : 1;
+  const eff = i.building_efficiency != null ? i.building_efficiency : 1;
+  const mixColors = ['#6fb3ff', '#b98cff', '#5fd08a', '#ffc14d', '#ff7a66'];
+  const capDelta = i.capacity_change_1y != null
+    ? ` <small class="${i.capacity_change_1y >= 0 ? 'up' : 'down'}">${i.capacity_change_1y >= 0 ? '+' : ''}${(100 * i.capacity_change_1y).toFixed(0)}% 1y</small>`
+    : '';
+  const tiles = [
+    tile('Operational', `${i.buildings}`),
+    tile('Utilization', pct(util)),
+    tile('Effective capacity / wk', `${num(i.capacity)}${capDelta}`),
+    tile('Base capacity / building', `${num(i.unit_capacity)}`),
+    tile('Output value / wk', `${num(i.output_value)} bn`),
+    tile('Maintenance', pct(mf)),
+    eff > 1.005 ? tile('Tech efficiency', `${eff.toFixed(2)}×`) : '',
+    i.throughput && i.throughput > 1.005 ? tile('Automation throughput', `${i.throughput.toFixed(2)}×`) : '',
+    tile(`Jobs (${Object.keys(i.jobs_m).map(w => workName(w)[0].toUpperCase()).join(' / ')})`, Object.values(i.jobs_m).map(people).join(' / ')),
+    m ? tile('Margin (normal)', `<span class="${m.margin >= m.normal_margin ? 'up' : 'down'}">${pct(m.margin)}</span> <small>(${pct(m.normal_margin)})</small>`) : '',
+  ].filter(Boolean);
+  const maintWarn = mf < 0.995
+    ? `<div class="bwarn${mf < 0.85 ? ' bad' : ''}">⚠ Under-maintained (${pct(mf)}): buildings accumulate wear and become derelict when maintenance falls short.</div>`
+    : '';
+  const repBar = i.derelicts > 0
+    ? `<div class="bprog"><div class="blab"><span>Derelict complexes: <b class="down">${i.derelicts}</b></span><span>${rep > 0.005 ? `repairing next (${pct(rep)})` : 'unrepaired'}</span></div>
+        <div class="meter" title="repair progress toward restoring a derelict building (30% of build cost)"><span style="width:${100 * rep}%;background:var(--warn)"></span></div></div>`
+    : '';
+  const mixSection = out.length > 1
+    ? `<h4>Output mix</h4>
+      <div class="mixbar">${out.map((o, k) => `<span title="${pretty(o.good)} ${pct(o.mix)}" style="width:${100 * o.mix}%;background:${mixColors[k % 5]}"></span>`).join('')}</div>
+      <div class="keyrow">${out.map((o, k) => `<span><i style="background:${mixColors[k % 5]}"></i>${pretty(o.good)}</span>`).join('')}</div>
+      <table class="t" style="margin-top:8px"><tr><th>Good</th><th>Mix</th><th>Output</th><th>Value</th><th>Margin</th></tr>
+        ${out.map(o => `<tr><td>${pretty(o.good)}</td><td>${pct(o.mix)}</td><td>${num(o.output)}</td><td>${num(o.output_value)}</td>
+          <td class="${o.margin != null && o.normal_margin != null ? (o.margin >= o.normal_margin ? 'up' : 'down') : ''}">${o.margin != null ? `${pct(o.margin)} <span class="muted">(${pct(o.normal_margin)})</span>` : '–'}</td></tr>`).join('')}
+      </table>`
+    : '';
+  return `<div class="bldgDetail">
+    <div class="popHead"><button class="ghost small" data-bldgback>← All buildings</button>
+      <span style="font-size:24px">${ICONS[i.building]}</span>
+      <div><div class="pt">${BUILDING_NAMES[i.building]}</div>
+      <div class="muted">${esc(d.name)} · ${out.map(o => pretty(o.good)).join(', ')}</div></div>
+    </div>
+    <div class="bprog">
+      <div class="blab"><span>Under construction (next complex)</span><span>${pct(prog)}</span></div>
+      <div class="meter" title="construction progress toward the next building"><span style="width:${100 * prog}%;background:var(--accent)"></span></div>
+    </div>
+    ${repBar}${maintWarn}
+    <div class="tiles">${tiles.join('')}</div>
+    ${mixSection}
+  </div>`;
+}
+
+function worldBuildingDetail(b) {
+  const rows = S.map.regions;
+  const tot = rows.reduce((a, r) => a + (r.buildings ? r.buildings[b] : 0), 0);
+  const uc = rows.reduce((a, r) => a + (r.under_construction ? r.under_construction[b] : 0), 0);
+  const der = rows.reduce((a, r) => a + (r.derelicts ? r.derelicts[b] : 0), 0);
+  const cap = rows.reduce((a, r) => a + (r.capacity ? r.capacity[b] : 0), 0);
+  const tiles = [
+    tile('Operational', `${tot}`),
+    tile('Under construction', `+${uc.toFixed(1)}`),
+    tile('Derelict', der > 0 ? `<span class="down">${der}</span>` : '0'),
+    tile('Effective capacity / wk', num(cap)),
+  ];
+  const regRows = rows.map(r => {
+    const rOp = r.buildings ? r.buildings[b] : 0;
+    const rUc = r.under_construction ? r.under_construction[b] : 0;
+    const rDer = r.derelicts ? r.derelicts[b] : 0;
+    const rCap = r.capacity ? r.capacity[b] : 0;
+    return `<tr class="bldgRow" data-sel="${r.region}" title="Inspect ${esc(r.name)}">
+      <td>${esc(r.name.replace(' & North Africa', ''))}</td>
+      <td>${rOp}</td>
+      <td class="${rUc > 0.005 ? '' : 'muted'}">+${rUc.toFixed(1)}</td>
+      <td class="${rDer > 0 ? 'down' : 'muted'}">${rDer}</td>
+      <td>${num(rCap)}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="bldgDetail">
+    <div class="popHead"><button class="ghost small" data-bldgback>← All buildings</button>
+      <span style="font-size:24px">${ICONS[b]}</span>
+      <div><div class="pt">${BUILDING_NAMES[b]}</div>
+      <div class="muted">World · click a region for local details</div></div>
+    </div>
+    <div class="tiles">${tiles.join('')}</div>
+    <h4>By region</h4>
+    <table class="t"><tr><th>Region</th><th>Active</th><th>Building</th><th>Derelict</th><th>Capacity / wk</th></tr>${regRows}</table>
+  </div>`;
+}
+
+function worldBuildings() {
+  const rows = S.map.regions;
+  const bs = Object.keys(rows[0].buildings || rows[0].capacity);
+  if (S.building && bs.includes(S.building)) return worldBuildingDetail(S.building);
+  S.building = null;
+  const totAll = bs.reduce((a, b) => a + rows.reduce((s, r) => s + (r.buildings ? r.buildings[b] : 0), 0), 0);
+  const totDer = bs.reduce((a, b) => a + rows.reduce((s, r) => s + (r.derelicts ? r.derelicts[b] : 0), 0), 0);
+  const tableRows = bs.map(b => {
+    const tot = rows.reduce((a, r) => a + (r.buildings ? r.buildings[b] : 0), 0);
+    const uc = rows.reduce((a, r) => a + (r.under_construction ? r.under_construction[b] : 0), 0);
+    const der = rows.reduce((a, r) => a + (r.derelicts ? r.derelicts[b] : 0), 0);
+    return `<tr class="bldgRow" data-bldg="${b}" title="Click for details">
+      <td>${ICONS[b]} ${BUILDING_NAMES[b]}</td>
+      <td>${tot}</td>
+      <td class="${uc > 0.05 ? '' : 'muted'}">+${uc.toFixed(1)}</td>
+      <td class="${der > 0 ? 'down' : 'muted'}">${der}</td>
+      <td class="muted" style="width:14px;text-align:right">›</td>
+    </tr>`;
+  }).join('');
+  return `<p class="summary">World total: <b>${totAll}</b> operational building complexes${totDer > 0 ? ` (<span class="down">${totDer} derelict</span>)` : ''}. Click a building for details.</p>
+    <table class="t"><tr><th>Building</th><th>Active</th><th>Building</th><th>Derelict</th><th></th></tr>${tableRows}</table>`;
 }
 
 async function worldIndustry() {
@@ -821,11 +940,13 @@ $('#tabBody').addEventListener('click', e => {
   const pp = e.target.closest('[data-pop]');
   if (pp) { S.pop = pp.dataset.pop; refreshTab(true); return; }
   if (e.target.closest('[data-popback]')) { S.pop = null; refreshTab(true); return; }
-  const ind = e.target.closest('[data-ind]');       // output treemap tile -> its industry card (spec industry-and-trade-view)
-  const card = ind && document.getElementById('ind-' + ind.dataset.ind);
-  if (card) {
-    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 1200);
+  const bl = e.target.closest('[data-bldg]');
+  if (bl) { S.building = bl.dataset.bldg; refreshTab(true); return; }
+  if (e.target.closest('[data-bldgback]')) { S.building = null; refreshTab(true); return; }
+  const ind = e.target.closest('[data-ind]');       // output treemap tile -> its building detail
+  if (ind) {
+    S.building = ind.dataset.ind;
+    setTab('buildings');
     return;
   }
   const a = e.target.closest('[data-sel]');

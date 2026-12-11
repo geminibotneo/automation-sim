@@ -515,8 +515,23 @@ metrics:
     world: total / total
   capacity.*:
     group: Technology and capital
-    description: Output capacity of the building type in the region.
+    description: Effective output capacity of the building type in the region (operational buildings × unit capacity × building efficiency).
     unit: bn units / week
+    world: sum
+  buildings.*:
+    group: Technology and capital
+    description: Operational building complexes of this type in the region (spec buildings).
+    unit: buildings
+    world: sum
+  buildings_derelict.*:
+    group: Technology and capital
+    description: Derelict building complexes of this type in the region, fallen into disrepair from missed maintenance (produce nothing, repairable at 30% of build cost).
+    unit: buildings
+    world: sum
+  buildings_progress.*:
+    group: Technology and capital
+    description: Fractional construction progress toward the next building complex of this type.
+    unit: buildings
     world: sum
   rd_spending:
     group: Technology and capital

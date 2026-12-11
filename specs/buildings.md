@@ -1,6 +1,6 @@
 # Discrete buildings
 
-**Status:** approved
+**Status:** live
 **Date:** 2026-12-11
 
 ## Why
@@ -32,7 +32,7 @@ Today each region's buildings are a single continuous capacity float that grows 
    - Calibration computes each region's target 2026 base capacity `cap0` as before, then converts to building units `raw = cap0 / unit_capacity`.
    - `buildings = floor(raw)` and `build_progress = raw − buildings` (so the fractional remainder starts as a building partway through construction). `derelicts`, `wear`, `repair_progress`, and `derelict_decay` start at `0`.
 4. **Maintenance, repair, construction, and decay (tick Phase 4 & Phase 9).**
-   - **Maintenance first:** Each operational building requires `unit_build_cost × depreciation` construction points per week to stay maintained. In Phase 4 (investment), owners reserve construction spending for maintenance before allocating the remainder across building types and robots by ROI (if non-R&D investment cannot cover full maintenance, maintenance spending is scaled proportionally across types). In Phase 9, delivered construction points (`cp_got`) cover maintenance first.
+   - **Maintenance first:** Each operational building requires `unit_build_cost × depreciation` construction points per week to stay maintained. In Phase 4 (investment), non-R&D investment is split between construction and robots by ROI and capital weight (using `buildings × unit_build_cost` as existing building capital); within construction spending, owners reserve spending for maintenance before allocating the remainder across building types by ROI (if construction investment cannot cover full maintenance, maintenance spending is scaled proportionally across types). In Phase 9, delivered construction points (`cp_got`) cover maintenance first.
    - **Disrepair (derelicts):** Any maintenance shortfall for type `b` adds `shortfall_cp / unit_build_cost` to `wear`. Whenever `wear ≥ 1`, `n = min(buildings, floor(wear))` buildings move from `buildings` to `derelicts` and `wear -= n`. (When `buildings == 0`, `wear = 0`.)
    - **New investment & repair priority:** Remaining investment is allocated across building types by ROI and capital weight (using `buildings × unit_build_cost` as existing capital, just as before). When construction points arrive for type `b`:
      - If `derelicts > 0`, points go to **repair first** at `repair_cost_share = 0.30` of `unit_build_cost`. Each whole unit of `repair_progress` restores one building from `derelicts` to `buildings`. Once all derelicts of type `b` are restored, any leftover points flow into `build_progress`.
@@ -43,7 +43,7 @@ Today each region's buildings are a single continuous capacity float that grows 
 ### Data / parameters
 - `data/buildings.yaml`: `unit_capacity` per building type (tuned for ~50–200 operational buildings per type in major regions in 2026).
 - `data/params.yaml` (under `investment` or `buildings`): `repair_cost_share: 0.30`.
-- `data/tech.yaml`: `production_capacity_exp` (modest positive exponent, e.g. `0.20`–`0.25`, tuned on baseline run).
+- `data/tech.yaml`: `production_capacity_exp: 0.09` (modest positive exponent tuned on the baseline 2026–2050 run).
 
 ### Indicators / API / dashboard
 - **Indicators (`data/metrics.yaml`):**
@@ -74,5 +74,4 @@ Today each region's buildings are a single continuous capacity float that grows 
 - **Baseline stability:** default 2026–2050 run remains well-calibrated with no new run-report check failures; all local-good sectors start with at least 1 operational building in every region.
 
 ## Open questions
-- Exact `unit_capacity` per building type and `production_capacity_exp` value to be tuned against the 2026 calibration and baseline 2050 run during implementation.
 - Future follow-up: sub-regional placement (countries/states/cities) and building-level events/modifiers once regions are subdivided.
