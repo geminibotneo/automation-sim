@@ -6,7 +6,6 @@ import pytest
 from pytest_bdd import given, scenarios, then, when
 
 from server import views
-from sim.saves import from_dict, to_dict
 
 scenarios("features/investment.feature")
 
@@ -156,31 +155,6 @@ def unspent(ctx):
     assert replace > 0
     assert abs(w.latest("money_check")) < w.money0 * 1e-9
     np.testing.assert_allclose(w.history["invest_use.unspent"][-1][:-1], p["unspent"])
-
-
-@then("saving and reloading preserves the investment state and produces identical next-week history")
-def save_roundtrip(cfg, ctx):
-    w = ctx["world"]
-    loaded = from_dict(to_dict(w), cfg)
-    for k in ("need_s", "trend_s", "normal_use", "rob_next", "rob_target", "alloc_s"):
-        np.testing.assert_array_equal(getattr(loaded, k), getattr(w, k))
-    w.step()
-    loaded.step()
-    for name in w.history:
-        np.testing.assert_array_equal(loaded.history[name][-1], w.history[name][-1])
-
-
-@then("a save without investment state loads and steps with money conserved")
-def legacy(cfg, ctx):
-    saved = to_dict(ctx["world"])
-    for k in ("need_s", "trend_s", "normal_use", "rob_next", "rob_target", "alloc_s"):
-        del saved["state"][k]
-    old = from_dict(saved, cfg)
-    assert old.inv_plan is None and old.need_s is None
-    old.step()
-    assert old.inv_plan is not None
-    assert abs(old.latest("money_check")) < old.money0 * 1e-9
-    assert np.isfinite(old.latest("gdp"))
 
 
 @then("the region view lists warehouses first, then every option in order of return, with wanted and funded spending")

@@ -4,10 +4,7 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from sim import LeverChange, World
-from sim.saves import from_dict, to_dict
-from sim.world import retraining
 
-from old_saves import without_researchers
 
 scenarios("features/researchers.feature")
 
@@ -37,41 +34,6 @@ def baseline_sim(baseline, ctx):
     ctx["baseline"] = baseline
 
 
-@given(parsers.parse('{count:g} jobless "{work}" workers'))
-def jobless_workers(cfg, ctx, count, work):
-    jobless = np.zeros((1, cfg.NW))
-    jobless[0, cfg.works.index(work)] = count
-    ctx["jobless"] = jobless
-
-
-@given(parsers.parse("a world simulated for {weeks:d} weeks and downgraded to a pre-researchers save"))
-def downgraded_pre_researchers_save(cfg, make_world, ctx, weeks):
-    a = make_world()
-    for _ in range(weeks):
-        a.step()
-    ctx["original"] = a
-    ctx["save"] = without_researchers(to_dict(a), cfg)
-
-
-@given(parsers.parse(
-    "a world simulated for {weeks:d} week and downgraded to an older save without household or researcher fields"
-))
-def downgraded_older_save(cfg, make_world, ctx, weeks):
-    a = make_world()
-    for _ in range(weeks):
-        a.step()
-    d = without_researchers(to_dict(a), cfg)
-    for field in LEGACY_FIELDS:
-        del d["state"][field]
-    ctx["original"] = a
-    ctx["save"] = d
-
-
-@given(parsers.parse('the save has global "{pop}" income tax set to {rate:g}'))
-def save_income_tax(ctx, pop, rate):
-    ctx["save"]["levers"]["global"]["income_tax"][pop] = rate
-
-
 @when(parsers.re(
     r'"(?P<region>[^"]+)" sets lever "(?P<lever>[^"]+)" to (?P<value>\d+(?:\.\d+)?) '
     r'and both funded and unfunded worlds run for (?P<years>\d+) years?'
@@ -83,30 +45,6 @@ def run_funded_vs_unfunded(baseline, ctx, region, lever, value, years):
         funded.step()
     ctx["funded"] = funded
     ctx["baseline"] = baseline
-
-
-@when(parsers.parse('"{dst}" pays {extra:g}% more than its 2026 premium over "{src}"'))
-def research_pays_more(cfg, ctx, dst, extra, src):
-    premium = np.full((1, cfg.NW), 100.0)
-    premium[0, cfg.works.index(dst)] = 300.0
-    income = premium.copy()
-    income[0, cfg.works.index(dst)] *= 1 + extra / 100
-    ctx["gap"] = extra / 100
-    ctx["retraining"] = retraining(ctx["jobless"], income, cfg.retrain_in, premium=premium)
-
-
-@when("the save is loaded")
-def load_save(cfg, ctx):
-    loaded = from_dict(ctx["save"], cfg)
-    ctx["loaded"] = loaded
-    ctx["loaded_N"] = loaded.N.copy()
-    ctx["loaded_preg_shape"] = loaded.preg.shape
-
-
-@when(parsers.re(r"the loaded world runs for (?P<weeks>\d+) weeks?"))
-def run_loaded_weeks(ctx, weeks):
-    for _ in range(int(weeks)):
-        ctx["loaded"].step()
 
 
 @then("researchers make up each region's calibrated share of non-owner workers")
@@ -223,63 +161,8 @@ def worldwide_researchers_shrink(ctx):
     assert workers[-1] < workers[0], (workers[0], workers[-1])
 
 
-@then(parsers.parse('{expected:g} workers retrain from "{src}" into "{dst}"'))
-def exact_retraining_count(cfg, ctx, expected, src, dst):
-    js, jd = cfg.works.index(src), cfg.works.index(dst)
-    assert ctx["retraining"][0, js, jd] == expected
-
-
-@then("research has the slowest retraining entry rate of all worker pops")
-def research_slowest_retraining(cfg):
-    jr = cfg.works.index("research_work")
-    other_rates = [r for i, r in enumerate(cfg.retrain_in) if i != jr]
-    assert cfg.retrain_in[jr] > 0
-    assert cfg.retrain_in[jr] < min(other_rates), (cfg.retrain_in[jr], other_rates)
-
-
-@then(parsers.parse(
-    'fewer than {limit:g} workers retrain from "{src}" into "{dst}" in a week at the research retraining rate'
-))
-def retraining_slow_and_bounded(cfg, ctx, limit, src, dst):
-    js, jd = cfg.works.index(src), cfg.works.index(dst)
-    moved = ctx["retraining"][0, js, jd]
-    assert 0 < moved < limit
-    assert np.isclose(moved, cfg.retrain_in[jd] * min(ctx["gap"], 1) * ctx["jobless"][0, js])
-
-
-@then("loading preserves total regional population and carves researchers out at their calibrated share")
-def load_preserves_population_and_carves_researchers(cfg, ctx):
-    a = ctx["original"]
-    loaded_N = ctx["loaded_N"]
-    res = cfg.NP - 1
-    assert loaded_N.shape == a.N.shape and ctx["loaded_preg_shape"] == a.preg.shape
-    assert np.allclose(loaded_N.sum(1), a.N.sum(1))
-    # 8%: researchers drift a little during the settle-in (Africa's 0.2 million by about 6%)
-    assert np.allclose(loaded_N[:, res] / loaded_N[:, 1:].sum(1), cfg.worker_share[:, -1], rtol=0.08)
-
-
-@then(
-    "unemployment stays finite, research wage history has an entry for every simulated week, "
-    "and money is conserved on every tick"
-)
-def loaded_world_invariants(ctx):
-    b = ctx["loaded"]
-    assert np.isfinite(b.series("unemployment_rate")).all()
-    assert len(b.history["wage.research_work"]) == len(b.history["gdp"])
-    assert np.abs(b.series("money_check")).max() < 1e-9 * b.money0
-
-
 @then("age cohorts sum to each pop's population")
 def age_cohorts_sum_to_population(ctx):
     b = ctx["loaded"]
     assert np.allclose(b.age.sum(2), b.N)
 
-
-@then(parsers.parse('global "{pop}" income tax remains {rate:g}'))
-def global_income_tax_remains(ctx, pop, rate):
-    assert ctx["loaded"].levers.global_values["income_tax"][pop] == rate
-
-
-@then(parsers.parse('global "{pop}" income tax uses the configured default'))
-def global_income_tax_default(cfg, ctx, pop):
-    assert ctx["loaded"].levers.global_values["income_tax"][pop] == cfg.lever_defs["income_tax"]["default"][pop]

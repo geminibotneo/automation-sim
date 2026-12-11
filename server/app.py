@@ -212,33 +212,8 @@ async def time_action(body: TimeAction):
 
 
 # ------------------------------------------------------------------ sessions
-class SaveName(BaseModel):
-    name: str
-
-
 class NewGame(BaseModel):
     seed: int = 1
-
-
-@app.get("/api/saves")
-async def list_saves():
-    return game.list_saves()
-
-
-@app.post("/api/save")
-async def save(body: SaveName):
-    try:
-        return await game.save(body.name)
-    except GameError as e:
-        _err(e)
-
-
-@app.post("/api/load")
-async def load(body: SaveName):
-    try:
-        return await game.load(body.name)
-    except GameError as e:
-        _err(e)
 
 
 @app.post("/api/new")
@@ -272,7 +247,7 @@ def _schedule_restart(argv: list[str]):
 
 @app.post("/api/restart")
 async def restart():
-    """Restarts the server process with the code now on disk. The game in memory is lost unless saved."""
+    """Restarts the server process with the code now on disk. The game in memory is lost."""
     argv = _restart_argv()
     if argv is None:
         raise HTTPException(409, "this server wasn't started by uvicorn, so it can't restart itself")
@@ -307,13 +282,21 @@ app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
 
 
 # ------------------------------------------------------------------ wiki
+class _RevalidatingStaticFiles(StaticFiles):
+    """Force browsers to revalidate wiki pages via ETag so rebuilds show up immediately."""
+    async def get_response(self, path: str, scope):
+        resp = await super().get_response(path, scope)
+        resp.headers.setdefault("Cache-Control", "no-cache")
+        return resp
+
+
 @app.get("/wiki", include_in_schema=False)
 async def wiki_root():
     return RedirectResponse("/wiki/")
 
 
 if (WIKI_DIR / "index.html").exists():
-    app.mount("/wiki", StaticFiles(directory=WIKI_DIR, html=True), name="wiki")
+    app.mount("/wiki", _RevalidatingStaticFiles(directory=WIKI_DIR, html=True), name="wiki")
 else:
     @app.get("/wiki/", include_in_schema=False)
     async def wiki_missing():

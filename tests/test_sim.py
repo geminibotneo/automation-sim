@@ -6,10 +6,8 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from server.views import overview, pops, region_detail, regions_summary, trade
-from sim import Config, LeverChange, LeverError, World, saves
-from sim.report import build as build_report
+from sim import Config, LeverChange, LeverError, World
 from sim.run import run
-from sim.saves import from_dict, load, save, to_dict
 from sim.world import _roles_with_idle, _share_below, _spent_up_to
 
 scenarios("features/sim.feature")
@@ -18,14 +16,6 @@ scenarios("features/sim.feature")
 @pytest.fixture
 def ctx():
     return {}
-
-
-@pytest.fixture(scope="module")
-def world_10w(_warm_world):
-    w = copy.deepcopy(_warm_world, {id(_warm_world.cfg): _warm_world.cfg})
-    for _ in range(10):
-        w.step()
-    return w, to_dict(w)
 
 
 def _clone_world_no_history(w: World) -> World:
@@ -80,20 +70,6 @@ def given_zero_rd_world(cfg, make_world, ctx, region, level):
     ctx["frontier_level"] = level
 
 
-@given(parsers.parse("a world simulated for {weeks:d} weeks and downgraded to remove prior agent deployment"))
-def given_legacy_no_dep_prev(cfg, world_10w, ctx, weeks):
-    assert weeks == 10
-    _, base_save = world_10w
-    d = copy.deepcopy(base_save)
-    del d["state"]["dep_prev"]
-    output = d["history"]["agent_output_per_week"][0]
-    regional = output[:cfg.R]
-    deployed = d["history"]["agents_deployed"][0][:cfg.R]
-    output[cfg.R:] = [0.0] * cfg.R
-    ctx["save"] = d
-    ctx["expected_agent_output_0"] = regional + [np.average(regional, weights=deployed)]
-
-
 @given("lognormal household budget test cases")
 def given_lognormal_cases(ctx):
     ctx["cases"] = ((100.0, 80.0, 0.4), (50.0, 120.0, 0.6), (200.0, 60.0, 1.0))
@@ -103,16 +79,6 @@ def given_lognormal_cases(ctx):
 def given_working_agents_and_prev(ctx):
     ctx["working"] = np.array([[60.0, 30.0]])
     ctx["prev"] = np.array([[80.0, 30.0]])
-
-
-@given(parsers.parse("a world simulated for {weeks:d} weeks and downgraded to remove household spread fields"))
-def given_legacy_no_households(world_10w, ctx, weeks):
-    assert weeks == 10
-    a, base_save = world_10w
-    d = copy.deepcopy(base_save)
-    del d["state"]["spread"], d["state"]["inc_pp_s"]
-    ctx["original"] = a
-    ctx["save"] = d
 
 
 @given("a configuration with hardship mortality, famine effects, and health care effects disabled")
@@ -132,46 +98,6 @@ def given_demo_world(baseline, ctx):
     ctx["demo_world"] = _clone_world_no_history(baseline)
 
 
-@given(parsers.parse("a world simulated for {weeks:d} weeks and downgraded to remove demographic age fields"))
-def given_legacy_no_people(world_10w, ctx, weeks):
-    assert weeks == 10
-    _, base_save = world_10w
-    d = copy.deepcopy(base_save)
-    for k in ("age", "lfp", "part", "demo", "pop_peak"):
-        del d["state"][k]
-    for k in [
-        k for k in d["history"]
-        if k in (
-            "population", "children", "working_age", "retired", "dependency_ratio",
-            "population_vs_peak", "births", "deaths", "deaths_from_hardship", "life_expectancy",
-        )
-    ]:
-        del d["history"][k]
-    ctx["save"] = d
-
-
-@given("a new world saved to disk")
-def given_saved_world_on_disk(make_world, tmp_path, ctx):
-    w = make_world()
-    path = save(w, tmp_path / "game.json.gz")
-    ctx["world"] = w
-    ctx["save_path"] = path
-    ctx["save_dir"] = tmp_path
-    ctx["previous_bytes"] = path.read_bytes()
-
-
-@given(parsers.parse("a world simulated for {weeks:d} weeks and downgraded to remove hardship deaths total history"))
-def given_legacy_no_deaths_total(make_world, ctx, weeks):
-    a = make_world()
-    for _ in range(weeks):
-        a.step()
-    d = to_dict(a)
-    for k in ("hardship_deaths_total", "hardship_deaths_share"):
-        del d["history"][k]
-    ctx["original"] = a
-    ctx["save"] = d
-
-
 @given("a baseline transfer world and a price-shocked transfer world with 50% higher prices and 50% lower wages")
 def given_transfer_worlds(cfg, make_world, ctx):
     base = make_world()
@@ -185,16 +111,6 @@ def given_transfer_worlds(cfg, make_world, ctx):
     shocked.avg_wage *= 0.5
     ctx["base"] = base
     ctx["shocked"] = shocked
-
-
-@given(parsers.parse("a world simulated for {weeks:d} weeks and downgraded to remove CPI and public-spending baselines"))
-def given_legacy_no_real_terms(world_10w, ctx, weeks):
-    assert weeks == 10
-    a, base_save = world_10w
-    d = copy.deepcopy(base_save)
-    del d["state"]["cpi0"], d["state"]["pub_pp0"]
-    ctx["original"] = a
-    ctx["save"] = d
 
 
 # ---------------------------------------------------------------- Whens
@@ -222,19 +138,6 @@ def when_ubi_runs_against_baseline(baseline, ctx, weeks):
     ctx["machines_fill"] = machines_fill
     ctx["public_ratio"] = public
     ctx["unemp_gap"] = gap
-
-
-@when(parsers.parse("the world runs for {weeks:d} weeks, is saved and reloaded, and both run for {more:d} more weeks"))
-def when_save_load_dict_roundtrip(cfg, ctx, weeks, more):
-    a = ctx["world"]
-    for _ in range(weeks):
-        a.step()
-    b = from_dict(to_dict(a), cfg)
-    for _ in range(more):
-        a.step([])
-        b.step([])
-    ctx["world_a"] = a
-    ctx["world_b"] = b
 
 
 @when(parsers.parse('global "{lever}" for "{key}" is set to {gval:g} and "{region}" overrides it to {rval:g}'))
@@ -282,17 +185,6 @@ def when_world_runs_weeks(ctx, weeks):
         ctx["world"].step()
 
 
-@when(parsers.parse("the legacy save is loaded and run for {weeks:d} weeks"))
-def when_legacy_save_loaded_and_run(cfg, ctx, weeks):
-    b = from_dict(ctx["save"], cfg)
-    ctx["loaded"] = b
-    ctx["dep_prev_initial"] = getattr(b, "dep_prev", None)
-    ctx["loaded_age_sum"] = b.age.sum(2).copy()
-    ctx["loaded_N"] = b.N.copy()
-    for _ in range(weeks):
-        b.step()
-
-
 @when(parsers.parse('pop records are fetched for "{region}"'))
 def when_fetch_pops(ctx, region):
     ctx["pop_records"] = pops(ctx["baseline"], region)
@@ -327,40 +219,6 @@ def when_eval_health_demo(ctx):
     zero = np.zeros((R, NP, 2))
     ctx["same_health"] = _clone_world_no_history(w)._demography(zero, zero, np.ones(R))
     ctx["more_health"] = _clone_world_no_history(w)._demography(zero, zero, np.full(R, 2.0))
-
-
-@when("a subsequent save fails mid-write")
-def when_save_fails_mid_write(monkeypatch, ctx):
-    w = ctx["world"]
-    w.step()
-
-    def fail_mid_write(data, stream):
-        stream.write("{")
-        raise OSError("write failed")
-
-    monkeypatch.setattr(saves.json, "dump", fail_mid_write)
-    with pytest.raises(OSError, match="write failed"):
-        save(w, ctx["save_path"])
-
-
-@when(parsers.parse("the world runs for {weeks:d} weeks, is saved to a file and reloaded, and both step once"))
-def when_file_roundtrip(cfg, tmp_path, ctx, weeks):
-    a = ctx["world"]
-    for _ in range(weeks):
-        a.step()
-    b = load(save(a, tmp_path / "game.json.gz"), cfg)
-    a.step([])
-    b.step([])
-    ctx["world_a"] = a
-    ctx["world_b"] = b
-
-
-@when("the legacy save is loaded and both worlds step once")
-def when_legacy_and_orig_step(cfg, ctx):
-    b = from_dict(ctx["save"], cfg)
-    ctx["original"].step()
-    b.step()
-    ctx["loaded"] = b
 
 
 @when(parsers.parse('"{region}" sets lever "{lever}" to {value:g}, non-labor prices double, and the world steps once'))
@@ -419,6 +277,19 @@ def then_valid_state_bounds(ctx):
     assert np.allclose(w.N.sum(1), np.array(w.history["population"][-1][:w.cfg.R]), rtol=1e-9)
 
 
+@then("building and derelict counts stay whole and nonnegative every week, and building state stays within its bounds")
+def then_building_bounds(ctx):
+    w = ctx["baseline"]
+    for b in w.cfg.buildings:
+        for name in (f"buildings.{b}", f"buildings_derelict.{b}"):
+            counts = np.array(w.history[name])
+            assert (counts >= 0).all() and (counts == np.round(counts)).all(), name
+    assert np.issubdtype(w.buildings.dtype, np.integer) and np.issubdtype(w.derelicts.dtype, np.integer)
+    assert (w.wear >= 0).all() and (w.wear < 1).all()
+    assert (w.derelict_decay >= 0).all() and (w.derelict_decay < 1).all()
+    assert (w.build_progress >= 0).all() and (w.repair_progress >= 0).all()
+
+
 @then(parsers.parse("initial world unemployment rate is between {lo:g}% and {hi:g}%"))
 def then_initial_unemp_range(ctx, lo, hi):
     un0 = ctx["baseline"].history["unemployment_rate"][0][-1]
@@ -446,7 +317,6 @@ def then_peak_agents_growth(ctx, mult):
 
 
 @then("every indicator history matches identically between both worlds")
-@then("every indicator history matches identically between original and reloaded worlds")
 def then_histories_identical(ctx):
     a, b = ctx["world_a"], ctx["world_b"]
     for k in a.history:
@@ -574,12 +444,13 @@ def then_no_hidden_labor_shortage(ctx, pct, max_weeks):
             assert longest <= max_weeks, f"{r} {kind}: {longest} weeks below {pct}% planned work"
 
 
-@then("every region starts at its calibrated research investment share with a 40/30/30 agent, robot, and production split")
+@then("every region starts at its calibrated research investment share with the configured agent, robot, and production split")
 def then_research_starts_as_today(ctx):
     w = ctx["baseline"]
+    split = {k: t["rd_share"] for k, t in w.cfg.tech["tracks"].items()}
     for i, r in enumerate(w.cfg.regions):
         assert abs(w.series("research_share", r)[0] - w.rd_share0[i]) < 0.002, r
-        for k, share in (("agent", 0.4), ("robot", 0.3), ("production", 0.3)):
+        for k, share in split.items():
             assert abs(w.series(f"research_split.{k}", r)[0] - share) < 0.01, (r, k)
 
 
@@ -590,11 +461,11 @@ def then_frontier_capability_pace(ctx, pct, start, end):
     assert cap.max() > pct / 100.0 and start <= year <= end, year
 
 
-@then(parsers.parse('"{region}" closes roughly 20% of its agent tech gap to the frontier'))
+@then(parsers.parse('"{region}" closes the configured yearly spillover share of its agent tech gap to the frontier'))
 def then_spillover_closes_gap(ctx, region):
     c2 = ctx["c2"]
     gap = ctx["frontier_level"] - ctx["world"].T["agent"][c2.ri[region]]
-    expected = 0.8 * (ctx["frontier_level"] - 1.0)
+    expected = (1 - c2.tech["spillover_per_year"]) * (ctx["frontier_level"] - 1.0)
     assert abs(gap - expected) < 0.02 * (ctx["frontier_level"] - 1.0), (gap, expected)
 
 
@@ -621,14 +492,6 @@ def then_world_agent_output_bounded(ctx):
     h = np.array(ctx["baseline"].history["agent_output_per_week"])
     regions, world = h[:, :-1], h[:, -1]
     assert (world >= regions.min(1) - 1e-9).all() and (world <= regions.max(1) + 1e-9).all()
-
-
-@then("world agent output is recomputed as the deployment-weighted regional average and prior deployment initializes on stepping")
-def then_legacy_dep_prev_migrated(ctx):
-    b = ctx["loaded"]
-    assert np.allclose(b.history["agent_output_per_week"][0], ctx["expected_agent_output_0"])
-    assert ctx["dep_prev_initial"] is None
-    assert b.dep_prev is not None
 
 
 @then(
@@ -752,13 +615,6 @@ def then_idle_robots_cost_nothing(ctx):
     assert q_up[:, c.gi["machines"]] == pytest.approx(lab["robots_dep"] * w.mr * 1e-3, rel=1e-9)
 
 
-@then(parsers.parse('household spread is restored and "{region}" going-without share stays between 0 and 1'))
-def then_legacy_households_restored(ctx, region):
-    b = ctx["loaded"]
-    assert np.allclose(b.spread, ctx["original"].spread)
-    assert 0 <= b.series("going_without", region)[-1] <= 1
-
-
 @then("week 0 regional births and deaths match calibrated rates within 5% and life expectancy matches within 0.5 years")
 def then_2026_demo_matches(cfg, ctx):
     b = ctx["baseline"]
@@ -824,22 +680,6 @@ def then_population_flow_exact(ctx):
     assert np.allclose(np.diff(pop), flow[1:], rtol=1e-9, atol=1e-6)
 
 
-@then("age cohorts sum to each pop's population, population stays positive, and a run report builds cleanly")
-def then_legacy_people_loaded(ctx):
-    b = ctx["loaded"]
-    assert np.allclose(ctx["loaded_age_sum"], ctx["loaded_N"])
-    assert np.allclose(b.age.sum(2), b.N)
-    assert b.series("population")[-1] > 0
-    rep = build_report(b)
-    assert rep["about"]["weeks_played"] > 0
-
-
-@then("the previous save file contents remain unchanged and no extra files remain in the directory")
-def then_failed_save_preserves_file(ctx):
-    assert ctx["save_path"].read_bytes() == ctx["previous_bytes"]
-    assert list(ctx["save_dir"].iterdir()) == [ctx["save_path"]]
-
-
 @then("every global traded good has zero regional net exports sum on every week")
 def then_global_goods_net_zero(cfg, ctx):
     b = ctx["baseline"]
@@ -898,22 +738,21 @@ def then_hardship_deaths_integral(ctx):
     assert np.allclose(total, np.cumsum(rate, 0) * wk, rtol=1e-9, atol=1e-9)
 
 
-@then(
-    "hardship deaths share equals cumulative deaths over 2026 population and the global hardship deaths event fires"
-)
-def then_hardship_deaths_share_and_event(ctx):
+@then("hardship deaths share equals cumulative deaths over 2026 population")
+def then_hardship_deaths_share(ctx):
     w = ctx["baseline"]
     total = np.array(w.history["hardship_deaths_total"])
     pop0 = np.array(w.history["population"][0])
     assert np.allclose(np.array(w.history["hardship_deaths_share"][-1]), total[-1] / pop0)
+
+
+@then(parsers.parse(
+    "hardship deaths since 2026 total between {lo:g} and {hi:g} million and the global hardship deaths event fires"
+))
+def then_hardship_deaths_range_and_event(ctx, lo, hi):
+    w = ctx["baseline"]
+    assert lo < w.history["hardship_deaths_total"][-1][-1] < hi
     assert any(e["id"] == "hardship_deaths" and e["region"] is None for e in w.events)
-
-
-@then("the reconstructed hardship deaths total matches the original world and week 0 is NaN")
-def then_legacy_deaths_total_matches(ctx):
-    a, b = ctx["original"], ctx["loaded"]
-    assert np.allclose(b.history["hardship_deaths_total"][-1], a.history["hardship_deaths_total"][-1])
-    assert np.isnan(b.history["hardship_deaths_total"][0][0])
 
 
 @then("the overview includes hardship deaths total above 100 million and mentions hardship deaths in its summary")
@@ -959,10 +798,3 @@ def then_hardship_ordering_under_shortage(ctx):
     assert (ctx["without"] >= ctx["severe"] - 1e-12).all()
     assert ctx["severe"].mean() > 0.5
 
-
-@then("CPI baseline is restored accurately, public-spending baseline is positive, and CPI stays finite")
-def then_legacy_real_terms_loaded(ctx):
-    b = ctx["loaded"]
-    assert np.allclose(b.cpi0, ctx["original"].cpi0, rtol=1e-6)
-    assert b.pub_pp0.sum() > 0
-    assert np.isfinite(b.latest("cpi"))

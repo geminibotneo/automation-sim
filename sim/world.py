@@ -209,7 +209,7 @@ class World:
         self.inc_pp_s = np.zeros((R, NP, 2))
         self.spread = np.full(R, 0.4)
         self.rd_budget0 = None          # owners' research budget in 2026
-        self.rd_share0 = np.full(R, c.params["investment"]["rd_share"])   # owners' 2026 research share of investment (set by calibration)
+        self.rd_share0 = np.zeros(R)          # owners' 2026 research share of investment (set by calibration)
         self.rd_units0 = None           # each region's 2026 research units (spec researchers)
         self.rd_res_share = np.ones(R)  # share of research's work spending that buys research work (set by calibration)
         self.mrel0 = None
@@ -228,7 +228,7 @@ class World:
         self.rob_unhoused = np.zeros(R)  # robots without commercial storage last week (spec gig-labor-market)
         self.fric_share = None          # share of each pop off the rosters at the 2026 start: between jobs (R, NW)
         self.premium0 = None            # each pop's 2026 full-week wage after tax (R, NW): stands in for training cost
-        self.inv_plan = None            # this week's investment plan, for the dashboard (not saved)
+        self.inv_plan = None            # this week's investment plan, for the dashboard
         self.transfers_s = np.zeros(R)
         # Stocks of storable goods (spec stockpiling): owners' commercial stocks (the robot_bodies
         # column holds idle robot bodies, in units), households' pantries per pop, the region's
@@ -1874,7 +1874,7 @@ class World:
             arr_r = np.asarray(arr_r, float)
             if world is None:
                 world = arr_r.sum()
-            if len(h[name]) < weeks:      # an indicator newer than the save: no values before it
+            if len(h[name]) < weeks:      # an indicator first recorded later in the run: no values before it
                 h[name][:0] = [np.full(R + 1, np.nan)] * (weeks - len(h[name]))
             h[name].append(np.append(arr_r, world))
 
@@ -1995,7 +1995,7 @@ class World:
         tot = h["hardship_deaths_total"]
         if tot and np.isfinite(tot[-1][0]):
             prev = tot[-1][:R]
-        else:                           # first week, or a save from before spec population: start from its history
+        else:                           # first week: start from its history
             old = [row[:R] for row in h["deaths_from_hardship"] if np.all(np.isfinite(row[:R]))]
             prev = np.sum(old, 0) * wk if old else z
         put("deaths_from_hardship", hard)
@@ -2171,7 +2171,7 @@ class World:
             return
         for ev in self.cfg.events:
             series = h.get(ev["metric"])
-            if series is None or len(series) < 2:     # e.g. a new indicator in an old save
+            if series is None or len(series) < 2:     # e.g. an indicator not recorded yet
                 continue
             cur, prev = series[-1], series[-2]
             targets = []

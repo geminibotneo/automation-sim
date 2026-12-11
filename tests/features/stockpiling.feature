@@ -1,8 +1,8 @@
 Feature: Stockpiling and warehouses
   Owners hold commercial stocks of the eight storable goods in warehouses and on-site storage,
   households keep pantries of the four storable consumer goods in their houses, and the robot
-  fleet is owners' stock of robot_bodies: every body takes commercial storage, in service or idle. Stocks buffer shortages and income drops, spoil,
-  respect storage, conserve money and robot bodies, and survive saves (spec stockpiling).
+  fleet is owners' stock of robot_bodies: every robot takes commercial storage, in service or idle. Stocks buffer
+  shortages and income drops, spoil, respect storage, and conserve money and robot bodies (spec stockpiling).
 
   Scenario: 2026 starts with modest stocks and warehouses sized to fill commercial storage to target
     Given a newly calibrated 2026 world
@@ -53,13 +53,6 @@ Feature: Stockpiling and warehouses
     When the simulation runs for 4 weeks
     Then only robot bodies are held and there are no warehouses
     And money is conserved on every tick
-
-  Scenario: Stocks round-trip through saves and old saves load without them
-    Given a new world starting in 2026
-    When the simulation runs for 3 weeks
-    Then saving and reloading preserves stocks and produces identical next-week history
-    When a save from before stockpiling is loaded and stepped for 2 weeks
-    Then it has no warehouses, empty pantries and only robot bodies in stock, and money is conserved
 
   Scenario: The API and dashboard data show storage and stocks
     Given a new world starting in 2026

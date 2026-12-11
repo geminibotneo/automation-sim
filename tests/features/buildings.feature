@@ -2,13 +2,12 @@ Feature: Discrete buildings, maintenance, derelicts, and tech efficiency
   Verifies that buildings are tracked as discrete operational complexes per
   region and type with construction progress, maintenance-first allocation,
   repairable derelicts, derelict decay, production-tech building efficiency,
-  save round-tripping and legacy migration, and API/indicator reporting
-  (spec buildings).
+  and API/indicator reporting (spec buildings). Building counts and state are
+  checked for every week of the baseline in the core simulation invariants.
 
-  Scenario: 2026 calibration initializes discrete buildings with valid invariants
+  Scenario: 2026 calibration gives every region the buildings to make its local goods
     Given a newly calibrated 2026 world
-    Then building state invariants hold
-    And every local-good sector has at least 1 operational building in every region
+    Then every local-good sector has at least 1 operational building in every region
 
   Scenario: Building efficiency scales with production tech and stacks with automation throughput
     Given a newly calibrated 2026 world
@@ -26,16 +25,9 @@ Feature: Discrete buildings, maintenance, derelicts, and tech efficiency
     When a region suffers maintenance shortfalls until buildings become derelict
     Then derelict count increases while operational count decreases
     When construction points above maintenance arrive for that building type
-    Then derelicts are repaired at repair_cost_share before new construction advances
+    Then derelicts are repaired before new construction advances, at repair_cost_share of the cost of building new
     When derelicts are left unrepaired with high decay
     Then derelict decay permanently removes derelict buildings
-
-  Scenario: Discrete building state round-trips through saves and migrates legacy saves
-    Given a new world starting in 2026
-    When the simulation runs for 5 weeks
-    Then saving and reloading preserves all building state and produces identical next-week history
-    When a legacy save without discrete building fields is loaded and stepped for 2 weeks
-    Then legacy buildings migrate from cap over unit_capacity and money is conserved
 
   Scenario: API views and indicators expose discrete building state
     Given a new world starting in 2026

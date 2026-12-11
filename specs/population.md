@@ -41,14 +41,9 @@ A region's population should grow, age, and respond to living conditions—and s
   - **Pops tab & Charts:** employed vs. jobless side-by-side cards, age-group breakdown, births/deaths, life expectancy, and hardship deaths.
   - **Events (bad news):** population drops 5%/10% from peak, famine, and `hardship_deaths` crossing 0.1%, 1%, 5%, 10%, 20% of 2026 population.
 
-### Saves
-- Income spreads are derived from 2026 calibration at load time.
-- Saves without age groups split people by 2026 `age_shares`; saves without `hardship_deaths_total` reconstruct it from history.
-
 ## Invariants
 - **Calibration:** 2026 `going_without` matches `undernourished` within 1 percentage point per region; 2026 births and deaths match data within 5%.
 - **Analytical accuracy:** log-normal hardship and purchase formulas match a 100,000-household Monte Carlo sample within 1%.
 - **Jobs and policy matter:** when unemployment exceeds 10%, jobless households go without more than employed ones; raising `unemployment_benefit` lowers hardship; more health care lowers death rates; hardship raises deaths and famine cuts births.
 - **Conservation:** people change only through births, deaths, and retraining; cohorts sum to pop totals; `hardship_deaths_total` equals the running sum of weekly `deaths_from_hardship`; money is conserved.
 - **Demographics without hardship:** with hardship and health-care effects off, Africa grows ~60–85% by 2050, Europe and East Asia shrink, and life expectancy stays within a year of data.
-- **Save compatibility:** pre-spread, pre-age-group, and pre-cumulative-deaths saves load and continue.

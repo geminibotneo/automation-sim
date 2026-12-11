@@ -4,9 +4,9 @@ Goods are defined in `data/goods.yaml`; see the [goods reference](../reference/g
 
 | Goods | Market | Used for |
 |---|---|---|
-| food, energy, raw_materials, chips, compute, clothing, electronics, household_goods, machines, robot_bodies | **global**: one world price | consumption, production inputs, agent and robot running costs, investment |
-| services, health_care, housing, construction_points | **regional**: a price per region | consumption, public spending, investment (construction) |
-| knowledge_work, manual_work | a **wage** per region | labor inputs (see [Labor](labor.md)) |
+| 🍞 food, ⚡ energy, 🪨 raw_materials, 💾 chips, 🖥️ compute, 👕 clothing, 📱 electronics, 🧺 household_goods, ⚙️ machines, 🦾 robot_bodies | **global**: one world price | consumption, production inputs, agent and robot running costs, investment |
+| 🏬 services, 🏥 health_care, 🏠 housing, 🏗️ construction_points | **regional**: a price per region | consumption, public spending, investment (construction) |
+| 💼 knowledge_work, 🔧 manual_work, 🔬 research_work | a **wage** per region | labor inputs (see [Labor](labor.md)) |
 
 Agents sell knowledge work in any region from one worldwide pool, so knowledge work behaves almost like a global market even though each region has its own wage.
 

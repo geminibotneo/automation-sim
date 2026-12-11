@@ -29,9 +29,3 @@ Feature: Gig labor market and gradual switching
     Then that region buys no more robots than the robots wearing out
     And a robot's weekly rent is its storage space times the warehouse cost of space times depreciation plus the warehouses' normal return
     And each robot takes its storage_per_robot of commercial storage, whatever its body costs
-
-  Scenario: Rosters, robots in service and premiums round-trip through saves
-    Given a new world starting in 2026
-    When the simulation runs for 3 weeks
-    Then saving and reloading produces identical next-week history
-    And a save from before the gig labor market loads, starts its robots in service from those at work, and steps with money conserved

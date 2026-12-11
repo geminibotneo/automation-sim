@@ -52,7 +52,7 @@ Per region and worker pop. `pw` = work units one person does in a full week; `s`
     - machines in service work up to the profitable work there is (the `phi × work` limit); their work goes first, and humans share the rest (step 1);
     - **agents** choose region and kind of work as now (best earnings after tax); an agent moves to a better placement at a weekly share `min(s × (better / current − 1), 1)`, `better` being the best placement that still has room; movers that find none go back. This replaces `tech.deploy_ramp` and `labor.agent_move_per_week`. Agent fleet growth and trimming (`growth_max`, `idle_trim_max`) stay.
 
-   - **Placed once a week.** Agents and robots choose their placement once, at the start of the week, against last week's planned work (`D_want`, saved); every labor pass of the week uses that placement. Output is cut only to what the placed machines and **all** available humans can do (machines do at most φ of it). Before, each pass placed agents again at its own output: the cut kept the pass where agents had spread elsewhere, and the final pass at the cut output placed more agents who took every position, leaving humans idle in a "shortage" (South Asia's office output fell to 6–9% of plan).
+   - **Placed once a week.** Agents and robots choose their placement once, at the start of the week, against last week's planned work (`D_want`); every labor pass of the week uses that placement. Output is cut only to what the placed machines and **all** available humans can do (machines do at most φ of it). Before, each pass placed agents again at its own output: the cut kept the pass where agents had spread elsewhere, and the final pass at the cut output placed more agents who took every position, leaving humans idle in a "shortage" (South Asia's office output fell to 6–9% of plan).
 
 9. **Robots live in storage.** Every robot, in service or idle, uses commercial storage: `robots.storage_per_robot` (1,000 units, about a hundredth of a 2026 body's cost; a humanoid is about half a cubic metre), fixed however cheap bodies get. At first a robot took its body units (its cost): one humanoid took as much space as a truckload of bulk goods, and storage, not capability, limited automation.
     - Robots bought and unsold bodies joining the fleet are limited to the free room, like goods deposits.
@@ -72,8 +72,6 @@ Per region and worker pop. `pw` = work units one person does in a full week; `s`
 - `unemployment_rate` as in step 10; `underemployment.<pop>` and `quits.<pop>` stay.
 - Storage views count the whole robot fleet; the robot page shows in service, idle and unhoused.
 
-### Saves
-Robots and agents in service are saved. Older saves start them from the machines at work in the save; the saved 4-week staffing average is ignored.
 
 ### As-built results (2026–2050 baseline, against the code before this spec)
 - 2026 wages stay within 2–6% in the first year.

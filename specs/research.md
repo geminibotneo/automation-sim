@@ -32,16 +32,12 @@ Technology drives automation and productivity, so research needs to respond to e
 - `data/pops.yaml`: `researchers` entry (`work: research_work`, `kind: mental`, regional shares from UNESCO/OECD data, `output_per_worker` 1.3× knowledge workers, `difficulty: 0.45`, `retrain_in: 0.0005`).
 - `data/goods.yaml`: `research_work` as a labor good.
 - `data/tech.yaml`: track curves, `rd_share` base shares, `spillover_per_year: 0.2`.
-- `data/params.yaml`: `investment.rd_work`, `rd_support_work`, `rd_work_share`, `rd_gdp_share`, `rd_min`, `rd_max`, `rd_bill_smoothing`; `households.savings.researchers`, `income_tax.researchers`, needs class multiplier `1.0`. (`investment.rd_share` is kept only for migrating old saves.)
+- `data/params.yaml`: `investment.rd_work`, `rd_support_work`, `rd_work_share`, `rd_gdp_share`, `rd_min`, `rd_max`, `rd_bill_smoothing`; `households.savings.researchers`, `income_tax.researchers`, needs class multiplier `1.0`.
 
 ### Indicators / API / dashboard
 - Per-region tech & research: `tech.*`, `capability.agents`, `capability.robots`, `research_share`, `research_split.*`, `research_bill.*`, `research_units` (2026 = 1).
 - Standard per-pop indicators from [worker pops](worker-pops.md): `workers.researchers`, `employment_rate.researchers`, `wage.research_work`, `wage_index.research_work`, `capability.research_work`, `machine_share.research_work`, `labor_fill.research_work`.
 - **Overview → Technology:** regional tech levels vs. frontier, research split, `research.units` and `research.by_agents` (`/api/state/overview`). World view shows the frontier and furthest lagging gap.
-
-### Saves
-- Saves with a single world tech level copy it to all regions on load.
-- Saves without `researchers` carve them out of `knowledge_workers` using 2026 shares, re-derive regional 2026 research shares/splits, and rescale the 2026 owners' research budget from legacy `rd_share`.
 
 ## Invariants
 - **Cost responsiveness:** raising a region's `minimum_wage` raises its robot track research share (`tests/test_sim.py`).
@@ -49,7 +45,6 @@ Technology drives automation and productivity, so research needs to respond to e
 - **Budget bounds:** owners' research stays between each region's 2026 floor (clamped to `[rd_min, rd_max]`) and `rd_max`.
 - **Research automates first:** at the same agent tech level, `φ` for `research_work` exceeds `knowledge_work`; in the baseline, research passes 96% capability before office work in every region (`tests/test_researchers.py`).
 - **Retraining:** jobless workers move into `researchers` only when research has unfilled openings, at `retrain_in`.
-- **Save compatibility:** legacy single-tech and pre-researcher saves load and continue cleanly.
 
 ## Open questions
 - **Research rework (planned):** split research inputs into intelligence and capital (labs), and let owners allocate R&D across fields by extrapolated returns instead of the 2026 floor and bill-driven split.

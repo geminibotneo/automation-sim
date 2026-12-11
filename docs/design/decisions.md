@@ -2,6 +2,10 @@
 
 Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them; headings name the spec as it is now called.
 
+## No saved games, leaner tests (2026-12-11)
+86. **Saving and loading games was removed.** Nobody used it, and every spec added code to migrate older saves plus tests for it (twelve migrations in five days). A game now lasts as long as the server process; batch runs and run reports keep results. If saves come back, they should refuse saves from other code versions rather than migrate them.
+87. **Tests that check the baseline's story are tagged `@calibration`** (when automation takes off, frontier capability dates, the range of hardship deaths, research output, the phased policy run). They record where the tuned baseline lands, not rules that must hold, so they are expected to change when the model is rebalanced. Other tests take their expected numbers from `data/` instead of repeating them.
+
 ## Machines placed once a week, robots take a humanoid's space (fix, 2026-12-11)
 81. **Every weekly move takes at most a quarter of its pool** (`switching.max_share` 0.25), humans and machines, joining and leaving: a 100% gain moving a whole pool in one week was too fast. The unwilling share is not capped.
 82. **Machines are placed once a week, against last week's planned work.** Each labor pass placed agents again at its own output: the output cut kept the pass where agents had spread to other work, and the final pass at the cut output drew more agents in, who took every position and left humans idle. A shortage with idle humans is a contradiction; South Asia's office output fell to 6–9% of plan. Now the cut is to what the placed machines and all humans can do. Placement uses last week's *planned* work, not its output: with actual output, work cut by a shortage would show no room, and machines could never move in to relieve it.

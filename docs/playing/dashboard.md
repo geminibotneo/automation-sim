@@ -6,13 +6,13 @@ The dashboard (`web/`) is a single page that uses only the public [API](../dev/a
 The code version under the logo (git commit and date; hover for when the server started), date, play/pause (**space**), 5 speeds, **+1 week**, **+1 year**, world headline numbers, and the **☰ Menu**.
 
 ## World map
-Stylised regions, coloured by an indicator you choose. Each region shows:
+A relief map of the world (Natural Earth coastlines and shaded relief, grouped into the game's regions). It opens on **Terrain**, which shows only the landscape and the region names. Picking another view tints each region by that indicator, over the terrain, and shows its value.
 
-- a label;
-- a ring split into employed humans, jobless humans, agents and robots;
-- icons of its biggest industries.
+Scroll (or pinch, or the **+** / **−** buttons) to zoom up to 4×; drag to pan. The flat map uses the Mercator projection; zooming out past the whole map curls it into a **globe**, which you drag to spin. The buttons in the corner jump to the globe or back to the whole flat map.
 
-The views include **Deaths** (the share of the 2026 population who died from hardship since 2026) and **Life exp.** (life expectancy). The default view, unemployment, counts only the living: after a famine it can look calm while the deaths view shows what happened ([spec population](../specs/population.md)).
+The map is drawn with WebGL2 (`web/worldmap.js`). Its textures (`web/map/`) are built by the scripts in `tools/worldmap/`.
+
+The views include **Deaths** (the share of the 2026 population who died from hardship since 2026) and **Life exp.** (life expectancy). The unemployment view counts only the living: after a famine it can look calm while the deaths view shows what happened ([spec population](../specs/population.md)).
 
 Hover for details (including the population against its peak, deaths from hardship since 2026 and life expectancy), click to select. Selecting a region switches the side panel to that region.
 
@@ -45,12 +45,8 @@ Click a pop in the Pops tab to open its page:
 
 Machine pops (one per role) have the same kind of page: their earnings from that work, the share at work (agents; idle agents stay in the role they last had, as a reserve), running costs, and whether their running needs (compute, energy, machines) are met. Machines switch work freely, so a role pop is this week's snapshot of who is doing what.
 
-!!! note
-    The weekly detail behind pop pages isn't saved. After loading a save it reappears after one simulated week.
-
 ## Menu
 - **New game** with a seed (restart).
-- **Save** and **load**.
-- **Server:** the code version, when the server started, and **Restart server**, which loads the code now on disk and starts a new game from 2026 (unsaved progress is lost). Every open dashboard reloads once the server is back ([spec version-and-restart](../specs/version-and-restart.md)).
+- **Server:** the code version, when the server started, and **Restart server**, which loads the code now on disk and starts a new game from 2026 (the current game is lost; games can't be saved). Every open dashboard reloads once the server is back ([spec version-and-restart](../specs/version-and-restart.md)).
 - Links to this **wiki**, the API documentation (`/docs`), the model rules text (`/api/rules`) and the briefing (`/api/briefing`).
 - **Run report:** download everything about the game so far in one file, at any time: the levers and every change to them, the game's automatic checks, the events, every indicator for every region year by year, and the model rules. **Download report** gives Markdown (about 300 KB for a full game, small enough for a chatbot), **Download data** the same as JSON, and a quarterly version is there for more detail. See [spec run-report](../specs/run-report.md); the API routes are `/api/report` and `/api/report.json`.

@@ -72,8 +72,6 @@ Investment stays in the owners' own region. Owners investing abroad is still [op
 
   Hover shows the numbers.
 
-### Saves
-Saves from before this spec have no demand, 2026-use, robot-target or spending-share state. On load, demand tracking starts from the next week's values (trend 0), `normal_use` is measured in the first week played, and the robot target is the current robot count until the first labor step. The weekly plan itself is not saved; the Investment tab shows it after one simulated week.
 
 ## Invariants
 - **Money:** `money_check` stays exact. Funded spending ≤ `M`, and funded + unspent = `M`; unspent ≥ 0 stays with the owners (`tests/test_investment.py`).
@@ -82,7 +80,6 @@ Saves from before this spec have no demand, 2026-use, robot-target or spending-s
 - **Hurdle:** an option earning less than `roi0 − hurdle_band` gets nothing beyond maintenance.
 - **Robots follow the work:** with a positive robot gap, the highest return and no earlier spending to steer away from, robots receive `min(M, want)`, however little robot capital exists.
 - **Nothing to do, nothing bought:** with every target met, only maintenance and robot replacement are bought and the rest is reported as unspent.
-- **Determinism and save/load:** mid-run save and reload produce identical next weeks; older saves load and step with money conserved.
 - **Rounding is not neglect:** a maintenance shortfall below one part in 10⁹ of what was needed causes no wear.
 
 ## Open questions

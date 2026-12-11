@@ -22,11 +22,6 @@ Feature: Owner investment by target stock
     When every target is already met and the simulation runs for 1 week
     Then nothing beyond maintenance and robot replacement is bought, the rest is reported as unspent, and money is conserved
 
-  Scenario: The plan round-trips cleanly through saves
-    Given the baseline at year 5
-    Then saving and reloading preserves the investment state and produces identical next-week history
-    And a save without investment state loads and steps with money conserved
-
   Scenario: The investment view shows the funding order and the world heatmap
     Given the baseline at year 5
     Then the region view lists warehouses first, then every option in order of return, with wanted and funded spending

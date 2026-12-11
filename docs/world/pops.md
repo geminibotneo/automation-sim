@@ -2,14 +2,75 @@
 
 A **pop** is a group of similar people, or of similar machines, in one region. Starting values are in `data/pops.yaml` and on the [regions reference page](../reference/regions.md). The dashboard and the API (`/api/state/pops`) show humans and machines in **one record format**, so agent pops can later get the same kinds of decisions as human pops.
 
+## The pops at a glance
+
+<div class="pop-grid">
+  <div class="pop-card" style="--c:#5fd08a">
+    <img class="pop-card-img" src="../../assets/generated/pops/capitalists.webp" alt="Owners">
+    <div class="pop-card-body">
+      <div class="pop-card-title">Owners (<code>capitalists</code>)</div>
+      <div class="pop-card-meta"><span class="pill"><span class="pill-dot" style="--c:#5fd08a"></span>human</span><span class="pill">~1% of people</span></div>
+      <p class="pop-card-desc">Own buildings, agents, and robots. Earn production profits, machine earnings, and logistics income.</p>
+    </div>
+  </div>
+  <div class="pop-card" style="--c:#6fb3ff">
+    <img class="pop-card-img" src="../../assets/generated/pops/knowledge_workers.webp" alt="Knowledge workers">
+    <div class="pop-card-body">
+      <div class="pop-card-title">Knowledge workers</div>
+      <div class="pop-card-meta"><span class="pill"><span class="pill-dot" style="--c:#6fb3ff"></span>human</span><span class="pill">💼 mental</span></div>
+      <p class="pop-card-desc">Sell <code>knowledge_work</code>. Earn wages if employed, unemployment benefit if not, plus basic income.</p>
+    </div>
+  </div>
+  <div class="pop-card" style="--c:#3f7fd0">
+    <img class="pop-card-img" src="../../assets/generated/pops/manual_workers.webp" alt="Manual workers">
+    <div class="pop-card-body">
+      <div class="pop-card-title">Manual workers</div>
+      <div class="pop-card-meta"><span class="pill"><span class="pill-dot" style="--c:#3f7fd0"></span>human</span><span class="pill">🔧 physical</span></div>
+      <p class="pop-card-desc">Sell <code>manual_work</code>. Sets each region's reference living standard; easiest work to retrain into.</p>
+    </div>
+  </div>
+  <div class="pop-card" style="--c:#4fd1c5">
+    <img class="pop-card-img" src="../../assets/generated/pops/researchers.webp" alt="Researchers">
+    <div class="pop-card-body">
+      <div class="pop-card-title">Researchers</div>
+      <div class="pop-card-meta"><span class="pill"><span class="pill-dot" style="--c:#4fd1c5"></span>human</span><span class="pill">🔬 mental</span></div>
+      <p class="pop-card-desc">Sell <code>research_work</code>. ~1% of workers in rich regions, far fewer elsewhere; hardest work to enter.</p>
+    </div>
+  </div>
+  <div class="pop-card" style="--c:#b98cff">
+    <img class="pop-card-img" src="../../assets/generated/pops/agentic_knowledge_workers.webp" alt="Agentic knowledge workers">
+    <div class="pop-card-body">
+      <div class="pop-card-title">Agentic knowledge workers</div>
+      <div class="pop-card-meta"><span class="pill"><span class="pill-dot" style="--c:#b98cff"></span>machine · agents</span><span class="pill">💼 mental</span></div>
+      <p class="pop-card-desc">AI agent instances doing office work worldwide. Cost compute &amp; energy; earnings go to owners.</p>
+    </div>
+  </div>
+  <div class="pop-card" style="--c:#dcc6ff">
+    <img class="pop-card-img" src="../../assets/generated/pops/agentic_researchers.webp" alt="Agentic researchers">
+    <div class="pop-card-body">
+      <div class="pop-card-title">Agentic researchers</div>
+      <div class="pop-card-meta"><span class="pill"><span class="pill-dot" style="--c:#dcc6ff"></span>machine · agents</span><span class="pill">🔬 mental</span></div>
+      <p class="pop-card-desc">AI agent instances doing R&amp;D work (difficulty 0.45), feeding back into faster tech progress.</p>
+    </div>
+  </div>
+  <div class="pop-card" style="--c:#ffc14d">
+    <img class="pop-card-img" src="../../assets/generated/pops/robotic_manual_workers.webp" alt="Robotic manual workers">
+    <div class="pop-card-body">
+      <div class="pop-card-title">Robotic manual workers</div>
+      <div class="pop-card-meta"><span class="pill"><span class="pill-dot" style="--c:#ffc14d"></span>machine · robots</span><span class="pill">🔧 physical</span></div>
+      <p class="pop-card-desc">Built from 🦾 <code>robot_bodies</code>. Work in their owners' region; idle bodies sit in commercial storage.</p>
+    </div>
+  </div>
+</div>
+
 | Pop | Sells | Income | Notes |
 |---|---|---|---|
-| **capitalists** ("owners") | — | production profits, agents' and robots' earnings, logistics income | about 1% of people; grows with its own births |
-| **knowledge_workers** | knowledge work (mental) | wages if employed, unemployment benefit if not, basic income | has an **employment rate** |
-| **manual_workers** | manual work (physical) | same as knowledge workers | has an **employment rate** |
-| **researchers** | research work (mental) | same as knowledge workers | about 1% of workers in rich regions, far fewer elsewhere ([spec research](../specs/research.md)) |
-| **agents** | mental work × q | earnings go to their owners | one unit = one running AI agent instance |
-| **robots** | physical work × q | earnings go to their owners | built from robot_bodies |
+| <span class="pop-inline" style="--c:#5fd08a"><img src="../../assets/generated/pops/capitalists.webp" alt="Owners">**capitalists** ("owners")</span> | — | production profits, agents' and robots' earnings, logistics income | about 1% of people; grows with its own births |
+| <span class="pop-inline" style="--c:#6fb3ff"><img src="../../assets/generated/pops/knowledge_workers.webp" alt="Knowledge workers">**knowledge_workers**</span> | 💼 knowledge work (mental) | wages if employed, unemployment benefit if not, basic income | has an **employment rate** |
+| <span class="pop-inline" style="--c:#3f7fd0"><img src="../../assets/generated/pops/manual_workers.webp" alt="Manual workers">**manual_workers**</span> | 🔧 manual work (physical) | same as knowledge workers | has an **employment rate** |
+| <span class="pop-inline" style="--c:#4fd1c5"><img src="../../assets/generated/pops/researchers.webp" alt="Researchers">**researchers**</span> | 🔬 research work (mental) | same as knowledge workers | about 1% of workers in rich regions, far fewer elsewhere ([spec research](../specs/research.md)) |
+| <span class="pop-inline" style="--c:#b98cff"><img src="../../assets/generated/pops/agentic_knowledge_workers.webp" alt="Agents">**agents**</span> | 💼 🔬 mental work × q | earnings go to their owners | one unit = one running AI agent instance |
+| <span class="pop-inline" style="--c:#ffc14d"><img src="../../assets/generated/pops/robotic_manual_workers.webp" alt="Robots">**robots**</span> | 🔧 physical work × q | earnings go to their owners | built from 🦾 `robot_bodies` |
 
 ## Worker pops are a list
 The worker pops are listed in `data/pops.yaml` under `workers` ([spec worker-pops](../specs/worker-pops.md)), and the code loops over that list, so a new pop is mostly data. Each worker pop sells **one kind of work**, which no other pop sells, and has:

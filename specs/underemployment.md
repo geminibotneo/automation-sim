@@ -45,8 +45,6 @@ With the default levers no pop's full-week wage is below the benefit in 2026 (th
 - `unemployment_rate`: (idle roster time in full-time people + people off the rosters) ÷ labor force, so a slump shows as unemployment.
 - `income_per_person.employed` (on a roster) includes the benefit for idle time.
 
-### Saves
-Each pop's share between jobs is saved. Older saves take it from the 2026 unemployment rate; their 4-week staffing average is ignored.
 
 ## Invariants
 - **Working never pays less than the benefit when a full week's wage after tax is at least the benefit:** employed income per worker ≥ benefit per jobless worker (`tests/test_underemployment.py`).

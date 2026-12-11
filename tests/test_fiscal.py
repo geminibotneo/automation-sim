@@ -10,7 +10,6 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from server import app
 from sim import LeverChange, fiscal
 from sim.config import CAP
-from sim.saves import from_dict, to_dict
 
 scenarios("features/fiscal.feature")
 
@@ -42,24 +41,6 @@ def gdp_collapse_with_debt(ctx, pct, loans):
     w.bonds[:] = annual_gdp
     w.reserve_loans[:] = loans
     ctx["annual_gdp"] = annual_gdp
-
-
-@given(parsers.parse(
-    "a legacy save from before government financing with {neg_cash:g} and {pos_cash:g} in regional government cash"
-))
-def legacy_fiscal_save(ctx, make_world, neg_cash, pos_cash):
-    w = make_world()
-    assert w.fiscal_active
-    saved = to_dict(w)
-    for name in ("fiscal_active", "legacy_debt", "bonds", "interest_arrears", "reserve_loans", "cb_money"):
-        del saved["state"][name]
-    saved["state"]["M_gov"]["__nd__"][:2] = [neg_cash, pos_cash]
-    for name in fiscal.METRICS:
-        del saved["history"][name]
-    old_cash = np.array(saved["state"]["M_gov"]["__nd__"])
-    ctx["world"] = w
-    ctx["legacy_save"] = saved
-    ctx["expected_total_money"] = w.total_money() - w.M_gov.sum() + w.legacy_debt.sum() + old_cash.sum()
 
 
 # ---------------------------------------------------------------- When
@@ -188,23 +169,6 @@ def set_keyed_lever_and_step(ctx, monkeypatch, lever, key, value, weeks):
         changes = [LeverChange(lever, value, key=key)] if i == 0 else None
         w.step(changes)
     ctx["client"] = TestClient(app.app)
-
-
-@when("the legacy save is loaded")
-def load_legacy_save(ctx):
-    w = ctx["world"]
-    migrated = from_dict(ctx["legacy_save"], w.cfg)
-    ctx["migrated"] = migrated
-
-
-@when(parsers.parse("the migrated world runs for {weeks:d} weeks and is saved and reloaded"))
-def run_migrated_and_roundtrip(ctx, weeks):
-    migrated = ctx["migrated"]
-    # Keep the existing cash baseline when testing a synthetic save.
-    migrated.money0 = ctx["expected_total_money"]
-    for _ in range(weeks):
-        migrated.step()
-    ctx["reloaded"] = from_dict(to_dict(migrated), migrated.cfg)
 
 
 # ---------------------------------------------------------------- Then
@@ -422,37 +386,3 @@ def check_budget_api_debt_to_gdp(ctx):
     m = ctx["world_budget"]["metrics"]
     assert m["debt_to_gdp"] == pytest.approx(m["gov_debt"] / m["gov_annual_gdp"])
 
-
-@then(parsers.parse(
-    "negative government cash becomes {debt:g} in legacy debt and positive cash stays {cash:g} in the treasury"
-))
-def check_legacy_cash_migration(ctx, debt, cash):
-    migrated = ctx["migrated"]
-    assert migrated.legacy_debt[0] == debt and migrated.M_gov[1] == cash
-
-
-@then("total money is preserved across migration")
-def check_migration_money_preserved(ctx):
-    assert ctx["migrated"].total_money() == pytest.approx(ctx["expected_total_money"])
-
-
-@then("itemized government tax history starts empty")
-def check_migration_tax_history_empty(ctx):
-    for tax in fiscal.TAXES:
-        assert not ctx["migrated"].history.get(f"gov_{tax}")
-
-
-@then("government financing remains active")
-def check_reloaded_fiscal_active(ctx):
-    assert ctx["reloaded"].fiscal_active
-
-
-@then("stepping both worlds produces identical history")
-def check_identical_step_history(ctx):
-    migrated = ctx["migrated"]
-    reloaded = ctx["reloaded"]
-    reloaded.step()
-    migrated.step()
-    assert set(reloaded.history) == set(migrated.history)
-    for name in migrated.history:
-        np.testing.assert_array_equal(reloaded.history[name], migrated.history[name])

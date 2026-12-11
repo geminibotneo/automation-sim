@@ -15,7 +15,6 @@ This spec gives storage a **price**: one rent per unit of commercial storage spa
 ### Model
 1. **One rent per region.** `rent[r]` is credits per unit of commercial storage space per week.
    - **2026 start:** the cost of providing the space, the robot rent used until now: warehouse build cost per unit of space × the region's construction-points price × (warehouse depreciation + the warehouses' normal return a week).
-   - Saves made before this spec start from the same cost-based rent at load.
 
 2. **Space wanted.** Each week, the commercial space owners want:
    - the robot fleet's space (`stock_comm[r, robot_bodies]`);
@@ -54,8 +53,6 @@ This spec gives storage a **price**: one rent per unit of commercial storage spa
 - **Goods tab:** the commercial storage bar shows the rent and space wanted next to the fill.
 - **Investment tab:** the warehouse row's return reads "rent earned"; the robot row's return shows the rent it pays.
 
-### Saves
-- `rent` (`[R]`) is saved. Older saves start it at the cost-based rent (step 1).
 
 ## Invariants
 - At the 2026 start, rent equals the cost-based rent and the warehouse return equals its normal return.

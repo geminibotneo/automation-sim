@@ -6,7 +6,6 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from sim import LeverChange
-from sim.saves import from_dict, to_dict
 from sim.world import K, switch_share
 
 scenarios("features/gig_labor_market.feature")
@@ -148,30 +147,3 @@ def robot_space(cfg, ctx):
     w = ctx["world"]
     goods = w.stock_comm[:, cfg.storable & cfg.stock_trade].sum(1)
     np.testing.assert_allclose(w._comm_used() - goods, w.robots * cfg.tech["robots"]["storage_per_robot"] * K)
-
-
-@then("saving and reloading produces identical next-week history")
-def roundtrip(cfg, ctx):
-    w = ctx["world"]
-    loaded = from_dict(to_dict(w), cfg)
-    for k in ("rob_on", "fric_share", "premium0", "emp"):
-        np.testing.assert_array_equal(getattr(loaded, k), getattr(w, k))
-    a, b = copy.deepcopy(w, {id(w.cfg): w.cfg}), loaded
-    a.step()
-    b.step()
-    for name in a.history:
-        np.testing.assert_array_equal(b.history[name][-1], a.history[name][-1], err_msg=name)
-
-
-@then("a save from before the gig labor market loads, starts its robots in service from those at work, and steps with money conserved")
-def legacy(cfg, ctx):
-    w = ctx["world"]
-    saved = to_dict(w)
-    for k in ("rob_on", "rob_unhoused", "fric_share", "premium0"):
-        del saved["state"][k]
-    saved["state"]["work_s"] = saved["state"]["emp"]       # old saves carry the staffing average: ignored
-    old = from_dict(saved, cfg)
-    np.testing.assert_allclose(old.rob_on, np.minimum(w.history["robots_deployed"][-1][:cfg.R], w.robots))
-    assert not hasattr(old, "work_s")
-    old.step()
-    assert abs(old.latest("money_check")) < old.money0 * 1e-9

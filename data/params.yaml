@@ -40,7 +40,6 @@ investment:
   # tilted by exp((ROI - average ROI) / roi_sigma), capped at +-max_tilt.
   roi_sigma: 0.03
   max_tilt: 4.0
-  rd_share: 0.06           # only for saves from before spec researchers; 2026 R&D now follows rd_gdp_share
   rd_min: 0.01             # R&D is kept between these shares of investment
   rd_max: 0.30
   rd_bill_smoothing: 0.05  # owners react to the average of recent bills (knowledge work, manual work, goods inputs)

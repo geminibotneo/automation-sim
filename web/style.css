@@ -49,17 +49,20 @@ a { color: var(--accent); text-decoration: none; display: block; margin: 4px 0; 
 .mapFoot { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
 .legend { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .legend .bar { width: 160px; height: 9px; border-radius: 5px; }
-.pieLegend span { display: inline-flex; align-items: center; gap: 4px; }
-.pieLegend i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
 
-/* map svg */
-.region path.land { stroke: #0a0f16; stroke-width: 2; cursor: pointer; transition: fill .4s, filter .2s; }
-.region:hover path.land { filter: brightness(1.18); }
-.region.sel path.land { stroke: #fff; stroke-width: 3; }
-.region text { pointer-events: none; }
-.rlabel { font-size: 15px; font-weight: 700; fill: #fff; paint-order: stroke; stroke: #0a0f16; stroke-width: 4px; }
-.rvalue { font-size: 13px; font-weight: 600; fill: #fff; paint-order: stroke; stroke: #0a0f16; stroke-width: 4px; font-variant-numeric: tabular-nums; }
-.ricons { font-size: 13px; }
+/* world map (web/worldmap.js): a WebGL canvas, an SVG layer of labels, and zoom buttons */
+#mapWrap { overflow: hidden; border-radius: 10px; }
+.mapGl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; touch-action: none; }
+.mapGl.drag { cursor: grabbing; }
+.mapLabels { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.mapNoGl { padding: 20px; }
+.rlabel { font-size: 13px; font-weight: 700; fill: #fff; paint-order: stroke; stroke: #0a0f16; stroke-width: 3.5px; }
+.rvalue { font-size: 12px; font-weight: 600; fill: #ffe9b0; paint-order: stroke; stroke: #0a0f16; stroke-width: 3px; font-variant-numeric: tabular-nums; }
+.mapLabels.terrain .rlabel { font-size: 10px; letter-spacing: .14em; font-weight: 600; fill: #f4efe4; fill-opacity: .85;
+  stroke: #2a241a; stroke-opacity: .55; stroke-width: 2.5px; }
+.mapCtl { position: absolute; right: 8px; bottom: 8px; display: flex; flex-direction: column; gap: 4px; z-index: 4; }
+.mapCtl button { width: 28px; height: 28px; padding: 0; display: grid; place-items: center; font-size: 16px; line-height: 1;
+  background: #0b0f15cc; backdrop-filter: blur(4px); }
 .tooltip { position: absolute; pointer-events: none; background: #0b0f15ee; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; min-width: 190px; z-index: 5; }
 .tooltip b { font-size: 13px; }
 .tooltip table td { padding: 1px 4px; }
@@ -159,8 +162,6 @@ table.t th { color: var(--muted); font-weight: 500; font-size: 11.5px; }
 .menuBox { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
 .menuBox h3 { margin: 0; font-size: 14px; }
 .menuBox p { margin: 0; font-size: 12.5px; }
-.saveList { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; }
-.saveList button { text-align: left; display: flex; justify-content: space-between; }
 .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: #0b0f15f0; border: 1px solid var(--line); padding: 8px 14px; border-radius: 8px; z-index: 30; }
 
 @media (max-width: 1100px) {

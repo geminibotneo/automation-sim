@@ -125,13 +125,6 @@ Today every good is produced, bought, and consumed in the same week: unsold outp
   - **`Industry` tab:** `Capital held` is gone (idle robot bodies are in `Goods`).
   - **`Markets` tab:** a weeks-of-stock column for storable goods.
 
-### Saves
-- Saves hold `stock_comm` (`[R, G]`), `stock_hh` (`[R, NP, G]`) and the smoothed use, consumption, pantry shortfall and housing shares. Warehouse state is in the building arrays.
-- Legacy saves load with:
-  - empty stocks, except robot bodies (the whole fleet);
-  - no warehouses (`0` buildings);
-  - built-in storage on existing buildings active at once.
-
 ## Building plan
 1. **Step 1 — Refactor (zero behaviour change):** Add `stock_comm`, `stock_hh`, `warehouse` building type, built-in building storage, and unify `robot_bodies` into the stock model with `stockpiling.enabled: false`. Verify exact week-by-week indicator parity against the pre-refactor baseline.
 2. **Step 2 — Enable stockpiling & `Goods` tab:** Turn on `stockpiling.enabled: true` (unsold-output storage, spoilage, target-buffer restocking, local-first release, household pantries, warehouses built first), add API endpoints and the `Goods` tab, and tune parameters for stability on the 2026–2050 baseline run.
@@ -142,7 +135,7 @@ Today every good is produced, bought, and consumed in the same week: unsold outp
 - **Robot body conservation:** the fleet is robots in service plus idle bodies, and all of it is `stock_comm[robot_bodies]` every week; only robots in service pay running costs and retire at `retire_rate`; robots over the room wear at `unhoused_wear`.
 - **Money conservation:** `money_check` stays within tolerance every week across commercial restocking, local-first release, export sales, household pantry purchases, and spoilage.
 - **Step 1 parity:** With `stockpiling.enabled: false`, the simulation reproduces the pre-refactor run identically.
-- **Saves & baseline stability:** Mid-run save/reload resumes identically; legacy saves load cleanly; default 2026–2050 run remains free of inventory-cycle blowups and passes all run-report checks.
+- **Baseline stability:** the default 2026–2050 run remains free of inventory-cycle blowups and passes all run-report checks.
 
 ## Open questions
 - Future follow-up: government strategic reserves (policy lever for state food/energy stockpiles) once the government sector expands.

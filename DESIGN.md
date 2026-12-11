@@ -15,6 +15,6 @@ Where the old sections went:
 | 4 The tick | [The weekly tick](docs/world/tick.md), [owners' decisions](docs/world/owners.md), [labor](docs/world/labor.md), [government](docs/world/government.md) |
 | 5 API and dashboard | [API](docs/dev/api.md), [The dashboard](docs/playing/dashboard.md) |
 | 6 Indicators and events | [Indicators and events](docs/indicators.md) |
-| 8 Determinism, saves and tests | [Running, testing, deploying](docs/dev/running.md) |
+| 8 Determinism and tests | [Running, testing, deploying](docs/dev/running.md) |
 | 10–14 Milestones, baseline, known issues, open questions, decision log | *Design history* in [docs/design/](docs/design/) |
 | 15 Documentation and change process | [Changing the game (specs)](docs/dev/specs-process.md) |

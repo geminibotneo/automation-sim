@@ -33,9 +33,8 @@ Each region's government taxes, delivers public services, pays transfers, funds 
 - **Pop pages:** in-kind public services income line; goods rows separate provided vs. bought.
 - **Budget view** (per region and world): requested vs. actual outlays, receipts by tax, balances, debt/headroom, treasury cash, reserve loans, and any financing shortfall reason. World ratios are computed from summed regional amounts.
 
-### Saves
-- Saves missing 2026 CPI or real public provision take them from first-week CPI and `prov_pp`.
-- Positive legacy government cash moves into the treasury; negative cash becomes interest-free legacy debt on a separate creditor ledger that counts toward the debt ceiling and receives principal repayments.
+### Opening balances
+- Government cash at the end of the settle-in: positive cash moves into the treasury; negative cash becomes interest-free legacy debt on a separate creditor ledger that counts toward the debt ceiling and receives principal repayments.
 
 ## Invariants
 - **Independence:** changing `basic_income` does not crowd out requested real public services or change tax rates; changing `automation_tax` changes revenue without altering requested spending (`tests/test_fiscal.py`).
@@ -43,7 +42,6 @@ Each region's government taxes, delivers public services, pays transfers, funds 
 - **Real indexation:** doubling prices doubles the minimum wage; raising prices 50% while average wages fall 50% leaves real benefit purchasing power unchanged (`tests/test_sim.py`).
 - **Accounting and limits:** budgets reconcile per region every week; debt and reserve-loan flows reconcile against both parties; treasury cash stays nonnegative and borrowing stays within liquidity and debt-ceiling limits even under falling GDP, arrears, or extreme basic income; `money_check` stays near zero (`tests/test_fiscal.py`).
 - **Price stability:** in the default run, 2050 CPI stays within `[0.5, 3.0]` (2026 = 1).
-- **Save compatibility:** legacy cash/debt saves load cleanly and new saves resume identically.
 
 ## Open questions
 - Should treasury surpluses keep going to owners as reserve loans by default, given who receives the cash and who bears loan losses?

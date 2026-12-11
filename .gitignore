@@ -2,13 +2,13 @@
 .venv/
 __pycache__/
 .pytest_cache/
-saves/
 out/
 *.pyc
 .DS_Store
 site/
 docs/reference/
 docs/specs/
+docs/assets/generated/
 .env
 secrets.env
 

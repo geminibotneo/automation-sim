@@ -11,4 +11,4 @@
 Money only moves between pops, owners and governments. Nothing creates or destroys it: government deficits are paid from the government's cash, which can go negative (debt). The total is checked every week; the `money_check` indicator is the drift, about 1e−12 of the total. A test fails if it grows.
 
 ## Deterministic
-The model has no randomness that isn't fixed by the seed: the same data and the same lever changes give exactly the same run. Saves reproduce a game exactly.
+The model has no randomness that isn't fixed by the seed: the same data and the same lever changes give exactly the same run.
