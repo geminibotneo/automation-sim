@@ -1,9 +1,11 @@
 Feature: Core simulation invariants and dynamics
   Core simulation checks covering baseline completion, money conservation,
-  numerical bounds, automation takeoff, determinism, save/load roundtrips and
-  legacy migrations, lever validation, wages and minimum wage, research and
-  spillovers, hardship and households, machine pops, population dynamics,
-  trade balance, and real-terms indexation.
+  numerical bounds (including buildings), automation takeoff, determinism,
+  lever validation, wages and minimum wage, research and spillovers, hardship
+  and households, machine pops, population dynamics, trade balance, and
+  real-terms indexation. Scenarios tagged @calibration check that the baseline
+  tells the story it was tuned to tell; they are expected to need updating
+  when the model is rebalanced.
 
   Scenario: Full baseline run finishes at the configured end tick
     Given the 2026 to 2050 baseline simulation
@@ -17,12 +19,14 @@ Feature: Core simulation invariants and dynamics
     Given the 2026 to 2050 baseline simulation
     Then every recorded indicator series is finite
     And populations, employment, machines, prices, and capital stay within valid nonnegative bounds
+    And building and derelict counts stay whole and nonnegative every week, and building state stays within its bounds
 
   Scenario: Warmup leaves 2026 near calibrated unemployment and CPI
     Given the 2026 to 2050 baseline simulation
     Then initial world unemployment rate is between 5% and 11%
     And initial world CPI is within 0.05 of 1.0
 
+  @calibration
   Scenario: Automation takes off over the 2026 to 2050 baseline
     Given the 2026 to 2050 baseline simulation
     Then automated share starts below 5% and knowledge work machine share rises from below 5% to above 90%
@@ -32,11 +36,6 @@ Feature: Core simulation invariants and dynamics
     Given two fresh worlds initialized with the same configuration
     When both worlds run for 26 weeks
     Then every indicator history matches identically between both worlds
-
-  Scenario: Save and load dictionary roundtrip continues identically
-    Given a new world starting in 2026
-    When the world runs for 30 weeks, is saved and reloaded, and both run for 30 more weeks
-    Then every indicator history matches identically between original and reloaded worlds
 
   Scenario: Invalid lever changes are rejected
     Given a newly initialized 2026 world before warmup
@@ -75,6 +74,7 @@ Feature: Core simulation invariants and dynamics
     Then initial real GDP is within 2% of nominal GDP and final real GDP exceeds initial real GDP
     And final real GDP growth tracks deflated nominal GDP within 70%
 
+  @calibration
   Scenario: Mass knowledge-work unemployment pushes knowledge wages down
     Given the 2026 to 2050 baseline simulation
     Then "north_america" knowledge worker employment drops below 30% during the run
@@ -95,16 +95,17 @@ Feature: Core simulation invariants and dynamics
 
   Scenario: 2026 research share and track split match calibration
     Given the 2026 to 2050 baseline simulation
-    Then every region starts at its calibrated research investment share with a 40/30/30 agent, robot, and production split
+    Then every region starts at its calibrated research investment share with the configured agent, robot, and production split
 
+  @calibration
   Scenario: Frontier agent capability reaches 96% between 2031 and 2036
     Given the 2026 to 2050 baseline simulation
     Then world frontier agent capability crosses 96% between 2031 and 2036
 
-  Scenario: Technology spillover closes 20% of the frontier gap per year without research
+  Scenario: Technology spillover closes the configured share of the frontier gap per year without research
     Given a world with all research progress rates set to 0 and "north_america" agent tech at 2.0
     When the world runs for 52 weeks
-    Then "africa" closes roughly 20% of its agent tech gap to the frontier
+    Then "africa" closes the configured yearly spillover share of its agent tech gap to the frontier
 
   Scenario: Regional research share never falls below its 2026 floor
     Given the 2026 to 2050 baseline simulation
@@ -117,11 +118,6 @@ Feature: Core simulation invariants and dynamics
   Scenario: World agent output per week lies between regional minimum and maximum
     Given the 2026 to 2050 baseline simulation
     Then every week world agent output per week stays between the lowest and highest regional values
-
-  Scenario: Legacy saves without prior agent deployment load and continue cleanly
-    Given a world simulated for 10 weeks and downgraded to remove prior agent deployment
-    When the legacy save is loaded and run for 5 weeks
-    Then world agent output is recomputed as the deployment-weighted regional average and prior deployment initializes on stepping
 
   Scenario: 2026 hardship matches calibrated undernourishment within one percentage point
     Given the 2026 to 2050 baseline simulation
@@ -153,16 +149,11 @@ Feature: Core simulation invariants and dynamics
     When the world runs for 3 weeks
     Then upstream compute demand covers all agents plus working robots and machine maintenance covers only working robots
 
-  Scenario: Legacy saves without household spread fields load and continue cleanly
-    Given a world simulated for 10 weeks and downgraded to remove household spread fields
-    When the legacy save is loaded and run for 5 weeks
-    Then household spread is restored and "africa" going-without share stays between 0 and 1
-
   Scenario: 2026 births, deaths, and life expectancy match calibrated demographic data
     Given the 2026 to 2050 baseline simulation
     Then week 0 regional births and deaths match calibrated rates within 5% and life expectancy matches within 0.5 years
 
-  @slow
+  @slow @calibration
   Scenario: Without hardship or health care effects, populations follow demographic trends
     Given a configuration with hardship mortality, famine effects, and health care effects disabled
     When the simulation runs to 2050
@@ -185,21 +176,6 @@ Feature: Core simulation invariants and dynamics
     Then age cohorts sum to each pop's population
     And week-to-week population changes match weekly births minus deaths and "africa" grows more than 40%
 
-  Scenario: Legacy saves without age groups load, split cohorts, and generate reports
-    Given a world simulated for 10 weeks and downgraded to remove demographic age fields
-    When the legacy save is loaded and run for 5 weeks
-    Then age cohorts sum to each pop's population, population stays positive, and a run report builds cleanly
-
-  Scenario: Failed save write leaves the previous save file intact with no stray temporary files
-    Given a new world saved to disk
-    When a subsequent save fails mid-write
-    Then the previous save file contents remain unchanged and no extra files remain in the directory
-
-  Scenario: Saving to a gzip file and reloading continues identically
-    Given a new world starting in 2026
-    When the world runs for 5 weeks, is saved to a file and reloaded, and both step once
-    Then every indicator history matches identically between original and reloaded worlds
-
   Scenario: Global traded goods sum to zero net exports and world exports equal imports
     Given the 2026 to 2050 baseline simulation
     Then every global traded good has zero regional net exports sum on every week
@@ -214,15 +190,15 @@ Feature: Core simulation invariants and dynamics
     Then "north_america" region detail matches trade indicators, industry output value, and net export goods
     And the trade view lists every region with non-empty output
 
-  Scenario: Hardship deaths total accumulates weekly hardship deaths and fires the global event
+  Scenario: Hardship deaths total accumulates weekly hardship deaths
     Given the 2026 to 2050 baseline simulation
     Then cumulative hardship deaths equal the cumulative weekly integral of hardship death rates
-    And hardship deaths share equals cumulative deaths over 2026 population, total is between 150 and 600 million, and the global hardship deaths event fires
+    And hardship deaths share equals cumulative deaths over 2026 population
 
-  Scenario: Legacy saves without hardship deaths totals reconstruct cumulative totals from history
-    Given a world simulated for 30 weeks and downgraded to remove hardship deaths total history
-    When the legacy save is loaded and both worlds step once
-    Then the reconstructed hardship deaths total matches the original world and week 0 is NaN
+  @calibration
+  Scenario: Baseline hardship deaths land in the expected range and fire the global event
+    Given the 2026 to 2050 baseline simulation
+    Then hardship deaths since 2026 total between 150 and 600 million and the global hardship deaths event fires
 
   Scenario: Overview and map views display hardship deaths since 2026
     Given the 2026 to 2050 baseline simulation
@@ -243,8 +219,3 @@ Feature: Core simulation invariants and dynamics
     Given a new world starting in 2026
     When the world steps once and hardship is evaluated at 20% basic goods fill
     Then going-without is at least severe going-without everywhere and mean severe hardship exceeds 50%
-
-  Scenario: Legacy saves without CPI and public-spending baselines load and continue cleanly
-    Given a world simulated for 10 weeks and downgraded to remove CPI and public-spending baselines
-    When the legacy save is loaded and run for 5 weeks
-    Then CPI baseline is restored accurately, public-spending baseline is positive, and CPI stays finite

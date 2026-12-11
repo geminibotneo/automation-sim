@@ -112,17 +112,6 @@ class Levers:
                 out[name] = np.array([self.value(name, r) for r in self.cfg.regions])
         return out
 
-    def to_dict(self) -> dict:
-        return {"global": copy.deepcopy(self.global_values), "overrides": copy.deepcopy(self.overrides)}
-
-    def load_dict(self, d: dict) -> None:
-        # Older saves can predate a lever or a key such as income_tax.researchers.
-        for name, definition in self.defs.items():
-            default = definition["default"]
-            saved = d["global"].get(name, default)
-            self.global_values[name] = {**default, **saved} if isinstance(default, dict) else saved
-        self.overrides = copy.deepcopy(d["overrides"])
-
     def describe(self) -> list[dict]:
         res = []
         for name, d in self.defs.items():

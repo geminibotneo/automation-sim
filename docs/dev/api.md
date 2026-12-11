@@ -11,7 +11,7 @@ The dashboard and the AI agent use the same HTTP + WebSocket API on port 8080. F
 | Endpoint | Returns |
 |---|---|
 | `GET /api/state/overview?region=` | headline numbers and a summary text, for the world or one region |
-| `GET /api/state/budget?region=` | weekly regional budget or world totals. The `metrics` object gives itemized tax receipts, `gov_requested.*` and `gov_actual.*` spending, balance, financing flows, treasury and debt stocks, and `debt_to_gdp`. Flows are in bn credits per week, stocks in bn credits. `itemized_flows_available` identifies older saves whose last recorded week predates itemized accounting. `financing_active` indicates whether bond and reserve financing applies. |
+| `GET /api/state/budget?region=` | weekly regional budget or world totals. The `metrics` object gives itemized tax receipts, `gov_requested.*` and `gov_actual.*` spending, balance, financing flows, treasury and debt stocks, and `debt_to_gdp`. Flows are in bn credits per week, stocks in bn credits. `itemized_flows_available` is false before any week has recorded itemized accounting. `financing_active` indicates whether bond and reserve financing applies. |
 | `GET /api/state/map` | per-region summary for the map, including `buildings`, `under_construction`, and `derelicts` per building type |
 | `GET /api/state/regions` | region ids and names |
 | `GET /api/state/regions/{region}` | pops, automation, labor (one entry per kind of work: demand, machines' and humans' jobs, capability, wage), industries (with discrete `buildings`, `under_construction`, `derelicts`, `repair_progress`, `unit_capacity`, `building_efficiency`, `maintenance_fill`, effective `capacity` (null for warehouses), `storage_per_building`, `storage` and `storage_kind`, jobs per kind of work, and `output_value` at this week's prices, also per good), prices, government, levers, and `trade`: exports, imports, balance, and per traded good its direction, quantity, value and share of the region's production or use (imports also with the surcharge), plus `storage` (commercial and household capacity and use) and `goods_stock` (as in `/api/state/goods`) |
@@ -41,15 +41,12 @@ The dashboard and the AI agent use the same HTTP + WebSocket API on port 8080. F
 | `POST /api/levers` | `{changes: [{lever, value, key?, region?}]}` | changes levers from next week; `value: null` removes a regional override |
 | `GET /api/time` | | date, week, whether time is running, speed and the available speeds |
 | `POST /api/time` | `{action: pause\|resume\|speed\|advance, value}` | controls the clock |
-| `GET /api/saves` | | saved games |
-| `POST /api/save` | `{name}` | saves the game |
-| `POST /api/load` | `{name}` | loads a save (for everyone) |
 | `POST /api/new` | `{seed}` | starts a new game (for everyone) |
 | `GET /api/version` | | the code version this server runs: `commit`, `date`, `modified`, `label` and `started_at`, read when the server started ([spec version-and-restart](../specs/version-and-restart.md)) |
-| `POST /api/restart` | | restarts the server process with the code now on disk and a new game from 2026 (for everyone; the game in memory is lost unless saved). 409 if uvicorn didn't start the server |
+| `POST /api/restart` | | restarts the server process with the code now on disk and a new game from 2026 (for everyone; the game in memory is lost). 409 if uvicorn didn't start the server |
 
 ## Live updates
-`WS /ws` sends JSON messages: `time`, `tick`, `levers`, `loaded`, `new_game`, `finished` and `restarting`. The dashboard refreshes from them; on `restarting` it waits for the server to come back and reloads the page.
+`WS /ws` sends JSON messages: `time`, `tick`, `levers`, `new_game`, `finished` and `restarting`. The dashboard refreshes from them; on `restarting` it waits for the server to come back and reloads the page.
 
 ## MCP for the agent (planned, milestone 5)
-Same concepts as REST: `get_briefing`, `get_overview`, `get_region`, `get_pops`, `get_markets`, `get_history`, `get_levers` / `set_levers`, time control, save / load, `get_rules`, and these wiki pages. Every response is compact JSON with a short `summary`. Open decisions: a shared or a separate game for the agent, whether it may advance time, and how the agent's service connects.
+Same concepts as REST: `get_briefing`, `get_overview`, `get_region`, `get_pops`, `get_markets`, `get_history`, `get_levers` / `set_levers`, time control, `get_rules`, and these wiki pages. Every response is compact JSON with a short `summary`. Open decisions: a shared or a separate game for the agent, whether it may advance time, and how the agent's service connects.

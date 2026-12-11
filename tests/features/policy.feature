@@ -36,7 +36,7 @@ Feature: Government policy scenarios
     And other regions have at least 1% more deployed agents than in the untaxed world
     And only "north_america" collects agent work tax
 
-  @slow
+  @slow @calibration
   Scenario: Phased automation tax with UBI reduces hardship while keeping inflation bounded
     Given a new world starting in 2026
     When global lever "automation_tax" for "agents" is set to 0.5

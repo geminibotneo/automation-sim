@@ -61,16 +61,12 @@ Today each region's buildings are a single continuous capacity float that grows 
   - **`Industry` tab** ([industry-and-trade-view.md](industry-and-trade-view.md)): Keeps the output treemap and trade treemaps (exports/imports), removing the duplicated building cards (idle robot bodies are in the `Goods` tab, [spec stockpiling](stockpiling.md)).
   - Map overlay chips are unchanged.
 
-### Saves
-- Persist `buildings`, `build_progress`, `derelicts`, `wear`, `repair_progress`, and `derelict_decay` in save state.
-- Legacy saves without these fields migrate on load by converting `cap / unit_capacity` into `buildings = floor(...)` and `build_progress = frac(...)`, with `derelicts = wear = repair_progress = derelict_decay = 0`.
-
 ## Invariants
-- **Non-negative integers:** `buildings` and `derelicts` are always non-negative integers; `wear` and `derelict_decay` stay in `[0, 1)`; `build_progress` and `repair_progress` are non-negative.
+- **Non-negative integers:** `buildings` and `derelicts` are always non-negative integers (checked every week of the baseline); `wear` and `derelict_decay` stay in `[0, 1)`; `build_progress` and `repair_progress` are non-negative.
 - **Discrete completion:** capacity only increases in whole-building steps (plus continuous `building_efficiency` growth) when `build_progress` or `repair_progress` crosses an integer threshold.
 - **Maintenance conservation:** when construction points clear (`F == 1`) and owners fund full maintenance, `wear` stays 0 and no buildings become derelict.
-- **Repair cheaper than building:** restoring a derelict costs `repair_cost_share` (30%) of `unit_build_cost` and takes priority over new construction for the same building type.
-- **Money conservation & saves:** `money_check` stays within tolerance every week; mid-run save/reload resumes identically; legacy saves load cleanly.
+- **Repair cheaper than building:** restoring a derelict costs `repair_cost_share` (30%) of `unit_build_cost` (the same construction points restore 1 / `repair_cost_share` times as many buildings as they build) and takes priority over new construction for the same building type.
+- **Money conservation:** `money_check` stays within tolerance every week.
 - **Baseline stability:** default 2026–2050 run remains well-calibrated with no new run-report check failures; all local-good sectors start with at least 1 operational building in every region.
 
 ## Open questions

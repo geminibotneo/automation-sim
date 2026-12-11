@@ -11,7 +11,6 @@ Current behaviour of the feature, written in present tense (not as a diff from o
 - **Model:** mechanics, formulas, tick phase.
 - **Data / parameters:** keys in `data/` (no duplicated tables of numbers; reference pages generate those).
 - **Indicators / API / dashboard:** what is recorded, exposed, and shown.
-- **Saves:** backward-compatibility rules, if any.
 
 ## Invariants
 Lasting rules and edge cases that must always hold (and the tests that verify them). No point-in-time baseline numbers—those live in `docs/design/baseline.md`.

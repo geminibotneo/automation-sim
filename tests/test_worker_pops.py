@@ -7,9 +7,7 @@ import pytest
 import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 
-from old_saves import enc, without_researchers
 from sim import Config, World
-from sim.saves import RENAMED, from_dict, to_dict
 from sim.world import _logistic_phi, retraining
 
 scenarios("features/worker_pops.feature")
@@ -92,25 +90,6 @@ def default_agent_tech(cfg, ctx):
     ctx["agent_tech"] = cfg.tech["agents"]
 
 
-@given(parsers.parse("a world simulated for {weeks:d} weeks and downgraded to a pre-worker-pops save"))
-def downgraded_pre_worker_pops_save(cfg, make_world, ctx, weeks):
-    a = make_world()
-    for _ in range(weeks):
-        a.step()
-    d = without_researchers(to_dict(a), cfg)
-    st = d["state"]
-    sig, w0 = np.array(st.pop("sigma")["__nd__"]), np.array(st.pop("wage0")["__nd__"])
-    assert sig.shape[1] == 2
-    st.update(sigma_k=enc(sig[:, 0]), sigma_m=enc(sig[:, 1]), wage0_k=enc(w0[:, 0]), wage0_m=enc(w0[:, 1]))
-    st["dep_prev"] = enc(np.array(st["dep_prev"]["__nd__"])[:, :, 0])
-    st["auto_share_prev"] = enc(np.zeros((cfg.R, 2)))
-    old = {v: k for k, v in RENAMED.items()}
-    d["history"] = {old.get(k, k): v for k, v in d["history"].items() if not k.startswith("capability.") or k in old}
-    ctx["save"] = d
-    ctx["orig_sig"] = sig
-    ctx["orig_w0"] = w0
-
-
 @when(parsers.parse("the extra-pop world runs for {weeks:d} weeks"))
 def extra_pop_world_ran(ctx, weeks):
     assert ctx["world"].tick == weeks
@@ -131,18 +110,6 @@ def compute_retraining_boosted(ctx, boost):
 @when("agent capability is evaluated across tech levels")
 def eval_agent_capability(ctx):
     ctx["tech_levels"] = np.array([1.0, 2.0, 4.0])
-
-
-@when(parsers.parse("the pre-worker-pops save is loaded and run for {weeks:d} weeks"))
-def load_and_run_pre_worker_pops(cfg, ctx, weeks):
-    b = from_dict(ctx["save"], cfg)
-    ctx["loaded"] = b
-    ctx["loaded_sigma"] = b.sigma.copy()
-    ctx["loaded_wage0"] = b.wage0.copy()
-    ctx["loaded_dep_prev_ndim"] = b.dep_prev.ndim
-    ctx["has_new_wage_key"] = "wage.knowledge_work" in b.history and "wage_knowledge" not in b.history
-    for _ in range(weeks):
-        b.step()
 
 
 @then(parsers.parse('the configured pop types include "{pop}"'))
@@ -242,18 +209,3 @@ def unit_difficulty_matches_default(ctx, base):
     a, T = ctx["agent_tech"], ctx["tech_levels"]
     assert np.allclose(_logistic_phi(T, a, base), _logistic_phi(T, a))
 
-
-@then("legacy labor arrays and renamed indicators are migrated cleanly")
-def legacy_arrays_and_names_migrated(ctx):
-    assert np.allclose(ctx["loaded_sigma"][:, :2], ctx["orig_sig"])
-    assert np.allclose(ctx["loaded_wage0"][:, :2], ctx["orig_w0"])
-    assert ctx["loaded_dep_prev_ndim"] == 3
-    assert ctx["has_new_wage_key"]
-
-
-@then("knowledge wage history has an entry for every simulated week, unemployment stays finite, and money is conserved")
-def legacy_history_and_unemployment(ctx):
-    b = ctx["loaded"]
-    assert len(b.history["wage.knowledge_work"]) == len(b.history["gdp"])
-    assert np.isfinite(b.series("unemployment_rate")).all()
-    assert np.abs(b.series("money_check")).max() < 1e-6 * b.money0

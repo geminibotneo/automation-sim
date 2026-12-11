@@ -5,7 +5,6 @@ from pytest_bdd import given, parsers, scenarios, then, when
 
 from server import views
 from sim import World
-from sim.saves import from_dict, to_dict
 
 scenarios("features/throughput.feature")
 
@@ -61,28 +60,6 @@ def run_weeks(ctx, weeks):
         ctx["world"].step()
 
 
-@when(parsers.re(r"prior automation is set to (?P<share>[\d.]+) and the simulation runs for (?P<weeks>\d+) weeks?"))
-def set_prior_auto_and_run(ctx, share, weeks):
-    w = ctx["world"]
-    w.auto_share_prev[:] = float(share)
-    for _ in range(int(weeks)):
-        w.step()
-
-
-@when(parsers.re(r"a save without throughput fields is loaded and stepped for (?P<weeks>\d+) weeks?"))
-def load_legacy_without_throughput(cfg, ctx, weeks):
-    w = ctx["world"]
-    w.step()
-    saved = to_dict(w)
-    del saved["state"]["auto_share_prev"], saved["state"]["prod_last"]
-    legacy = from_dict(saved, cfg)
-    ctx["legacy_auto_init"] = legacy.auto_share_prev.copy()
-    ctx["legacy_prod_init"] = legacy.prod_last.copy()
-    for _ in range(int(weeks)):
-        legacy.step()
-    ctx["legacy"] = legacy
-
-
 @when(parsers.parse('the industry view is queried for "{region}"'))
 def query_industry_view(ctx, region):
     ctx["detail"] = views.region_detail(ctx["baseline"], region)
@@ -93,13 +70,19 @@ def check_uniform_throughput(ctx, pct, expected):
     np.testing.assert_allclose(ctx["prod"][pct], expected)
 
 
-@then(parsers.parse(
-    "at {pct:d}% automation eligible upstream lines reach throughput {hi:g} while other lines stay at {lo:g}"
+@then(parsers.re(
+    r"at (?P<pct>\d+)% automation eligible upstream lines "
+    r"(gain half their configured maximum boost|reach their configured maximum throughput) while other lines stay at 1.0"
 ))
-def check_eligible_throughput(cfg, ctx, pct, hi, lo):
-    prod = ctx["prod"][pct]
+def check_eligible_throughput(cfg, ctx, pct):
+    prod, share = ctx["prod"][int(pct)], int(pct) / 100
     for l, (_, out) in enumerate(cfg.lines):
-        np.testing.assert_allclose(prod[:, l], hi if out in ELIGIBLE_OUTPUTS else lo)
+        tmax = cfg.line_throughput_max[l]
+        if out in ELIGIBLE_OUTPUTS:
+            assert tmax > 1.0, f"line {l} ({out}) should be eligible for a throughput boost"
+            np.testing.assert_allclose(prod[:, l], 1.0 + (tmax - 1.0) * share)
+        else:
+            np.testing.assert_allclose(prod[:, l], 1.0)
 
 
 @then(parsers.parse(
@@ -120,29 +103,6 @@ def output_below_capacity(cfg, ctx, good):
 def money_conserved_tick(ctx):
     w = ctx["world"]
     assert abs(w.latest("money_check")) < w.money0 * 1e-9
-
-
-@then("saving and reloading preserves throughput state and produces identical next-week history")
-def save_reload_preserves_throughput(cfg, ctx):
-    w = ctx["world"]
-    assert (w.prod_last > 1.0).any()
-    saved = to_dict(w)
-    loaded = from_dict(saved, cfg)
-    np.testing.assert_array_equal(loaded.auto_share_prev, w.auto_share_prev)
-    np.testing.assert_array_equal(loaded.prod_last, w.prod_last)
-    w.step()
-    loaded.step()
-    for name in w.history:
-        np.testing.assert_array_equal(loaded.history[name][-1], w.history[name][-1])
-
-
-@then("prior automation defaults to 0.0, last throughput defaults to 1.0, and money is conserved")
-def check_legacy_throughput_defaults(ctx):
-    np.testing.assert_array_equal(ctx["legacy_auto_init"], 0.0)
-    np.testing.assert_array_equal(ctx["legacy_prod_init"], 1.0)
-    legacy = ctx["legacy"]
-    assert abs(legacy.latest("money_check")) < legacy.money0 * 1e-9
-    assert np.isfinite(legacy.latest("gdp"))
 
 
 @then("eligible upstream lines report throughput above 1.0 while non-eligible lines stay at 1.0")

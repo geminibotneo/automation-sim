@@ -84,7 +84,7 @@ def budget(w: World, region: str | None = None) -> dict:
     names = (*fiscal.METRICS, "gov_revenue", "gov_spending", "gov_balance", "gov_debt", "debt_to_gdp")
     values = {name: float(w.history[name][-1][i]) if w.history.get(name) else None for name in names}
     if not w.history.get("gov_treasury_cash"):
-        # A migrated save has opening stocks before it has any new weekly flows.
+        # Before the first recorded week there are opening stocks but no weekly flows yet.
         annual_gdp = w.annual_gdp()
         headroom = fiscal.credit_available(w, annual_gdp, w.M_cap) if w.fiscal_active else np.zeros(w.cfg.R)
         stocks = dict(treasury_cash=np.maximum(w.M_gov, 0), legacy_debt=w.legacy_debt, debt=fiscal.debt(w),
@@ -646,7 +646,6 @@ def pops(w: World, region: str | None = None) -> dict:
     # machines: same record, with running costs in place of needs, one pop per role (counted where
     # their owners live): robots at work on each physical work, and agents on each mental work with
     # their idle ones (a reserve, in the role they last had) and the share at work.
-    # Saves from before roles: one record per kind until next week.
     Mi, Pi = np.where(c.mental)[0], np.where(~c.mental)[0]
     if has:
         lab = last["lab"]
@@ -691,7 +690,7 @@ def pops(w: World, region: str | None = None) -> dict:
         rec["needs"] = {"running": r(float(w.compute_fill))}
         return rec
 
-    if by_role:
+    if by_role:                         # otherwise (no machine-pop history yet) one record per kind
         last_of = lambda k: np.asarray(hist[k][-1], float)[: c.R][ix]
         for j, name in enumerate(c.machine_pops):
             label = ("Agentic " if c.mental[j] else "Robotic ") + pop_label(c.worker_pops[j]).lower()

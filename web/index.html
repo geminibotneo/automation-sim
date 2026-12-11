@@ -78,16 +78,9 @@
     <div class="menuGrid">
       <div class="menuBox">
         <h3>New game</h3>
-        <p class="muted">Starts again from 1 January 2026. The current game is lost unless you save it.</p>
+        <p class="muted">Starts again from 1 January 2026. The current game is lost.</p>
         <label>Seed <input id="seed" type="number" value="1" min="0"></label>
         <button id="newGame" class="danger">Restart simulation</button>
-      </div>
-      <div class="menuBox">
-        <h3>Save</h3>
-        <input id="saveName" placeholder="save name, e.g. ubi-test" maxlength="64">
-        <button id="saveBtn">Save game</button>
-        <h3 style="margin-top:14px">Load</h3>
-        <div id="saveList" class="saveList"></div>
       </div>
       <div class="menuBox">
         <h3>Documentation</h3>
@@ -100,7 +93,7 @@
       <div class="menuBox">
         <h3>Server</h3>
         <p class="muted">Version <b id="menuVersion">–</b><br>Running since <span id="menuStarted">–</span></p>
-        <p class="muted">Restarting the server loads the code now on disk and starts a new game from 2026. The current game is lost unless you save it.</p>
+        <p class="muted">Restarting the server loads the code now on disk and starts a new game from 2026. The current game is lost.</p>
         <button id="restartServer" class="danger">Restart server</button>
       </div>
       <div class="menuBox">
