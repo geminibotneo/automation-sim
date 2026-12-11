@@ -19,7 +19,7 @@ Tick phase: the investment plan in the owners' budget step (`World._invest_plan`
 
 3. **Target stock per building type.** Owners plan for the demand their buildings face, not the capital they already have. At the end of each week (`World._track_demand`) each production line's **need**, in capacity units, is the larger of two signals:
    - **Unmet demand:** the line's output × demand ÷ supply of its good. That is the region's own market for regional goods, and the world market for global goods (so each region gets a share in proportion to its output). The ratio counts at most `demand_ratio_max`.
-   - **Demand held back by high prices:** where capacity is short, the price rises until demand fits, so demand ÷ supply stays at 1 even though the line earns far above normal. Owners then want the utilization their supply curve asks for at today's margin, `calibration_utilization + supply_slope · (margin − normal margin)`, without the 100% ceiling, up to `expand_max` (the same curve that sets utilization, spec automation-throughput).
+   - **Demand held back by high prices:** where capacity is short, the price rises until demand fits, so demand ÷ supply stays at 1 even though the line earns far above normal. Owners then want the utilization their supply curve asks for at today's margin, `calibration_utilization + supply_slope · (margin − normal margin)`, without the 100% ceiling, up to `expand_max` (the same curve that sets utilization, spec buildings).
 
    The need is divided by the line's productivity and smoothed (`demand_smoothing`), together with its weekly growth trend (`trend_smoothing`, at most ±`trend_max` a week). Then:
    ```

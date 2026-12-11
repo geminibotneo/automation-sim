@@ -1279,7 +1279,7 @@ function bindControls() {
     waitForRestart();
   };
 }
-// ---------------------------------------------------------------- version & server restart (spec version-and-restart)
+// ---------------------------------------------------------------- version & server restart
 function showVersion(v) {
   S.version = v;
   const date = v.date ? ` · ${v.date}` : '';

@@ -1,4 +1,4 @@
-"""Step definitions for tests/features/throughput.feature (pytest-bdd, spec automation-throughput)."""
+"""Step definitions for tests/features/throughput.feature (pytest-bdd, spec buildings)."""
 import numpy as np
 import pytest
 from pytest_bdd import given, parsers, scenarios, then, when

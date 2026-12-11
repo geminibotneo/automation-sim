@@ -1,10 +1,10 @@
-# Discrete buildings
+# Buildings and production
 
 **Status:** live
-**Date:** 2026-12-11
+**Date:** 2026-12-12
 
 ## Why
-Today each region's buildings are a single continuous capacity float that grows fractionally every week and melts away smoothly by depreciation. Replacing continuous capacity with discrete building complexes—tracked per region and building type like pops—gives the economy tangible real-estate capital with real construction lead times, explicit maintenance, repairable derelicts, and tech-driven building efficiency, while laying the groundwork for future sub-regional splits and building-level events.
+Each region's physical capital is tracked as discrete building complexes per region and building type—giving the economy real construction lead times, explicit maintenance, repairable derelicts, and tech-driven building efficiency, while laying the groundwork for sub-regional placement and building-level events. Automated upstream lines also scale throughput per unit of capacity (e.g. 24/7 robotic operation and faster automated buildout), enabling sustained 10%+ annual real GDP growth once automation scales up without adding hidden redistribution.
 
 ## How it works
 
@@ -16,18 +16,22 @@ Today each region's buildings are a single continuous capacity float that grows 
    - `wear` (`float ∈ [0, 1)`): accumulated unmaintained depreciation in building-equivalents. Each whole unit moves a building from `buildings` into `derelicts`.
    - `repair_progress` (`float ≥ 0`): accumulated repair work on derelict buildings. Each whole unit restores a derelict building to `buildings`.
    - `derelict_decay` (`float ∈ [0, 1)`): accumulated decay of unrepaired derelicts. Each whole unit permanently demolishes a derelict building.
-2. **Unit capacity and building efficiency.**
+2. **Unit capacity, building efficiency, and automation throughput.**
    - Each building type in `data/buildings.yaml` defines `unit_capacity` (output units/week per building at 2026 technology `T_production = 1`), scaled so major regions start in 2026 with roughly **50–200 operational buildings per type**.
    - One building costs `unit_build_cost = unit_capacity × build_cost` construction points.
-   - Production technology increases output per building via a modest efficiency multiplier:
+   - **Building efficiency:** production technology increases output per building via a modest multiplier:
      ```
      building_efficiency = T_production ^ production_capacity_exp
      ```
-     This stacks with `T_production`'s non-labor input reduction (`production_input_exp`) and [automation throughput](automation-throughput.md):
+     stacking with `T_production`'s non-labor input reduction (`production_input_exp`).
+   - **Per-line automation throughput:** each output line in `data/buildings.yaml` has a `throughput_max` (default `1.0`). The six upstream input and capital lines (`energy`, `raw_materials`, `chips`, `compute`, `machines`, `construction_points`) are set to **`1.5`**; other lines stay at `1.0` (a factory's `machines` line scales independently of its consumer goods lines). With `automation` as the prior week's regional labor-weighted automation share for that line, combined weekly productivity is:
      ```
      productivity = building_efficiency × (1 + (throughput_max − 1) × automation)
      ```
-   - Base capacity is `cap_base = buildings × unit_capacity`. Planned output is `Q0 = cap_base × util × mix × productivity`, and `mrel_ref = mrel0 / productivity` (preventing false throttling as efficiency rises).
+   - **Where `productivity` applies:**
+     - **Planned output:** base capacity is `cap_base = buildings × unit_capacity`, and `Q0 = cap_base × util × mix × productivity`. Each extra unit of output still requires its full labor and material recipe, and market clearing still determines actual output and sales.
+     - **Investment ROI:** scales margin per unit of capacity by `productivity`.
+     - **Competitive margin benchmark:** utilization and factory output-mix use `mrel_ref = mrel0 / productivity` (a building producing `P×` as much per unit of capacity needs `1/P` the unit margin to earn its normal return on capital; leaving `mrel0` unscaled falsely throttles high-productivity lines).
 3. **2026 calibration.**
    - Calibration computes each region's target 2026 base capacity `cap0` as before, then converts to building units `raw = cap0 / unit_capacity`.
    - `buildings = floor(raw)` and `build_progress = raw − buildings` (so the fractional remainder starts as a building partway through construction). `derelicts`, `wear`, `repair_progress`, and `derelict_decay` start at `0`.
@@ -41,7 +45,7 @@ Today each region's buildings are a single continuous capacity float that grows 
    - **Money conservation:** All construction spending (maintenance, repair, and new builds) buys `construction_points` on the local market through the existing investment channel, so `money_check` holds identically.
 
 ### Data / parameters
-- `data/buildings.yaml`: `unit_capacity` per building type (tuned for ~50–200 operational buildings per type in major regions in 2026).
+- `data/buildings.yaml`: `unit_capacity` per building type (tuned for ~50–200 operational buildings per type in major regions in 2026) and `throughput_max` per output line (`1.5` for the six upstream lines, `1.0` default).
 - `data/params.yaml` (under `investment` or `buildings`): `repair_cost_share: 0.30`.
 - `data/tech.yaml`: `production_capacity_exp: 0.09` (modest positive exponent tuned on the baseline 2026–2050 run).
 
@@ -66,8 +70,9 @@ Today each region's buildings are a single continuous capacity float that grows 
 - **Discrete completion:** capacity only increases in whole-building steps (plus continuous `building_efficiency` growth) when `build_progress` or `repair_progress` crosses an integer threshold.
 - **Maintenance conservation:** when construction points clear (`F == 1`) and owners fund full maintenance, `wear` stays 0 and no buildings become derelict.
 - **Repair cheaper than building:** restoring a derelict costs `repair_cost_share` (30%) of `unit_build_cost` (the same construction points restore 1 / `repair_cost_share` times as many buildings as they build) and takes priority over new construction for the same building type.
+- **Targeted throughput scaling:** automation throughput scales with prior-week automation, applies only to lines with `throughput_max > 1`, remains bounded by labor and material inputs, and keeps utilization and factory `machines` mix centered at `mrel_ref = mrel0 / productivity` without throttling (`tests/test_throughput.py`).
 - **Money conservation:** `money_check` stays within tolerance every week.
-- **Baseline stability:** default 2026–2050 run remains well-calibrated with no new run-report check failures; all local-good sectors start with at least 1 operational building in every region.
+- **Baseline stability:** default 2026–2050 run sustains 10%+ annual real GDP growth once automation scales, remains well-calibrated with readable CPI and no new run-report check failures, and starts every local-good sector with at least 1 operational building in every region.
 
 ## Open questions
 - Future follow-up: sub-regional placement (countries/states/cities) and building-level events/modifiers once regions are subdivided.

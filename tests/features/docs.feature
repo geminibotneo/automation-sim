@@ -1,7 +1,7 @@
 Feature: Wiki and documentation consistency
   The wiki stays in sync with the game's levers, indicators and API routes,
   and builds cleanly in strict mode: no broken links, no missing pages in the
-  navigation, and no pages (such as a new spec) left out of it (spec wiki).
+  navigation, and no pages (such as a new spec) left out of it.
 
   Scenario: Every lever is explained on the levers page
     Given the game configuration

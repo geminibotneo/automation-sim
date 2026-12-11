@@ -202,8 +202,8 @@ class World:
         self.bill_s = None              # smoothed bills research could cut (mental work, physical work, inputs)
         self.bill0 = None               # the same in 2026
         self.dep_prev = None            # last week's agent placement, owner x work region x mental work (agents stay put)
-        self.auto_share_prev = np.zeros((R, NW))  # last week's share of each work done by machines (spec automation-throughput)
-        self.prod_last = np.ones((R, L))         # effective throughput per unit of capacity (spec automation-throughput)
+        self.auto_share_prev = np.zeros((R, NW))  # last week's share of each work done by machines (spec buildings)
+        self.prod_last = np.ones((R, L))         # effective throughput per unit of capacity (spec buildings)
         # Households with and without a job (spec going-without): smoothed net income per person,
         # (region, pop, [employed, jobless]); and how spread out budgets are within a group.
         self.inc_pp_s = np.zeros((R, NP, 2))
@@ -284,7 +284,7 @@ class World:
         return self.T["production"] ** self.cfg.tech["production_capacity_exp"]
 
     def _auto_throughput(self, A: np.ndarray, frozen: bool) -> np.ndarray:
-        """Automation throughput multiplier per production line (R, L), spec automation-throughput."""
+        """Automation throughput multiplier per production line (R, L), spec buildings."""
         c = self.cfg
         prod = np.ones((c.R, c.L))
         if frozen or not np.any(c.line_throughput_max > 1.0):
@@ -1360,7 +1360,7 @@ class World:
             self.mrel0 = mrel.copy()
             self.mix0 = self.mix.copy()
         # supply curve: produce more when the margin is above normal, less when below.
-        # Scale normal per-unit margin by 1 / productivity (spec automation-throughput) so higher throughput
+        # Scale normal per-unit margin by 1 / productivity (spec buildings) so higher throughput
         # per unit of capacity does not falsely throttle utilization or factory mix.
         mrel_ref = self.mrel0 / productivity
         u0 = pp["calibration_utilization"]

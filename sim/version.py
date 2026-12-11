@@ -1,4 +1,4 @@
-"""Which version of the code is running (spec version-and-restart).
+"""Which version of the code is running.
 
 The version is the git commit of the checkout: its short hash and date, and whether the
 checkout has uncommitted changes. Outside a git checkout it is unknown.

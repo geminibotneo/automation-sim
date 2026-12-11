@@ -63,7 +63,7 @@ Why the model is the way it is. Each entry records a decision made while buildin
 49. **A labor shortage counts only beyond rounding (fix).** Output was cut whenever the share of planned work done was below 1, and a fill of 1 minus one rounding step happened by chance; it then locked that week's goods shortage in as a labor shortage, so the order of a sum could change a whole run. The baseline moves within the model's normal sensitivity.
 50. **`agent_output_per_week` shows what an agent earns (fix).** It was multiplied by 7/365 instead of the wage because a variable name was reused.
 
-## Automation throughput (spec [automation-throughput](../specs/automation-throughput.md), 2026-12-07)
+## Automation throughput ([spec buildings](../specs/buildings.md), 2026-12-07)
 
 - **Automation raises output per unit of installed capacity in six upstream lines** (`energy`, `raw_materials`, `chips`, `compute`, `machines`, `construction_points`) up to `1.5×`, scaled by prior-week regional automation shares (`auto_share_prev`).
 - **Utilization and factory mix use `mrel_ref = mrel0 / productivity`.** Because a higher-throughput building needs proportionally less margin per unit of output to earn its normal return on capital, scaling the benchmark prevents false throttling.
@@ -140,5 +140,5 @@ Why the model is the way it is. Each entry records a decision made while buildin
 20. **Real GDP alongside GDP.** Prices fall to about 0.3 of 2026, so GDP in current prices looked like a depression while real output grew 1.6×.
 21. **The calibrated start is recorded as a provisional week 0**, replaced by the first played week, so the dashboard shows numbers before the game starts.
 
-## Wiki (spec [wiki](../specs/wiki.md), 2026-12-06)
+## Wiki (2026-12-06)
 17. **The design document became this wiki.** One long file had already drifted from the code. Reference pages are generated from `data/` and the code, indicator descriptions live in `data/metrics.yaml`, and tests check that levers, indicators, API routes and specs are documented.
