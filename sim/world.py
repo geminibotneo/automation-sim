@@ -74,21 +74,37 @@ def _logistic_phi(T, d: dict, difficulty=1.0):
     return d["phi_max"] / (1.0 + np.exp(-d["phi_k"] * (np.log(T) - np.log(d["phi_half"] * difficulty))))
 
 
-def retraining(jobless, gap, rate, boost=1.0):
+def switch_share(gain, sensitivity, cap=1.0):
+    """The one switching rule (spec gig-labor-market): the share of a pool that moves in a week is
+    min(sensitivity x relative gain, cap), and nothing when the gain is zero or negative. cap
+    (switching.max_share, 0.25) is the most that can move in one week."""
+    return np.minimum(sensitivity * np.maximum(gain, 0.0), cap)
+
+
+def retraining(looking, income, rate, sensitivity=1.0, boost=1.0, premium=None, cap=1.0):
     """People a week who retrain from each worker pop to each other one, (R, source, destination)
-    (spec worker-pops). jobless, gap (R, NW): jobless people and the open jobs a pop can't fill from its
-    own jobless. They move only into pops with such jobs, at the destination's entry rate; each
-    source's jobless and each destination's open jobs are shared out in proportion. With two pops
-    this is rate[d] * min(gap[d], jobless[s])."""
-    NW = jobless.shape[1]
+    (spec gig-labor-market). looking (R, NW): people looking for other work (idle roster time in
+    full-time people plus everyone off the roster); income (R, NW): what a person on each pop's roster
+    gets a week (worked share x wage after tax + idle share x benefit). From a to b:
+    looking[a] x min(sensitivity x gap, cap) x rate[b] x boost, gap = max(income[b] / income[a] / r - 1, 0).
+    r stands in for the cost of training until education is priced: premium (R, NW) is each pop's
+    2026 full-week wage after tax, and r = max(premium[b] / premium[a], 1), so moving up the pay
+    ladder needs more than its 2026 premium and moving down any gain (r = 1 without premium).
+    A source never sends more than all its people looking (shares scaled down to 1 if needed)."""
+    NW = looking.shape[1]
     off = 1.0 - np.eye(NW)[None, :, :]
-    un_sd = jobless[:, :, None] * off
-    gap_sd = gap[:, None, :] * off
-    un_to = un_sd.sum(1, keepdims=True)                         # jobless of other pops, per destination
-    gap_from = gap_sd.sum(2, keepdims=True)                     # open jobs elsewhere, per source
-    cap_d = np.where(un_to > 0, gap_sd * un_sd / np.maximum(un_to, 1e-300), 0.0)
-    cap_s = np.where(gap_from > 0, un_sd * gap_sd / np.maximum(gap_from, 1e-300), 0.0)
-    return np.asarray(rate)[None, None, :] * np.asarray(boost, float).reshape(-1, 1, 1) * np.minimum(cap_d, cap_s)
+    inc = np.maximum(np.asarray(income, float), 0.0)
+    ratio = np.where(inc[:, :, None] > 0, inc[:, None, :] / np.maximum(inc[:, :, None], 1e-300),
+                     np.where(inc[:, None, :] > 0, np.inf, 1.0))
+    if premium is not None:
+        p = np.maximum(np.asarray(premium, float), 1e-300)
+        ratio = ratio / np.maximum(p[:, None, :] / p[:, :, None], 1.0)
+    gap = ratio - 1.0
+    share = switch_share(gap, sensitivity, cap) * off
+    share = share * np.asarray(rate)[None, None, :] * np.asarray(boost, float).reshape(-1, 1, 1)
+    tot = share.sum(2, keepdims=True)
+    share = share * np.where(tot > 1, 1 / np.maximum(tot, 1e-300), 1.0)
+    return np.maximum(looking, 0)[:, :, None] * share
 
 
 class World:
@@ -200,6 +216,19 @@ class World:
         self.mix0 = None
         self.roi0 = None
         self.roi_s = None
+        # owner investment by target stock (spec owner-investment)
+        self.need_s = None              # smoothed capacity each line's demand needs (R, L), in capacity units
+        self.trend_s = None             # smoothed weekly growth of that need (R, L)
+        self.normal_use = None          # each building type's need / capacity in 2026 (R, B)
+        self.rob_next = None            # what the next robot bought earns after tax, per week (R,)
+        self.rob_target = None          # robots that could be deployed profitably at planned work (R,)
+        self.alloc_s = None             # owners' split of the money for new capital over the options (R, B+1)
+        self.D_want = None              # work wanted last week (R, NW): machines are placed against it
+        self.rob_on = None              # robots in service (R,), spec gig-labor-market; None: all of them
+        self.rob_unhoused = np.zeros(R)  # robots without commercial storage last week (spec gig-labor-market)
+        self.fric_share = None          # share of each pop off the rosters at the 2026 start: between jobs (R, NW)
+        self.premium0 = None            # each pop's 2026 full-week wage after tax (R, NW): stands in for training cost
+        self.inv_plan = None            # this week's investment plan, for the dashboard
         self.transfers_s = np.zeros(R)
         # Stocks of storable goods (spec stockpiling): owners' commercial stocks (the robot_bodies
         # column holds idle robot bodies, in units), households' pantries per pop, the region's
@@ -284,7 +313,31 @@ class World:
 
     def _comm_used(self) -> np.ndarray:
         """Commercial storage in use (R,): every storable good owners hold, idle robot bodies included."""
-        return self.stock_comm[:, self.cfg.storable].sum(1)
+        c = self.cfg
+        return self.stock_comm[:, c.storable & c.stock_trade].sum(1) + self._robot_space()
+
+    def _robot_rent(self, pb) -> np.ndarray:
+        """Weekly cost of one robot's storage space (R,), credits (spec gig-labor-market): its space x
+        the warehouse cost per unit of space x (depreciation + warehouses' normal return a week)."""
+        c = self.cfg
+        if not c.stock_on or c.warehouse_b is None or self.roi0 is None:
+            return np.zeros(c.R)
+        wb = c.warehouse_b
+        space = c.unit_build_cost[wb] / c.storage_per_building[wb] * pb[:, c.gi["construction_points"]]
+        ret = np.maximum(np.nan_to_num(self.roi0[:, wb]), 0.0) / 52
+        return c.robot_space * space * (c.depreciation[wb] + ret)
+
+    def _robot_space(self) -> np.ndarray:
+        """Commercial storage the robot fleet takes (R,), bn units: robots.storage_per_robot each."""
+        return self.robots * self.cfg.robot_space * K
+
+    def _space_factor(self) -> np.ndarray:
+        """Storage per unit of each storable good (R, G): 1, robot bodies their robot's space per body unit."""
+        c = self.cfg
+        f = np.ones((c.R, c.G))
+        if c.rb_good is not None:
+            f[:, c.rb_good] = c.robot_space / np.maximum(self.body_cost, 1e-300)
+        return f
 
     def _hh_cap_pop(self, cap_hh) -> np.ndarray:
         """Household storage per pop (R, NP): by each pop's share of the region's housing (spec stockpiling)."""
@@ -298,8 +351,9 @@ class World:
         fl = float(self.cfg.stock.get("restock_fill_floor", 0.95))
         return np.clip((self.fill_last - fl) / max(1 - fl, 1e-9), 0.0, 1.0)
 
-    def _comm_plan(self, frozen: bool) -> dict:
-        """Owners' target stocks and restocking demand this week (spec stockpiling), (R, G) units."""
+    def _comm_plan(self, frozen: bool, reserved=0.0) -> dict:
+        """Owners' target stocks and restocking demand this week (spec stockpiling), (R, G) units.
+        reserved (R,): room taken by the robots owners buy this week (robots keep their place first)."""
         c = self.cfg
         sp = c.stock
         cap = self._storage(frozen)["comm"]
@@ -308,12 +362,12 @@ class World:
             target = np.zeros((c.R, c.G))
         else:
             target = c.target_weeks_comm[None, :] * self.use_s
-            room = np.maximum(cap - self.stock_comm[:, c.storable & ~c.stock_trade].sum(1), 0)   # beside idle robots
+            room = np.maximum(cap - self._robot_space(), 0)   # beside the robot fleet
             tt = target.sum(1)
             target *= np.where(tt > room, room / np.maximum(tt, 1e-300), 1.0)[:, None]
         gap = np.maximum(target - self.stock_comm, 0) * c.stock_trade[None, :]
         q = sp["lambda_restock"] * gap * self._restock_gate()
-        head = np.maximum(cap - used, 0)
+        head = np.maximum(cap - used - reserved, 0)
         tq = q.sum(1)
         q *= np.where(tq > head, head / np.maximum(tq, 1e-300), 1.0)[:, None]
         return dict(target=target, restock=q, cap=cap)
@@ -372,10 +426,11 @@ class World:
         offer *= np.where(tot > short2, short2 / np.maximum(tot, 1e-300), 1.0)[None, :]
         return np.where(m, local + buffer + offer, 0.0)
 
-    def _update_comm_stocks(self, frozen, S, D, Din, F, Fin, SR, rel, q_restock, q_hh, target) -> dict:
+    def _update_comm_stocks(self, frozen, S, D, Din, F, Fin, SR, rel, q_restock, q_hh, target, arriving=0.0) -> dict:
         """Owners' stocks after the markets (spec stockpiling): stock sold leaves, restocking arrives,
         unsold output is stored while there is room and the stock is below max_stock_multiple x its
-        target (the rest is lost), then spoilage. Returns the week's flows (R, G) units."""
+        target (the rest is lost), then spoilage. arriving (R,): room the robots bought this week take
+        (spec gig-labor-market). Returns the week's flows (R, G) units."""
         c = self.cfg
         trade = c.stock_trade[None, :]
         sold = rel * SR
@@ -386,8 +441,8 @@ class World:
         unsold = np.where(trade, np.minimum(unsold, keep), unsold)
         if frozen and c.rb_good is not None:      # the robot fleet stays fixed in the settle-in
             unsold[:, c.rb_good] = 0.0
-        head = np.maximum(self._storage(frozen)["comm"] - self._comm_used(), 0)
-        tu = unsold.sum(1)
+        head = np.maximum(self._storage(frozen)["comm"] - self._comm_used() - arriving, 0)
+        tu = (unsold * self._space_factor()).sum(1)
         stored = unsold * np.where(tu > head, head / np.maximum(tu, 1e-300), 1.0)[:, None]
         self.stock_comm = np.where(trade, self.stock_comm + stored, self.stock_comm)
         spoiled = np.where(trade, self.stock_comm * c.spoilage[None, :], 0.0)
@@ -587,11 +642,11 @@ class World:
         births = d["births"][:, None] * age[:, :, 1] * (1 - pp["famine_birth_cut"] * sev) * wk
         to_w = age[:, :, 0] / pp["years_as_child"] * wk
         to_o = age[:, :, 1] / pp["years_working"] * wk
-        # working-age people in households with a job: they die at their group's rate and retire;
-        # new adults join without a job
+        # working-age people on a roster: they die at their group's rate and retire; new adults join
+        # the roster (spec gig-labor-market)
         We = age[:, :, 1] * fe
         rate_we = d["rates"][:, None, 1] * hm[:, None] * mult_g[..., 0] + fam_g[..., 0]
-        We = np.maximum(We * (1 - rate_we * wk - wk / pp["years_working"]), 0)
+        We = np.maximum(We * (1 - rate_we * wk - wk / pp["years_working"]), 0) + to_w
         self.age = np.maximum(age + np.stack([births - to_w, to_w - to_o, to_o], -1) - dead, 0)
         self.N = self.age.sum(-1)
         W = self.age[:, :, 1]
@@ -641,16 +696,14 @@ class World:
         rd_w[:, c.rd_support] += credits * (1 - s) / prices[:, c.WG[c.rd_support]]
         return rd_w
 
-    def _labor(self, Q, A, rd_w, pb, pol):
-        """Who does the work (spec worker-pops). rd_w (R, NW): work research buys.
-        Mental work: agents from any region, then local humans. Physical work: robots in the
-        region, then local humans. Returns arrays per region and kind of work (R, NW)."""
+    def _place_machines(self, D, pb, pol):
+        """Where agents and robots are in service this week (spec gig-labor-market): decided once per
+        week against D (R, NW), the work wanted last week, from last week's placement and the
+        switching rule; every labor pass of the week uses this placement."""
         c = self.cfg
         R = c.R
-        wage = self.preg[:, c.WG]                                 # per unit of work (R, NW)
-        prod = c.prod_w                                           # output per worker (R, NW)
-        D_lines = self._work_demand(Q, A)
-        D = D_lines + rd_w
+        wage = self.preg[:, c.WG]
+        prod = c.prod_w
         Mi = np.where(c.mental)[0]
         Pi = np.where(~c.mental)[0]
         nm = len(Mi)
@@ -663,32 +716,47 @@ class World:
         v = self.qa[:, None, None] * (prod[:, Mi] * wage[:, Mi])[None, :, :]   # gross value of one agent
         v_net = v * (1.0 - ta[None, :, None])                     # after work-region tax
         per = self.qa[:, None, None] * prod[None, :, Mi] * K      # work units one agent does
-        # Deployment ramps up with the margin over running cost (tasks and machines differ),
-        # instead of switching every machine in a region on or off at once.
-        ramp = c.tech["deploy_ramp"]
-        s_a = np.clip((v_net / np.maximum(cost_a, 1e-12)[:, None, None] - 1) / ramp, 0.0, 1.0)
-        lim = self.phi_w[:, None, Mi] * D[None, :, Mi] * s_a     # work an owner's agents may take
+        # Machines switch gradually: each week the share that moves is min(s x relative gain, cap).
+        # Machines work up to the phi x work limit.
+        sens, cap = c.params["switching"]["sensitivity"], c.params["switching"]["max_share"]
+        lim = self.phi_w[:, None, Mi] * D[None, :, Mi]           # work an owner's agents may take
         prof = v_net > cost_a[:, None, None]
+        mrg = v_net / np.maximum(cost_a, 1e-12)[:, None, None] - 1   # an agent's margin at each placement
+        order = np.argsort(-(v_net - cost_a[:, None, None]).ravel(), kind="stable")
         used = np.zeros((R, nm))
         dep_oj = np.zeros((R, R, nm))
-        rem = avail.copy()
-        marg = 0.0
-        # Agents stay where they worked last week (agents stay put): each owner keeps all but
-        # agent_move_per_week of its agents on a region's work, while they are profitable there and
-        # the work is there. The rest are placed below, wherever they earn most after tax.
+        pool = avail.copy()             # agents looking for a placement this week
+        moved = np.zeros((R, R, nm))
         if self.dep_prev is not None:
-            keep = 1.0 - c.tech["agent_move_per_week"]
-            for o in range(R):
-                for j in range(R):
-                    for m in range(nm):
-                        if not prof[o, j, m] or self.dep_prev[o, j, m] <= 0 or rem[o] <= 0:
-                            continue
-                        room = max(lim[o, j, m] - used[j, m], 0.0)
-                        take = min(self.dep_prev[o, j, m] * keep, room / per[o, j, m], rem[o])
-                        dep_oj[o, j, m] += take
-                        used[j, m] += take * per[o, j, m]
-                        rem[o] -= take
-        for idx in np.argsort(-(v_net - cost_a[:, None, None]).ravel(), kind="stable"):
+            # in service: where they worked last week (fewer if the fleet shrank)
+            prev = self.dep_prev.sum((1, 2))
+            stay = self.dep_prev * np.where(prev > avail, avail / np.maximum(prev, 1e-300), 1.0)[:, None, None]
+            idle = np.maximum(avail - stay.sum((1, 2)), 0)
+            stay = stay * (1 - switch_share(-mrg, sens, cap))         # unprofitable placements: some leave service
+            # agents keep their placement while the work is there, best-earning placements first
+            for idx in order:
+                o, jm = divmod(int(idx), R * nm)
+                j, m = divmod(jm, nm)
+                if stay[o, j, m] <= 0:
+                    continue
+                room = max(lim[o, j, m] - used[j, m], 0.0)
+                take = min(stay[o, j, m], room / per[o, j, m])
+                dep_oj[o, j, m] = take
+                used[j, m] += take * per[o, j, m]
+            displaced = (stay - dep_oj).sum((1, 2))          # their work is gone: they look elsewhere
+            # moving: the best placement an owner can still get, against each current one
+            room_now = np.maximum(lim - used[None, :, :], 0.0)
+            better = np.where(prof & (room_now > 1e-12), v_net, 0.0).max((1, 2))
+            gain = np.where(v_net > 0, better[:, None, None] / np.maximum(v_net, 1e-300) - 1, 0.0)
+            moved = dep_oj * switch_share(gain, sens, cap)
+            dep_oj = dep_oj - moved
+            used -= (moved * per).sum(0)
+            # idle agents enter service at the margin of the best placement they can get
+            enter = switch_share(better / np.maximum(cost_a, 1e-12) - 1, sens, cap) * idle
+            pool = displaced + moved.sum((1, 2)) + enter
+        rem = pool.copy()
+        marg = 0.0
+        for idx in order:
             o, jm = divmod(int(idx), R * nm)
             j, m = divmod(jm, nm)
             if not prof[o, j, m]:
@@ -702,16 +770,16 @@ class World:
             rem[o] -= take
             if rem[o] <= 1e-12 and take * per[o, j, m] < room - 1e-12 and marg == 0.0:
                 marg = float(v_net[o, j, m])
-        dep = dep_oj.sum((0, 2))
-        earn_oj = dep_oj * per * wage[None, :, Mi]
-        agent_rev_owner = earn_oj.sum((1, 2))                               # gross earnings of each owner's agents
-        agent_rev_net_owner = (earn_oj * (1.0 - ta[None, :, None])).sum((1, 2))   # after work-region tax, paid to owner
-        agent_tax_work = earn_oj.sum((0, 2)) * ta                           # tax collected by each work region
-        # room for more agents: profitable work nobody does, minus idle agents
-        work_avail = np.where(prof, lim, 0.0).max(0)
-        unfilled = np.maximum(work_avail - used, 0).sum()
-        room_ratio = unfilled / max(used.sum(), 1e-12) - rem.sum() / max(avail.sum(), 1e-12)
-        best_v = np.where(prof, v_net, 0.0).max((1, 2))
+        # movers that found no better room go back where they were, while the work is still there
+        mv = moved.sum((1, 2))
+        back_share = np.where(mv > 0, np.minimum(rem, mv) / np.maximum(mv, 1e-300), 0.0)
+        back = moved * back_share[:, None, None]
+        for o in np.nonzero(back_share > 0)[0]:
+            for j, m in zip(*np.nonzero(back[o] > 0)):
+                room = max(lim[o, j, m] - used[j, m], 0.0)
+                take = min(back[o, j, m], room / per[o, j, m])
+                dep_oj[o, j, m] += take
+                used[j, m] += take * per[o, j, m]
         # robots: regional, on the physical work that pays best (owners count automation_tax.robots
         # in deployment and returns, spec government)
         avail_r = self.robots * self.compute_fill
@@ -719,34 +787,251 @@ class World:
         vr = self.qr[:, None] * prod[:, Pi] * wage[:, Pi]
         vr_net = vr * (1.0 - tr[:, None])
         cost_r = self.cr * self.pg[c.gi["compute"]] + self.er * pb[:, c.gi["energy"]] + self.mr * pb[:, c.gi["machines"]]
-        capR = self.phi_w[:, Pi] * D[:, Pi] / (self.qr[:, None] * prod[:, Pi] * K)
-        capR = capR * np.clip((vr_net / np.maximum(cost_r, 1e-12)[:, None] - 1) / ramp, 0.0, 1.0)
+        capR = self.phi_w[:, Pi] * D[:, Pi] / (self.qr[:, None] * prod[:, Pi] * K)   # robots the work has room for
+        mr_ = vr_net / np.maximum(cost_r, 1e-12)[:, None] - 1                       # a robot's margin at each work
+        # robots in service work best-paid work first; those beyond the work leave service at once
+        on = avail_r.copy() if self.rob_on is None else np.minimum(self.rob_on, avail_r)
         depR = np.zeros_like(capR)
-        left = avail_r.copy()
+        left = on.copy()
         rows = np.arange(R)
-        for p in np.argsort(-vr_net, axis=1, kind="stable").T:
+        porder = np.argsort(-vr_net, axis=1, kind="stable").T
+        for p in porder:
             depR[rows, p] = np.minimum(left, capR[rows, p])
             left = left - depR[rows, p]
+        room_p = np.maximum(capR - depR, 0.0)
+        depR = depR * (1 - switch_share(-mr_, sens, cap))        # unprofitable work: some leave service
+        # idle robots enter service at the margin of the best work with room
+        open_p = (room_p > 1e-12) & (mr_ > 0)
+        m_star = np.where(open_p, mr_, 0.0).max(1)
+        enter = switch_share(m_star, sens, cap) * np.maximum(avail_r - on, 0)
+        for p in porder:
+            add = np.where(open_p[rows, p], np.minimum(enter, room_p[rows, p]), 0.0)
+            depR[rows, p] += add
+            enter = enter - add
+        return dict(dep_oj=dep_oj, depR=depR, marg=marg, avail=avail, avail_r=avail_r, cost_a=cost_a, ta=ta,
+                    v_net=v_net, per=per, prof=prof, order=order, tr=tr, vr_net=vr_net, cost_r=cost_r, mr_=mr_)
+
+    def _labor(self, Q, A, rd_w, pb, pol, pl):
+        """Who does the work (spec worker-pops) at output Q. rd_w (R, NW): work research buys.
+        pl: this week's machine placement (_place_machines). Mental work: placed agents, then local
+        humans; physical work: placed robots, then local humans. Machines do at most phi x the work;
+        when the work is less, the extra machines idle in service. Returns arrays per region and kind of work (R, NW)."""
+        c = self.cfg
+        R = c.R
+        wage = self.preg[:, c.WG]                                 # per unit of work (R, NW)
+        prod = c.prod_w                                           # output per worker (R, NW)
+        D_lines = self._work_demand(Q, A)
+        D = D_lines + rd_w
+        Mi = np.where(c.mental)[0]
+        Pi = np.where(~c.mental)[0]
+        nm = len(Mi)
+        dep_oj, per, v_net, prof, ta = pl["dep_oj"], pl["per"], pl["v_net"], pl["prof"], pl["ta"]
+        # agents: the work they can do at this output, best-earning placements first
+        lim = self.phi_w[:, None, Mi] * D[None, :, Mi]
+        used = np.zeros((R, nm))
+        work_oj = np.zeros((R, R, nm))
+        for idx in pl["order"]:
+            o, jm = divmod(int(idx), R * nm)
+            j, m = divmod(jm, nm)
+            if dep_oj[o, j, m] <= 0:
+                continue
+            take = min(dep_oj[o, j, m] * per[o, j, m], max(lim[o, j, m] - used[j, m], 0.0))
+            work_oj[o, j, m] = take
+            used[j, m] += take
+        placed_a = (dep_oj * per).sum(0)                          # work the placed agents could do (R, nm)
+        phi_a = np.where(dep_oj > 0, self.phi_w[:, None, Mi], 0.0).max(0)
+        dep = dep_oj.sum((0, 2))
+        earn_oj = work_oj * wage[None, :, Mi]
+        agent_rev_owner = earn_oj.sum((1, 2))                               # gross earnings of each owner's agents
+        agent_rev_net_owner = (earn_oj * (1.0 - ta[None, :, None])).sum((1, 2))   # after work-region tax, paid to owner
+        agent_tax_work = earn_oj.sum((0, 2)) * ta                           # tax collected by each work region
+        # room for more agents: profitable work nobody does, minus idle agents
+        work_avail = np.where(prof, lim, 0.0).max(0)
+        unfilled = np.maximum(work_avail - used, 0).sum()
+        idle_a = max(pl["avail"].sum() - dep_oj.sum(), 0.0)
+        room_ratio = unfilled / max(used.sum(), 1e-12) - idle_a / max(pl["avail"].sum(), 1e-12)
+        best_v = np.where(prof, v_net, 0.0).max((1, 2))
+        # robots: the placed ones work up to the room at this output
+        unit_r = self.qr[:, None] * prod[:, Pi] * K
+        capR = self.phi_w[:, Pi] * D[:, Pi] / unit_r
+        depR = pl["depR"]
+        workR = np.minimum(depR, capR)
         M = np.zeros((R, c.NW))                                   # work done by machines
         M[:, Mi] = used
-        M[:, Pi] = depR * self.qr[:, None] * prod[:, Pi] * K
+        M[:, Pi] = workR * unit_r
+        Mp = np.zeros((R, c.NW))                                  # work the placed machines could do
+        Mp[:, Mi] = placed_a
+        Mp[:, Pi] = depR * unit_r
+        phi_m = np.zeros((R, c.NW))
+        phi_m[:, Mi] = phi_a
+        phi_m[:, Pi] = np.where(depR > 0, self.phi_w[:, Pi], 0.0)
+        mr_, cost_r, avail_r = pl["mr_"], pl["cost_r"], pl["avail_r"]
+        vr_net = pl["vr_net"]
         best_r = vr_net.max(1)
+        # the next robot bought: the best work with room left; with no room it would sit idle and earn nothing
+        open_w = (capR - depR > 1e-9) & (mr_ > 0)
+        next_r = np.where(open_w, vr_net, 0.0).max(1)
+        capR = np.where(mr_ > 0, capR, 0.0)                         # robots that could work profitably
         room_r = np.where(best_r > cost_r, (capR.sum(1) - avail_r) / np.maximum(avail_r, 1e-9), -1.0)
         rob_marg = best_r * np.clip(room_r / 0.10, 0.0, 1.0)
         # humans fill the rest
         H = self.workers() * prod * K
         emp = np.clip(D - M, 0, H)
         f = np.where(D > 0, (M + emp) / np.maximum(D, 1e-12), 1.0)
-        return dict(D=D, D_lines=D_lines, M=M, H=H, emp=emp, f=np.minimum(f, 1),
+        # the most work the placed machines and all humans can do together: machines do at most phi of it
+        most = np.minimum(Mp + H, np.where(phi_m < 1 - 1e-9, H / np.maximum(1 - phi_m, 1e-9), np.inf))
+        f_lim = np.where(D > 0, np.minimum(most / np.maximum(D, 1e-12), 1.0), 1.0)
+        return dict(D=D, D_lines=D_lines, M=M, H=H, emp=emp, f=np.minimum(f, 1), f_lim=f_lim,
                     A_units=M[:, Mi].sum(1), R_units=M[:, Pi].sum(1),
-                    agents_dep=dep, robots_dep=depR.sum(1), agent_marg=marg, cost_a=cost_a,
+                    agents_dep=dep, robots_dep=depR.sum(1), agent_marg=pl["marg"], cost_a=pl["cost_a"],
                     agent_room=room_ratio, agent_best_v=best_v, agent_rev_owner=agent_rev_owner,
                     agent_rev_net_owner=agent_rev_net_owner, agent_tax_work=agent_tax_work,
                     robot_rev=(M[:, Pi] * wage[:, Pi]).sum(1),
-                    rob_marg=rob_marg, cost_r=cost_r, dep_oj=dep_oj,
+                    rob_marg=rob_marg, rob_best=best_r, rob_next=next_r, rob_target=capR.sum(1), cost_r=cost_r, dep_oj=dep_oj,
                     # by role, counted where the owners live (Pops view): owner x mental / physical work
                     agent_earn_ow=earn_oj.sum(1), agent_tax_ow=(earn_oj * ta[None, :, None]).sum(1),
                     robots_dep_w=depR, robot_earn_w=M[:, Pi] * wage[:, Pi])
+
+    def _track_demand(self, Q, D, S, productivity, mrel, mrel_ref):
+        """Smoothed capacity each line's demand needs, and its trend (spec owner-investment).
+        Two signals, the larger counts: (1) unmet demand: a line faces its output scaled by demand /
+        supply of its good (the region's own market for regional goods, the world market in proportion
+        to its output for global goods); (2) demand held back by high prices: the utilization owners
+        would choose at this margin (the supply curve, without the 100% ceiling)."""
+        c = self.cfg
+        ip = c.params["investment"]
+        pp = c.params["production"]
+        g = c.line_output
+        glob = c.is_global[g]
+        Dt, St = D.sum(0), S.sum(0)
+        ratio_w = np.where(St[g] > 0, Dt[g] / np.maximum(St[g], 1e-12), 1.0)
+        ratio_r = np.where(S[:, g] > 0, D[:, g] / np.maximum(S[:, g], 1e-12), 1.0)
+        ratio = np.clip(np.where(glob[None, :], ratio_w[None, :], ratio_r), 0.0, ip["demand_ratio_max"])
+        need = Q * ratio / np.maximum(productivity, 1e-12)
+        u_star = np.clip(pp["calibration_utilization"] + pp["supply_slope"] * (mrel - mrel_ref), 0.0, ip["expand_max"])
+        need = np.maximum(need, self.cap[:, c.line_building] * self.mix * u_star)
+        if self.need_s is None:
+            self.need_s = need.copy()
+            self.trend_s = np.zeros_like(need)
+            return
+        new = self.need_s + ip["demand_smoothing"] * (need - self.need_s)
+        growth = np.where(self.need_s > 1e-12, new / np.maximum(self.need_s, 1e-12) - 1.0, 0.0)
+        self.trend_s = np.clip(self.trend_s + ip["trend_smoothing"] * (growth - self.trend_s),
+                               -ip["trend_max"], ip["trend_max"])
+        self.need_s = new
+
+    def _invest_plan(self, rest, maint_val, roi, pb):
+        """Owners' investment by target stock (spec owner-investment). rest: money after R&D (R,).
+        Maintenance first; then each option's gap to its target, funded best smoothed return
+        first while it earns at least its normal return. Returns (cp_val (R, B), rb_val (R,), plan)."""
+        c = self.cfg
+        ip = c.params["investment"]
+        R, B, L = c.R, c.B, c.L
+        gcp, grb = c.gi["construction_points"], c.gi["robot_bodies"]
+        lb = np.asarray(c.line_building)
+        # capacity the demand needs, per building type (with expected growth)
+        need_now = np.zeros((R, B))
+        need_ahead = np.zeros((R, B))
+        if self.need_s is not None:
+            grow = np.maximum(1.0 + self.trend_s * ip["planning_horizon"], 0.0)
+            for b in range(B):
+                ls = lb == b
+                need_now[:, b] = self.need_s[:, ls].sum(1)
+                need_ahead[:, b] = (self.need_s[:, ls] * grow[:, ls]).sum(1)
+        else:
+            need_now = self.cap.copy()
+            need_ahead = self.cap.copy()
+        if self.normal_use is None:     # "full" = as full as in 2026
+            self.normal_use = np.where(self.cap > 0, need_now / np.maximum(self.cap, 1e-12), 1.0)
+            self.normal_use = np.where(self.normal_use > 1e-9, self.normal_use, 1.0)
+        target = np.zeros((R, B + 1))
+        stock = np.zeros((R, B + 1))
+        target[:, :B] = need_ahead / self.normal_use / c.unit_capacity[None, :]
+        stock[:, :B] = self.buildings + self.build_progress
+        rob_target = self.rob_target if self.rob_target is not None else self.robots
+        target[:, B] = rob_target
+        if c.stock_on and c.warehouse_b is not None:
+            # warehouses make nothing: enough for commercial storage at its target fill (spec stockpiling)
+            wb = c.warehouse_b
+            st = self._storage()
+            need_cap = self._comm_used() / c.stock["warehouse_target_fill"] - st["onsite"]
+            target[:, wb] = np.maximum(need_cap, 0.0) / c.storage_per_building[wb]
+        stock[:, B] = self.robots
+        gap = np.maximum(target - stock, 0.0)
+        close = ip["gap_close_per_week"]
+        want = np.zeros((R, B + 1))
+        want[:, :B] = close * gap[:, :B] * c.unit_build_cost[None, :] * pb[:, [gcp]]
+        bodies = c.tech["robots"]["retire_rate"] * self.robots + close * gap[:, B]
+        if c.stock_on:
+            # robots live in commercial storage (spec gig-labor-market): owners buy only what fits in the
+            # free room, plus the place of the robots wearing out
+            head = np.maximum(self._storage()["comm"] - self._comm_used(), 0.0) / (c.robot_space * K)
+            bodies = np.minimum(bodies, head + c.tech["robots"]["retire_rate"] * self.robots)
+        want[:, B] = bodies * self.body_cost * K * pb[:, grb]
+        # hurdle: full at or above the normal return, fading to nothing hurdle_band below it
+        ok = np.isfinite(roi)
+        hurdle = self.roi0
+        scale = np.where(ok, np.clip((np.nan_to_num(roi) - np.nan_to_num(hurdle)) / ip["hurdle_band"] + 1.0, 0.0, 1.0), 0.0)
+        wh = c.warehouse_b if (c.stock_on and c.warehouse_b is not None) else None
+        if wh is not None:
+            scale[:, wh] = 1.0          # storage is built as needed, whatever other options return
+        want = want * scale
+        mtot = maint_val.sum(1)
+        cp_val = np.zeros((R, B))
+        rb_val = np.zeros(R)
+        funded = np.zeros((R, B + 1))
+        ideal = np.zeros((R, B + 1))
+        alloc = np.zeros((R, B + 1)) if self.alloc_s is None else self.alloc_s.copy()
+        shift = ip["shift_per_week"]
+        money = np.maximum(rest - mtot, 0.0)
+        # storage first, like maintenance: the warehouses commercial storage needs, before the ranking
+        wh_f = np.zeros(R)
+        if wh is not None:
+            wh_f = np.where(rest >= mtot, np.minimum(want[:, wh], money), 0.0)
+            want_wh = want[:, wh].copy()
+            want[:, wh] = 0.0
+        avail = money - wh_f
+        for r in range(R):
+            if rest[r] <= 0:
+                continue
+            if mtot[r] > 0 and rest[r] < mtot[r]:
+                cp_val[r] = maint_val[r] * (rest[r] / mtot[r])
+                continue
+            order = np.argsort(-np.where(ok[r], roi[r], -np.inf), kind="stable")
+            # this week's ideal: best return first until the money runs out
+            left = avail[r]
+            for o in order:
+                if left <= 0:
+                    break
+                ideal[r, o] = min(want[r, o], left)
+                left -= ideal[r, o]
+            # inertia: the split of the money moves only part of the way to the ideal each week
+            # (projects under way carry on), so a small change in returns can't switch it all at once
+            share = ideal[r] / avail[r] if avail[r] > 0 else np.zeros(B + 1)
+            if avail[r] > 0:
+                alloc[r] = share if self.alloc_s is None else alloc[r] + shift * (share - alloc[r])
+            funded[r] = np.minimum(want[r], avail[r] * alloc[r])
+            # money an option can't use this week goes to the best returns that still want more
+            left = avail[r] - funded[r].sum()
+            for o in order:
+                if left <= 1e-12:
+                    break
+                f = min(want[r, o] - funded[r, o], left)
+                if f > 0:
+                    funded[r, o] += f
+                    left -= f
+            if wh is not None:
+                funded[r, wh] = wh_f[r]
+            cp_val[r] = maint_val[r] + funded[r, :B]
+            rb_val[r] = funded[r, B]
+        self.alloc_s = alloc
+        if wh is not None:
+            want[:, wh] = want_wh
+        plan = dict(rest=rest.copy(), maintenance=np.minimum(mtot, np.maximum(rest, 0)), budget=money,
+                    want=want, funded=funded, ideal=ideal, alloc=alloc.copy(), target=target, stock=stock, gap=gap,
+                    roi=np.where(ok, roi, np.nan), hurdle=hurdle.copy(),
+                    unspent=np.maximum(money - funded.sum(1), 0.0))
+        return cp_val, rb_val, plan
 
     def _upkeep(self, lab):
         """Machines' running needs (R, G): every agent, idle ones too (owners keep them as a reserve
@@ -959,6 +1244,8 @@ class World:
         self.house_share = None
         self.stock_comm = c.init_weeks_comm[None, :] * self.use_s
         self.stock_hh = c.init_weeks_hh[None, None, :] * self.cons_s
+        if c.rb_good is not None:       # the robot fleet lives in commercial storage (spec gig-labor-market)
+            self.stock_comm[:, c.rb_good] = self.robots * self.body_cost * K
         if c.warehouse_b is not None:
             wb = c.warehouse_b
             self.cap[:, wb] = 0.0
@@ -1003,6 +1290,11 @@ class World:
     def _mark_start(self):
         c = self.cfg
         self.wage0 = self.preg[:, c.WG].copy()      # wage per unit of each work in 2026 (R, NW)
+        NW_ = self.N[:, c.WI]
+        pol = self.levers.resolved()
+        t_w = np.stack([pol[f"income_tax.{p}"] for p in c.worker_pops], 1)
+        self.premium0 = self.wage0 * c.prod_w * (1 - t_w)
+        self.fric_share = np.where(NW_ > 0, np.maximum(NW_ - self.emp[:, c.WI], 0) / np.maximum(NW_, 1e-300), 0.0)
         self.avg_wage0 = self.avg_wage.copy()      # credits per worker per week in 2026
         self.money0 = self.total_money()
         self.cpi0 = self._cpi(self._buyer_prices())  # 2026 consumer prices per region (spec indexation)
@@ -1139,23 +1431,23 @@ class World:
             roi[:, b] = best * 52 / (c.build_cost[b] * pb[:, gcp])
         cost_r = self.cr * self.pg[c.gi["compute"]] + self.er * pb[:, c.gi["energy"]] + self.mr * pb[:, c.gi["machines"]]
         if not frozen:
-            roi[:, c.B] = (self.rob_marg - cost_r) * 52 / (self.body_cost * pb[:, grb])
-            # robots: capital at least a small seed so a new technology can take off
-            kval[:, c.B] = np.maximum(self.robots * self.body_cost * K, ip["seed_capital"] * kval[:, : c.B].sum(1))
+            # the next robot bought earns what its work pays after tax, over running cost and rent
+            # (spec owner-investment): at the best work with room left; with no room it idles (no running cost)
+            rob_next = self.rob_next if self.rob_next is not None else self.rob_marg
+            run = np.where(rob_next > 0, cost_r, 0.0)
+            roi[:, c.B] = (rob_next - run - self._robot_rent(pb)) * 52 / (self.body_cost * pb[:, grb])
         bl = c.has_lines
         if c.stock_on and c.warehouse_b is not None:
-            # Warehouses (spec stockpiling): a normal return (the region's average building return at
-            # calibration), above it while commercial storage is fuller than target, below it while emptier.
+            # Warehouses (spec stockpiling): owners build the storage they need first, after maintenance,
+            # outside the ranking. Their normal return (the region's average building return at calibration)
+            # only prices the space robots take (rent); in the settle-in it keeps their share of investment.
             wb = c.warehouse_b
-            sp = c.stock
             if self.roi0 is None:
                 bk = np.where(bl, kval[:, : c.B], 0.0)
                 base = (np.where(bl, roi[:, : c.B], 0.0) * bk).sum(1) / np.maximum(bk.sum(1), 1e-12)
             else:
                 base = self.roi0[:, wb]
-            cap_c = self._storage(frozen)["comm"]
-            fill = self._comm_used() / np.maximum(cap_c, 1e-12)
-            roi[:, wb] = base + sp["warehouse_roi_slope"] * (fill - sp["warehouse_target_fill"])
+            roi[:, wb] = base
         if self.roi0 is None:           # "normal" return of each option = return at calibration
             self.roi0 = roi.copy()
             # (summed over the same array shapes as before warehouses, so the result is bit-identical)
@@ -1169,29 +1461,20 @@ class World:
         roi = self.roi_s
         self.roi = roi
         # Maintenance first (spec buildings): reserve construction spending to keep operational buildings
-        # maintained before allocating remaining investment by ROI.
+        # maintained before allocating remaining investment.
         maint_val = self.buildings * c.unit_build_cost[None, :] * c.depreciation[None, :] * pb[:, [gcp]]
-        for r in range(R):
-            ok = np.isfinite(roi[r]) & (kval[r] > 0)
-            tilt = np.clip((roi[r] - self.roi0[r]) / ip["roi_sigma"], -ip["max_tilt"], ip["max_tilt"])
-            w = np.where(ok, kval[r] * np.exp(np.nan_to_num(tilt)), 0.0)
-            ws = w.sum()
-            if ws > 0:
-                w /= ws
-            spend = rest[r]
-            mtot = maint_val[r].sum()
-            if frozen:   # settle-in: only replace retiring robots, the robot count stays fixed
+        if frozen:
+            # settle-in: investment in proportion to capital, tilted by returns; robots only replaced
+            for r in range(R):
+                ok = np.isfinite(roi[r]) & (kval[r] > 0)
+                tilt = np.clip((roi[r] - self.roi0[r]) / ip["roi_sigma"], -ip["max_tilt"], ip["max_tilt"])
+                w = np.where(ok, kval[r] * np.exp(np.nan_to_num(tilt)), 0.0)
+                spend = rest[r]
                 rb_val[r] = min(spend, self.robots[r] * c.tech["robots"]["retire_rate"] * self.body_cost[r] * K * pb[r, grb])
                 cp_val[r] = (spend - rb_val[r]) * w[: c.B] / max(w[: c.B].sum(), 1e-12)
-                continue
-            rb_val[r] = spend * w[c.B]
-            cp_spend = spend - rb_val[r]
-            if mtot > 0 and cp_spend < mtot:
-                cp_val[r] = maint_val[r] * (cp_spend / mtot)
-            else:
-                new_cp = max(cp_spend - mtot, 0.0)
-                wb_sum = w[: c.B].sum()
-                cp_val[r] = maint_val[r] + (new_cp * w[: c.B] / wb_sum if wb_sum > 0 else 0.0)
+            self.inv_plan = None
+        else:
+            cp_val, rb_val, self.inv_plan = self._invest_plan(rest, maint_val, roi, pb)
         # Government's requested primary spending at this week's prices.
         rd_requested = pol["rd_funding"] * np.maximum(self.gov_rev_s, 0)
         kshare = ip["rd_work_share"]
@@ -1203,7 +1486,7 @@ class World:
             hhp = self._pantry_plan(budget, pb, frozen, qc_full)
             qc_eat, tiers, qprov, hh_groups = self._consume(budget - hhp["cost"], pb, self.prov_pp)
             qc = qc_eat + hhp["q"]
-            cplan = self._comm_plan(frozen)
+            cplan = self._comm_plan(frozen, rb_val / pb[:, grb] * self._space_factor()[:, grb])
             q_restock = cplan["restock"]
             stk = dict(avail=self.stock_comm.copy(), target=cplan["target"], own=q_restock + hhp["q"].sum(1))
         else:
@@ -1256,20 +1539,23 @@ class World:
             # is fixed this week, so keep the tightest labor limit seen (otherwise output flips
             # between the plan and near zero when workers are short).
             lab_lim = np.ones_like(Q0)
+            # machines are placed once a week, against the work wanted last week (spec gig-labor-market)
+            D_ref = self.D_want if self.D_want is not None else self._work_demand(Q0, A) + rd_w
+            pl = self._place_machines(D_ref, pb, pol)
             for _ in range(3):
-                lab = self._labor(Q, A, rd_w, pb, pol)
+                lab = self._labor(Q, A, rd_w, pb, pol, pl)
                 q_up = self._upkeep(lab)
                 D, Din, S, F, SR, Fin, rel = self._clear(Q, A, fixed, q_up, stk)
                 Fg = np.where(c.is_labor[None, :], 1.0, Fin)
                 Fl = np.ones_like(F)
-                Fl[:, c.WG] = lab["f"]
+                Fl[:, c.WG] = lab["f_lim"]
                 lim_g = np.where(need, Fg[:, None, :], 1.0).min(-1)
                 fl = np.where(need, Fl[:, None, :], 1.0).min(-1)
                 lab_lim = np.minimum(lab_lim, np.where(fl < 1 - 1e-9, fl * Q / np.maximum(Q0, 1e-15), 1.0))
                 Q = Q0 * np.minimum(lim_g, lab_lim)
             # labor wanted if only goods (not workers) limited output: sets vacancies
-            lab_plan = self._labor(Q0 * lim_g, A, rd_w, pb, pol)
-            lab = self._labor(Q, A, rd_w, pb, pol)
+            lab_plan = self._labor(Q0 * lim_g, A, rd_w, pb, pol, pl)
+            lab = self._labor(Q, A, rd_w, pb, pol, pl)
             q_up = self._upkeep(lab)
             D, Din, S, F, SR, Fin, rel = self._clear(Q, A, fixed, q_up, stk)
             fw = lab["f"]
@@ -1307,7 +1593,14 @@ class World:
             pub_spent = spend_goods(q_pub)
             gross = lab["emp"] * wage                     # wages per worker pop (R, NW)
             tax_w = np.stack([pol[f"income_tax.{p}"] for p in c.worker_pops], 1) * gross
-            ben_p = ben_requested * scale[:, None]
+            # the benefit also pays for the idle time of the employed (spec underemployment)
+            idle_units = np.maximum(lab["H"] - lab["emp"], 0)              # work the employed could have done (R, NW)
+            ben_idle_req = pol["unemployment_benefit"][:, None] * ref_wage[:, None] * idle_units / c.prod_w
+            ben_req_all = ben_requested.copy()
+            ben_req_all[:, WI] += ben_idle_req
+            requested["unemployment_benefits"] = ben_req_all.sum(1)
+            ben_p = ben_req_all * scale[:, None]
+            ben_idle_p = ben_idle_req * scale[:, None]
             ben = ben_p.sum(1)
             ubi = ubi_requested * scale[:, None]
             transfers = ben + ubi.sum(1)
@@ -1331,6 +1624,8 @@ class World:
             else:
                 scale[short] *= 0.98 * funds[short] / primary[short]
         self.dep_prev = lab["dep_oj"]
+        self.rob_on = lab["robots_dep"].copy()      # robots in service: those at work (spec gig-labor-market)
+        self.D_want = lab_plan["D"].copy()          # work wanted: next week's machines are placed against it
         if not frozen:
             self.auto_share_prev = lab["M"] / np.maximum(lab["D"], 1e-12)
         self.prod_last = auto_throughput
@@ -1340,7 +1635,8 @@ class World:
         # net income per person in households with and without a job (spec going-without)
         share_e = np.where(self.N > 0, self.emp / np.maximum(self.N, 1e-300), 0.0)
         net_hh = np.zeros((R, NP, 2))
-        net_hh[:, WI] = np.stack([gross - tax_w + ubi * share_e[:, WI], ben_p[:, WI] + ubi * (1 - share_e[:, WI])], -1)
+        net_hh[:, WI] = np.stack([gross - tax_w + ben_idle_p + ubi * share_e[:, WI],
+                                  ben_p[:, WI] - ben_idle_p + ubi * (1 - share_e[:, WI])], -1)
         net_hh[:, CAP, 0] = net_cap
         people_hh = hh_groups["people"]
         pp = np.where(people_hh > 0, net_hh / np.maximum(people_hh * K, 1e-300), self.inc_pp_s)
@@ -1381,12 +1677,19 @@ class World:
         exr = np.clip((D[:, rg] - S[:, rg]) / np.maximum(S[:, rg], 1e-9), -pr_["clip"], pr_["clip"])
         self.preg[:, rg] = np.maximum(self.preg[:, rg] * (1 + pr_["eta"] * exr), pr_["min_price"])
         wp = P["wages"]
-        # Wage competition: jobless workers above the region's normal (2026) unemployment
-        # rate also offer their labor, so mass unemployment pushes wages down.
-        U = self.unemployed_workers()
-        lf = self.N * part
-        excess = np.maximum(U - c.unemployed_share[:, None] * lf, 0) * wp["unemployed_pressure"]
-        sw = lab["H"] + lab["M"] + excess[:, WI] * c.prod_w * K
+        sens, cap = P["switching"]["sensitivity"], P["switching"]["max_share"]
+        # the benefit's lead over a full week's wage after tax, and the wage's lead over the benefit
+        # (spec gig-labor-market): the unwilling share of a roster quits and withholds its hours
+        t_w = np.stack([pol[f"income_tax.{p}"] for p in c.worker_pops], 1)
+        ben_pw = (pol["unemployment_benefit"] * ref_wage * scale)[:, None]
+        net_full = wage * c.prod_w * (1 - t_w)
+        ben_lead = np.where(net_full > 0, np.maximum(ben_pw / np.maximum(net_full, 1e-300) - 1, 0),
+                            np.where(ben_pw > 0, np.inf, 0.0))
+        wage_lead = np.where(ben_pw > 0, np.maximum(net_full / np.maximum(ben_pw, 1e-300) - 1, 0), np.inf)
+        q_share = switch_share(ben_lead, sens)            # unwilling share: withholds its hours now
+        # Work is priced like any good: supply is the machines' work plus the hours the roster is
+        # willing to offer at this wage; every idle willing hour pushes the wage down.
+        sw = lab["H"] * (1 - q_share) + lab["M"]
         # demand is the planned work, so a shortage that cut output still raises wages (planned labor demand)
         exw = np.clip((lab_plan["D"] - sw) / np.maximum(sw, 1e-9), -wp["clip"], wp["clip"])
         cpi_next = self._cpi(self._buyer_prices())
@@ -1417,22 +1720,43 @@ class World:
         self.agent_room = lab_plan["agent_room"]
         self.agent_best_v = lab_plan["agent_best_v"]
         self.rob_marg = lab_plan["rob_marg"]
+        self.rob_next = lab_plan["rob_next"]
+        self.rob_target = lab_plan["rob_target"]
         stock_flows = None
         if c.stock_on:
-            stock_flows = self._update_comm_stocks(frozen, S, D, Din, F, Fin, SR, rel, q_restock, hhp["q"], stk["target"])
+            stock_flows = self._update_comm_stocks(frozen, S, D, Din, F, Fin, SR, rel, q_restock, hhp["q"], stk["target"],
+                                                   q_inv[:, grb] * F[:, grb] * self._space_factor()[:, grb])
         # 8 pops adapt ----------------------------------------------------------
         lp = P["labor"]
         sub = pol["retraining_subsidy"]
         boost = 1 + lp["retrain_subsidy_boost"] * sub
-        # employment adjusts towards the jobs left for humans; people keep their pop
-        pw = c.prod_w * K * part[:, WI]                 # work units per person of each pop
+        # A gig market (spec gig-labor-market): nobody is fired. The hours there are, after the
+        # machines, are shared over each pop's roster; people leave it only by quitting or retraining.
         empW, NWp = self.emp[:, WI], self.N[:, WI]
-        lay = lp["layoff_rate"] * np.maximum(empW - lab["emp"] / pw, 0)
-        vac = np.maximum((lab_plan["D"] - lab_plan["M"]) / pw - empW, 0)
-        un = np.maximum(NWp - empW, 0)
-        hire = lp["rehire_rate"] * np.minimum(vac, un)
-        rt = retraining(un, np.maximum(vac - hire, 0), c.retrain_in, boost)    # (R, s, d) people a week
+        H_, done = lab["H"], lab["emp"]
+        worked = np.where(H_ > 0, done / np.maximum(H_, 1e-300), np.where(lab["D"] > lab["M"], 1.0, 0.0))
+        off = np.maximum(NWp - empW, 0)
+        idle_p = empW * (1 - worked)                    # idle roster time, in full-time people
+        # frictional unemployment: the people off the rosters at the 2026 start are between jobs; they
+        # neither offer hours nor rejoin or retrain (the gig-labor-market open question on 2026 wage drift)
+        fric = self.fric_share * NWp if self.fric_share is not None else np.zeros_like(NWp)
+        free = np.maximum(off - fric, 0)
+        quits = switch_share(ben_lead, sens, cap) * empW  # the unwilling quit the roster, at most max_share a week
+        rejoins = switch_share(wage_lead, sens, cap) * free   # people off the roster rejoin while the wage beats the benefit
+        # retraining by income gap: what a person on each roster gets, against the people looking for work
+        inc_roster = worked * net_full + (1 - worked) * ben_pw
+        looking = idle_p + free
+        rt = retraining(looking, inc_roster, c.retrain_in, sens, boost, self.premium0, cap)    # (R, s, d) people a week
+        if frozen:
+            # settle-in: rosters hold the people the work the goods allow needs, so 2026 starts without
+            # idle time; everyone else is between jobs
+            pw = c.prod_w * K * part[:, WI]
+            need = np.maximum(lab_plan["D"] - lab_plan["M"], 0) / np.maximum(pw, 1e-300)
+            quits = np.maximum(empW - need, 0)
+            rejoins = np.minimum(np.maximum(need - empW, 0), off)
+            rt = np.zeros_like(rt)
         rt_in, rt_out = rt.sum(1), rt.sum(2)
+        from_roster = np.where(looking > 0, idle_p / np.maximum(looking, 1e-300), 0.0)
         # savings and age mix move with the people (spec population)
         mv = np.where(NWp > 0, rt_out / np.maximum(NWp, 1e-12), 0)       # share of each source that leaves
         money = self.M_pop[:, WI]
@@ -1445,7 +1769,7 @@ class World:
             per_h = np.where(NWp > 0, 1 / np.maximum(NWp, 1e-12), 0)[:, :, None] * held
             self.stock_hh[:, WI] = held + np.einsum("rsd,rsg->rdg", rt, per_h) - mv[:, :, None] * held
         self.N[:, WI] += rt_in - rt_out
-        self.emp[:, WI] += hire + rt_in - lay
+        self.emp[:, WI] += rejoins + rt_in - quits - rt_out * from_roster
         self.emp = np.clip(self.emp, 0, self.N)
         # wellbeing
         wb = c.wb_weights
@@ -1478,6 +1802,7 @@ class World:
             self.maint_fill = np.where(maint_need > 0, maint_paid / np.maximum(maint_need, 1e-12), 1.0)
             # disrepair -> derelicts
             shortfall_cp = np.maximum(maint_need - cp_got, 0.0)
+            shortfall_cp = np.where(shortfall_cp > 1e-9 * maint_need, shortfall_cp, 0.0)   # rounding is not a shortfall
             self.wear += shortfall_cp / ubc
             fell = np.minimum(self.buildings, np.floor(self.wear).astype(np.int64))
             self.buildings -= fell
@@ -1509,18 +1834,25 @@ class World:
             if c.stock_on:
                 # Robot bodies (spec stockpiling): robots at work wear out, idle bodies keep (idle_robot_wear);
                 # unsold bodies a region made join its owners' idle fleet while there is storage.
+                # Robots live in commercial storage (spec gig-labor-market): those without room wear
+                # at robots.unhoused_wear instead.
                 act = np.minimum(lab["robots_dep"], self.robots)
                 idle = np.maximum(self.robots - act, 0)
                 stored_rb = stock_flows["stored"][:, grb] / (self.body_cost * K)
-                self.robots = (self.robots - act * c.tech["robots"]["retire_rate"]
-                               - idle * float(c.stock.get("idle_robot_wear", 0.0)) + new_rob + stored_rb)
+                unh = np.clip(self.robots - self._storage()["comm"] / (c.robot_space * K), 0.0, self.robots)
+                housed = np.where(self.robots > 0, 1 - unh / np.maximum(self.robots, 1e-300), 1.0)
+                wear = (housed * (act * c.tech["robots"]["retire_rate"] + idle * float(c.stock.get("idle_robot_wear", 0.0)))
+                        + unh * c.tech["robots"]["unhoused_wear"])
+                self.rob_unhoused = unh
+                self.robots = self.robots - wear + new_rob + stored_rb
             else:
                 self.robots = self.robots * (1 - c.tech["robots"]["retire_rate"]) + new_rob
-        if c.rb_good is not None:       # idle robot bodies are owners' stock of robot_bodies, in units
-            self.stock_comm[:, c.rb_good] = np.maximum(self.robots - lab["robots_dep"], 0) * self.body_cost * K
+        if c.rb_good is not None:       # the whole robot fleet takes commercial storage, in body units (spec gig-labor-market)
+            self.stock_comm[:, c.rb_good] = self.robots * self.body_cost * K
+        self._track_demand(Q, D, S, productivity, mrel, mrel_ref)
         # 10 indicators and events -------------------------------------------
         self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rd_w", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "trade_q", "trade_p", "trade_sur", "op",
-                                                                     "qc", "qprov", "tiers", "stock_flows", "rel", "demo_out", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross", "tax_w", "tax_cap", "tax_auto", "ben", "ben_p", "ubi")}
+                                                                     "qc", "qprov", "tiers", "stock_flows", "rel", "demo_out", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross", "tax_w", "tax_cap", "tax_auto", "ben", "ben_p", "ubi", "ben_idle_p", "ben_lead", "quits", "rejoins", "rt_in", "rt_out", "idle_p", "worked", "wage_lead", "free")}
         if self.tick >= 0:
             self._record(locals())
         elif self.tick == -1:
@@ -1569,6 +1901,7 @@ class World:
             put(f"machine_working_share.{name}", np.where(size[:, j] > 0, working[:, j] / np.maximum(size[:, j], 1e-300), 1.0),
                 working[:, j].sum() / max(size[:, j].sum(), 1e-300) if size[:, j].sum() > 0 else 1.0)
         put("robots_idle", np.maximum(self.robots - working[:, Pi].sum(1), 0))
+        put("robots_unhoused", self.rob_unhoused)
         put("human_workforce", humans_w)
         plan = v["lab_plan"]
         for j, work in enumerate(c.works):
@@ -1581,14 +1914,24 @@ class World:
                 min(done.sum() / max(want.sum(), 1e-12), 1.0))
         auto = self.agents + self.robots
         put("automated_share", auto / humans_w, auto.sum() / humans_w.sum())
+        # unemployment (spec gig-labor-market): idle roster time in full-time people plus everyone off a roster
         lf = self.N[:, WI].sum(1)
-        unemp = lf - self.emp[:, WI].sum(1)
+        unemp = lf - self.emp[:, WI].sum(1) + v["idle_p"].sum(1)
         put("unemployment_rate", unemp / lf, unemp.sum() / lf.sum())
         put("unemployed", unemp)
         for k, name in zip(WI, c.worker_pops):
             put(f"workers.{name}", self.N[:, k])
             put(f"employment_rate.{name}", self.emp[:, k] / np.maximum(self.N[:, k], 1e-12),
                 self.emp[:, k].sum() / max(self.N[:, k].sum(), 1e-12))
+        # idle time of the employed and people quitting (spec underemployment)
+        Hc, done = v["lab"]["H"], v["lab"]["emp"]
+        for j, name in enumerate(c.worker_pops):
+            idle = np.maximum(Hc[:, j] - done[:, j], 0)
+            put(f"underemployment.{name}", np.where(Hc[:, j] > 0, idle / np.maximum(Hc[:, j], 1e-300), 0.0),
+                idle.sum() / max(Hc[:, j].sum(), 1e-300))
+            put(f"quits.{name}", v["quits"][:, j])
+            put(f"rejoins.{name}", v["rejoins"][:, j])
+            put(f"retrains.{name}", v["rt_in"][:, j])
         cons, pub_spent = v["cons"], v["pub_spent"]
         gdp = cons.sum(1) + pub_spent + v["inv_spent_cp"] + v["inv_spent_rb"] + v["rd_spent"]
         put("gdp", gdp)
@@ -1750,6 +2093,28 @@ class World:
             put(f"buildings.{name}", self.buildings[:, b])
             put(f"buildings_derelict.{name}", self.derelicts[:, b])
             put(f"buildings_progress.{name}", self.build_progress[:, b])
+        # owners' investment plan (spec owner-investment); none during the settle-in
+        plan = None if provisional else self.inv_plan
+        if plan is not None:
+            for b, name in enumerate(c.buildings):
+                put(f"target.{name}", plan["target"][:, b])
+            put("target.robots", plan["target"][:, c.B])
+            put("invest_use.rd", v["rd_cap"])
+            put("invest_use.maintenance", plan["maintenance"])
+            put("invest_use.buildings", plan["funded"][:, : c.B].sum(1))
+            put("invest_use.robots", plan["funded"][:, c.B])
+            put("invest_use.unspent", plan["unspent"])
+        else:       # settle-in rule (the provisional week 0): targets are today's stock, nothing unspent
+            for b, name in enumerate(c.buildings):
+                put(f"target.{name}", self.buildings[:, b] + self.build_progress[:, b])
+            put("target.robots", self.robots)
+            cp = v["cp_val"].sum(1)
+            maint = np.minimum(v["maint_val"].sum(1), cp)
+            put("invest_use.rd", v["rd_cap"])
+            put("invest_use.maintenance", maint)
+            put("invest_use.buildings", cp - maint)
+            put("invest_use.robots", v["rb_val"])
+            put("invest_use.unspent", np.zeros(R))
         # stocks and storage (spec stockpiling)
         st = self._storage()
         held = self.stock_comm + self.stock_hh.sum(1)

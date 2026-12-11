@@ -91,6 +91,14 @@ async def trade():
     return views.trade(game.world)
 
 
+@app.get("/api/state/investment")
+async def investment(region: str | None = None):
+    """Owners' investment plan this week (spec owner-investment): per region, every option in funding
+    order with its return, hurdle, target, stock and wanted vs. funded spending; for the world, the
+    share of each region's wanted spending that was funded."""
+    return views.investment(game.world, _region(region))
+
+
 @app.get("/api/state/goods")
 async def goods():
     """Stocks of storable goods: world totals and weeks of cover, and each region's reserves and storage fill."""

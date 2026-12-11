@@ -98,7 +98,7 @@ def set_fill(cfg, ctx):
     cap = w._storage()["comm"]
     full, empty = 0, 1
     trade = cfg.stock_trade
-    rest = w.stock_comm[:, cfg.storable & ~trade].sum(1)
+    rest = w._robot_space()
     for r, fill in ((full, 1.0), (empty, 0.2)):
         held = w.stock_comm[r, trade]
         w.stock_comm[r, trade] = held * max(fill * cap[r] - rest[r], 0) / held.sum()
@@ -142,14 +142,16 @@ def check_nonneg(cfg, ctx):
     assert (w.stock_comm[:, ~cfg.storable] == 0).all() and (w.stock_hh[:, :, ~cfg.pantry] == 0).all()
 
 
-@then("idle robot bodies are always the owners' robot_bodies stock and the robot fleet is active plus idle")
+@then("the whole robot fleet is always the owners' robot_bodies stock and the fleet is in service plus idle")
 def check_robot_identity(cfg, ctx):
     w = ctx["world"]
     rb = cfg.rb_good
-    idle = np.maximum(w.robots - w.last["lab"]["robots_dep"], 0)
-    np.testing.assert_allclose(w.stock_comm[:, rb], idle * w.body_cost * K, rtol=1e-12)
-    idle_h = np.array(w.history["robots_idle"][-1][:cfg.R])
-    np.testing.assert_allclose(np.array(w.history["stock_comm.robot_bodies"][-1][:cfg.R]), idle_h * w.body_cost * K, rtol=1e-9)
+    np.testing.assert_allclose(w.stock_comm[:, rb], w.robots * w.body_cost * K, rtol=1e-12)
+    fleet = np.array(w.history["robots"])[:, :cfg.R]
+    on = np.array(w.history["robots_deployed"])[:, :cfg.R]
+    idle = np.array(w.history["robots_idle"])[:, :cfg.R]
+    # idle = the fleet after this week's wear beyond the robots that worked this week
+    np.testing.assert_allclose(idle, np.maximum(fleet - on, 0), rtol=1e-9, atol=1e-12)
 
 
 @then("commercial storage stays at or below about full in every region")
@@ -214,29 +216,37 @@ def check_spoilage(cfg, ctx):
     assert (f["hh_spoiled"][:, :, food] > 0).any()
 
 
-@then("the robot fleet loses only the retire rate of the robots at work")
+@then("the robot fleet loses the retire rate of the robots at work and the unhoused wear of the robots without room")
 def check_robot_wear(cfg, ctx):
     w = ctx["world"]
     L = w.last
     grb = cfg.gi["robot_bodies"]
-    act = np.minimum(L["lab"]["robots_dep"], ctx["robots_before"])
-    assert (ctx["robots_before"] - act > 0).any()                       # some robots were idle
+    before = ctx["robots_before"]
+    act = np.minimum(L["lab"]["robots_dep"], before)
+    assert (before - act > 0).any()                                     # some robots were idle
     new = L["rb_val"] / L["pb"][:, grb] * L["F"][:, grb] / (w.body_cost * K)
     stored = L["stock_flows"]["stored"][:, grb] / (w.body_cost * K)
     idle_wear = cfg.stock["idle_robot_wear"]
-    expected = ctx["robots_before"] - act * cfg.tech["robots"]["retire_rate"] - (ctx["robots_before"] - act) * idle_wear + new + stored
+    unh = np.clip(before - w._storage()["comm"] / (w.body_cost * K), 0, before)
+    np.testing.assert_allclose(w.rob_unhoused, unh)
+    housed = 1 - unh / before
+    expected = (before - housed * (act * cfg.tech["robots"]["retire_rate"] + (before - act) * idle_wear)
+                - unh * cfg.tech["robots"]["unhoused_wear"] + new + stored)
     np.testing.assert_allclose(w.robots, expected, rtol=1e-12)
 
 
-@then("the fuller region's warehouse return is above normal and the emptier region's below")
-def check_warehouse_roi(cfg, ctx):
+@then("the fuller region's warehouses get what owners want for them before any other option, and the emptier region wants none")
+def warehouses_first(cfg, ctx):
     w = ctx["world"]
+    p = w.inv_plan
     wb = cfg.warehouse_b
-    assert w.roi[ctx["full"], wb] > w.roi0[ctx["full"], wb]
-    assert w.roi[ctx["empty"], wb] < w.roi0[ctx["empty"], wb]
+    full, empty = ctx["full"], ctx["empty"]
+    assert p["want"][full, wb] > 0
+    assert p["funded"][full, wb] == pytest.approx(min(p["want"][full, wb], p["budget"][full]), rel=1e-9)
+    assert p["want"][empty, wb] == 0
 
 
-@then("only idle robot bodies are held and there are no warehouses")
+@then("only robot bodies are held and there are no warehouses")
 def check_off(cfg, ctx):
     w = ctx["world"]
     assert not cfg.stock_on or not w.cfg.stock_on
@@ -245,7 +255,7 @@ def check_off(cfg, ctx):
     assert (w.stock_comm[:, cfg.rb_good] >= 0).all()
 
 
-@then("region detail shows storage and the stock of every storable good with robot bodies split into active and idle")
+@then("region detail shows storage and the stock of every storable good with robot bodies split into in service and idle")
 def check_region_view(cfg, ctx):
     w = ctx["world"]
     d = views.region_detail(w, "north_america")
@@ -257,7 +267,7 @@ def check_region_view(cfg, ctx):
     assert set(goods["food"]["household_by_pop"]) == set(cfg.pop_types)
     assert {"stored", "restocked", "sold", "spoiled", "household_drawn", "net"} <= set(goods["food"]["flows_week"])
     rb = goods["robot_bodies"]["robots"]
-    assert rb["active_m"] + rb["idle_m"] == pytest.approx(rb["total_m"], rel=1e-3)
+    assert rb["active_m"] + rb["idle_m"] == pytest.approx(rb["total_m"], rel=1e-3, abs=2e-3)   # each rounded to 0.001
     wh = next(i for i in d["industries"] if i["building"] == "warehouse")
     assert wh["storage"] > 0 and wh["capacity"] is None and wh["outputs"] == []
 

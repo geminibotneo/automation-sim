@@ -178,12 +178,13 @@ def checks(w: World) -> list[dict]:
             k = int(np.argmax(d))
             sw.append((float(d[k]), r, c.date_of(t0 + k).isoformat(), c.date_of(t0 + k + 52).isoformat()))
         top = max(sw)
-        out.append({"check": "wellbeing doesn't swing (after 2040)", "status": "pass" if top[0] < 0.25 else "flag",
-                    "detail": f"largest change within one year: {top[0]:.3f} in {top[1]}, {top[2]} to {top[3]}; "
-                              f"limit 0.25",
+        # information only: a region can really collapse within a year in a crisis (week-to-week
+        # whiplash is caught by the labor-fill and jump checks)
+        out.append({"check": "wellbeing swings (after 2040)", "status": "info",
+                    "detail": f"largest change within one year: {top[0]:.3f} in {top[1]}, {top[2]} to {top[3]}",
                     "by_region": {r: _num(v) for v, r, _, _ in sw}})
     else:
-        out.append({"check": "wellbeing doesn't swing (after 2040)", "status": "not yet",
+        out.append({"check": "wellbeing swings (after 2040)", "status": "not yet",
                     "detail": "the game hasn't reached 2041"})
     # research limits (spec research)
     if "research_share" in h:

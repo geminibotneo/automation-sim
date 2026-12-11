@@ -20,7 +20,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 .venv/bin/python -m pytest -m "not calibration"  # skip checks of where the tuned baseline lands
 ```
 
-Scenarios tagged `@calibration` check that the baseline tells the story it was tuned to tell (when automation takes off, how many die of hardship, the 2050 CPI band). They are expected to need updating when the model is rebalanced; a failure there means the story changed, not that a rule broke. The game has no saves, so features need no save or migration tests.
+Scenarios tagged `@calibration` check that the baseline tells the story it was tuned to tell (when automation takes off, how many die of hardship). They are expected to need updating when the model is rebalanced; a failure there means the story changed, not that a rule broke. The game has no saves, so features need no save or migration tests.
 
 All test suites are written in Gherkin (`tests/features/*.feature`, run via `pytest-bdd`) and published to the wiki's [Test scenarios](../reference/scenarios.md) page so they can be read without opening code:
 
@@ -29,6 +29,9 @@ All test suites are written in Gherkin (`tests/features/*.feature`, run via `pyt
 - `tests/features/researchers.feature` (`tests/test_researchers.py`): readable researcher scenarios (2026 calibration, regional R&D spending, research automating before office work, research output growth and downstream tech progress, and post-automation stability).
 - `tests/features/sim.feature` (`tests/test_sim.py`): core simulation invariants — full run, exact money conservation, no NaN or negative values (buildings included, every week), calm start, automation takeoff, determinism, lever validation, wages and minimum-wage floor, research spillover, hardship and population dynamics, and trade balance.
 - `tests/features/worker_pops.feature` (`tests/test_worker_pops.py`): data-driven worker pops (adding a new pop in YAML only), retraining rules, and capability difficulty.
+- `tests/features/underemployment.feature` (`tests/test_underemployment.py`): the benefit pays for idle time like joblessness, working never pays less than the benefit while a full week's wage beats it, quitting in proportion to the benefit's lead.
+- `tests/features/gig_labor_market.feature` (`tests/test_gig_labor_market.py`): rosters, the one switching rule for people and machines, rejoining and retraining, robots in service, and robots in storage.
+- `tests/features/investment.feature` (`tests/test_investment.py`): owner investment by target stock — budget respected, warehouses first, best return first, hurdle, robots funded by the work they could do, unspent money kept, and the investment view.
 - `tests/features/throughput.feature` (`tests/test_throughput.py`): upstream automation throughput scaling, material/labor limits, and industry view.
 - `tests/features/stockpiling.feature` (`tests/test_stockpiling.py`): storable goods and storage pools, 2026 stocks and warehouses, robot bodies as stock, stock never negative and storage limits respected, money conservation, release and pantry draws in shortages, spoilage, parity with stockpiling switched off, and the Goods API.
 - `tests/features/report.feature` (`tests/test_report.py`): run report Markdown/JSON generation, size cap, resolutions, and automatic checks.

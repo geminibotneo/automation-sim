@@ -17,7 +17,7 @@ The mix moves 3% of the way each week.
 The second term (`production.shortage_weight`) pulls factories towards outputs that **other producers are short of**, such as the `machines` good most industries need. Without it, a rise in consumer demand made factories switch from machines to consumer goods, and output fell everywhere before the price of machines could correct it ([decision 18](../design/decisions.md)). The score is capped at ±5.
 
 ## Agents
-Owners add agents (up to 2% more a week) while their agents earn more **after the work region's automation tax** than they cost and there is knowledge work nobody does that agents could ([spec government](../specs/government.md)). Each region's owners grow their fleet by their own after-tax margin. That work is counted at the **planned** output, before a labor shortage cuts it, so a shortage of agents leads to more agents ([decision 24](../design/decisions.md)). The after-tax value robots could earn, which drives investment in robots, is counted the same way. Growth slows as the agent count nears that amount. Idle agents are kept as a paid reserve and trimmed by at most 1% a week (`agents.idle_trim_max`); only robots at work pay running costs ([spec worker-pops](../specs/worker-pops.md)). Agent growth is smoothed, because without smoothing it flipped every week ([decision 6](../design/decisions.md)).
+Owners add agents (up to 2% more a week) while their agents earn more **after the work region's automation tax** than they cost and there is knowledge work nobody does that agents could ([spec government](../specs/government.md)). Each region's owners grow their fleet by their own after-tax margin. That work is counted at the **planned** output, before a labor shortage cuts it, so a shortage of agents leads to more agents ([decision 24](../design/decisions.md)). The after-tax value robots could earn, which drives investment in robots, is counted the same way. Growth slows as the agent count nears that amount. Idle agents are kept as a paid reserve and trimmed by at most 1% a week (`agents.idle_trim_max`); only robots in service pay running costs ([spec worker-pops](../specs/worker-pops.md)). Agent growth is smoothed, because without smoothing it flipped every week ([decision 6](../design/decisions.md)).
 
 ## Budgets
 - **Workers** spend `(1 − savings rate) × smoothed income + 2% of savings` a week. Savings rates: knowledge workers 8%, manual workers 4%.
@@ -25,8 +25,19 @@ Owners add agents (up to 2% more a week) while their agents earn more **after th
 
 ## Investment
 - **R&D:** 6% of investment in 2026 and at least that afterwards; more when the region's knowledge-work, manual-work and goods-input bills grow faster than investment (at most 30%). It is split over the technology tracks by those bills (see [Technology](technology.md#who-pays-for-research)). R&D buys 70% knowledge work and 30% compute.
-- The rest goes to building types and robots **in proportion to their existing capital**, tilted by `exp((smoothed ROI − normal ROI) / 0.03)`, capped at e^±4 ([decision 5](../design/decisions.md)).
+- **Maintenance** of operational buildings comes next ([spec buildings](../specs/buildings.md)).
+- The rest is spent on **gaps to target stocks** ([spec owner-investment](../specs/owner-investment.md)):
+    - **Target per building type:** the capacity its demand needs, as full as in 2026, plus six months of the demand's growth. Demand is the larger of two signals: unmet demand (demand ÷ supply of what it makes) and demand held back by high prices (the utilization owners would choose at today's margin, without the 100% ceiling, at most twice today's capacity).
+    - **Target for robots:** the robots that could be deployed profitably on automatable physical work at planned output. A robot's return counts the rent of its storage space, and owners buy only robots that fit in the free storage ([spec gig-labor-market](../specs/gig-labor-market.md)).
+    - **Target for warehouses:** enough for commercial storage, the robot fleet included, to be 75% full ([Buildings](buildings.md#storage-and-warehouses)). Warehouses are funded first, right after maintenance, outside the ranking.
+    - Owners want to close **4% of each gap a week** (and replace retiring robots).
+    - **Best return first:** options are ranked by smoothed return and funded in that order until the money runs out. An option is funded fully at or above its normal (2026) return, and not at all 3 points below it.
+    - **Steering takes weeks:** each option's share of the money moves 20% of the way toward its best-first share each week, so owners need about 10 weeks to turn to a new direction.
+    - **Money no gap needs stays as cash**, which owners draw on later (2% a week).
 - Building money buys **construction points**, robot money buys **robot bodies**.
+- Before 2026 (the settle-in) investment is still split in proportion to existing capital, tilted by returns, so the start is calm.
+
+The **Investment** tab of the dashboard shows each week's funding ladder, target against stock over time, where the investment money went, and (for the world) the share of each gap funded.
 
 !!! note "Not modelled yet"
     Owners investing in another region ([open question 2](../design/open-questions.md)).

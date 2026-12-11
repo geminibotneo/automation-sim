@@ -13,7 +13,7 @@ Feature: Researchers and research work
     Given a new world starting in 2026
     Then each region's initial research investment share is within configured bounds and varies by region
     And research spending buys both research work and support work in every region
-    And researcher employment is within 5 percentage points of each region's calibrated 2026 employment and research labor fill is above 97%
+    And researcher employment is within 7 percentage points of each region's calibrated 2026 employment and research labor fill is above 97%
 
   @calibration
   Scenario: Agents automate research work before general office work

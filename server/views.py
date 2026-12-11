@@ -386,10 +386,13 @@ def goods_stock(w: World, ix) -> list:
             rec["robots"] = {"unit": "millions of robots", "total_m": r(S(w.robots)),
                              "active_m": r(working) if working is not None else None,
                              "idle_m": r(max(idle, 0.0)) if idle is not None else None,
+                             "unhoused_m": r(S(w.rob_unhoused)),
                              "active_wear_per_week": r(c.tech["robots"]["retire_rate"]),
                              "idle_wear_per_week": r(float(c.stock.get("idle_robot_wear", 0.0))) if c.stock_on else r(c.tech["robots"]["retire_rate"]),
-                             "note": "Robots at work are the robotic worker pops and pay running costs; idle bodies are switched off "
-                                     "in commercial storage and cost nothing to run."}
+                             "unhoused_wear_per_week": r(c.tech["robots"]["unhoused_wear"]),
+                             "note": "Every robot body lives in commercial storage, in service or idle. Robots in service are the "
+                                     "robotic worker pops and pay running costs; idle bodies are switched off and cost nothing to "
+                                     "run. Robots without room wear out faster (spec gig-labor-market)."}
         out.append(rec)
     return out
 
@@ -415,6 +418,51 @@ def goods(w: World) -> dict:
     if not c.stock_on:
         summary = "Stockpiling is switched off (stockpiling.enabled): only idle robot bodies are held."
     return {**clock_info(w), "summary": summary, "storage": st, "goods": world, "regions": regions}
+
+
+def investment(w: World, region: str | None = None) -> dict:
+    """Owners' investment plan this week (spec owner-investment). For a region: each option (building
+    types and robots) in funding order (best smoothed return first) with its return, hurdle, target,
+    stock, gap, wanted and funded spending, and the money for new capital. For the world: the share
+    of each region's wanted spending that was funded, per option."""
+    c = w.cfg
+    plan = getattr(w, "inv_plan", None)
+    ids = [*c.buildings, "robots"]
+    base = {**clock_info(w), "region": region, "options": ids}
+    if plan is None:
+        return {**base, "available": False,
+                "summary": "No investment plan yet: owners plan from 2026, and after loading a save the plan appears after one simulated week."}
+
+    def option(i, o):
+        roi, hurdle = plan["roi"][i, o], plan["hurdle"][i, o]
+        return {"id": ids[o], "roi": r(roi) if np.isfinite(roi) else None, "hurdle": r(hurdle) if np.isfinite(hurdle) else None,
+                "target": r(plan["target"][i, o]), "stock": r(plan["stock"][i, o]), "gap": r(plan["gap"][i, o]),
+                "want": r(plan["want"][i, o]), "funded": r(plan["funded"][i, o]),
+                # warehouses are built first, after maintenance, outside the ranking (spec stockpiling)
+                "first": bool(c.stock_on and o == c.warehouse_b)}
+
+    if region is None:
+        want, funded = plan["want"], plan["funded"]
+        share = np.where(want > 1e-12, funded / np.maximum(want, 1e-12), np.nan)
+        rows = [{"region": c.regions[i], "name": c.region_names[i],
+                 "funded_share": [r(x) if np.isfinite(x) else None for x in share[i]],
+                 "budget": r(plan["budget"][i]), "unspent": r(plan["unspent"][i])} for i in range(c.R)]
+        tot_b, tot_u = float(plan["budget"].sum()), float(plan["unspent"].sum())
+        return {**base, "available": True, "regions": rows,
+                "summary": f"Owners worldwide had {r(tot_b)} bn credits a week for new capital and left {r(tot_u)} unspent."}
+    i = c.ri[region]
+    roi = np.where(np.isfinite(plan["roi"][i]), plan["roi"][i], -np.inf)
+    if c.stock_on and c.warehouse_b is not None:
+        roi[c.warehouse_b] = np.inf
+    order = np.argsort(-roi, kind="stable")
+    opts = [option(i, int(o)) for o in order]
+    b, u = float(plan["budget"][i]), float(plan["unspent"][i])
+    wanted = float(plan["want"][i].sum())
+    return {**base, "available": True, "name": c.region_names[i], "funding_order": opts,
+            "after_rd": r(plan["rest"][i]), "maintenance": r(plan["maintenance"][i]), "budget": r(b),
+            "wanted": r(wanted), "unspent": r(u),
+            "summary": (f"Owners had {r(b)} bn credits for new capital after research and maintenance and wanted {r(wanted)}; "
+                        + ("money ran out before every gap was funded." if wanted > b * 1.0001 else f"{r(u)} was left unspent and kept as cash."))}
 
 
 def regions_summary(w: World) -> dict:

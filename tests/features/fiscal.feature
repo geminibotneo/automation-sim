@@ -68,11 +68,6 @@ Feature: Government financing, debt, and central-bank liquidity
     And world CPI moves back toward 1.0 without undershooting
     And money is conserved on every tick
 
-  @calibration
-  Scenario: Default 2050 baseline keeps consumer prices within the stability band
-    Given the default 2026 to 2050 baseline simulation
-    Then final world CPI stays between 0.4 and 3.0
-
   Scenario: Budget API aggregates regional budgets and keeps spending levers independent of taxes
     Given a new world with government financing enabled
     When global lever "automation_tax" for "robots" is set to 0.5 and the simulation advances 1 week

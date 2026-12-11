@@ -24,6 +24,7 @@ Eight goods are **storable** (`storable: true` in `data/goods.yaml`): food, clot
     - *commercial* storage: warehouses, plus on-site storage at its other buildings;
     - *household* storage: its houses, shared between the pops by their share of the housing.
   Every building type has a `storage_per_building` ([Buildings](buildings.md#storage-and-warehouses)).
+- **Robots live in storage.** The whole robot fleet, in service or idle, is owners' stock of robot bodies and takes commercial storage, like people need housing: 1,000 units a robot (`robots.storage_per_robot`), however cheap bodies get. Owners buy only robots that fit in the free room, robots keep their place before goods deposits, and robots without room wear out at 2% a week instead of 0.2% ([spec gig-labor-market](../specs/gig-labor-market.md)).
 - **Owners' stocks** (`stock_comm.<good>`):
     - Owners aim to hold a few weeks of the region's use of each good (`target_weeks_comm`).
     - Below that, they buy a tenth of the gap a week. They don't buy while the good was short last week.
@@ -35,7 +36,7 @@ Eight goods are **storable** (`storable: true` in `data/goods.yaml`): food, clot
   Stock sold is ordinary supply at the market price, so it counts in `net_exports.<good>`.
 - **Household pantries** (`stock_hh.<good>`, food, clothing, electronics and household goods):
     - Each pop keeps a few weeks of its normal consumption (`target_weeks_hh`). It refills its pantry out of its budget only while it isn't short.
-    - It draws on the pantry when the shops run short or its budget falls below its normal consumption (a layoff, a price rise). The pantry softens hardship for a few weeks.
+    - It draws on the pantry when the shops run short or its budget falls below its normal consumption (lost hours, a price rise). The pantry softens hardship for a few weeks.
 - **Spoilage.** A share of every stock is lost each week (`spoilage`): food 2.5%, manufactured goods 0.3–0.4%, raw materials, machines and robot bodies nothing.
 - **Robot bodies.** Idle robot bodies are owners' stock of `robot_bodies`. They take storage space and don't wear out ([Pops](pops.md#agents-and-robots)).
 

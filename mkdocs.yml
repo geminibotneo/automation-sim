@@ -82,11 +82,15 @@ nav:
       - "Automation throughput": specs/automation-throughput.md
       - "Discrete buildings": specs/buildings.md
       - "Government": specs/government.md
+      - "Gig labor market and gradual switching": specs/gig-labor-market.md
       - "Industry and trade view": specs/industry-and-trade-view.md
+      - "Owner investment": specs/owner-investment.md
       - "Population and hardship": specs/population.md
       - "Research": specs/research.md
       - "Run report": specs/run-report.md
       - "Stockpiling and warehouses": specs/stockpiling.md
+      - "Storage rent": specs/storage-rent.md
+      - "Underemployment, quitting and staffing": specs/underemployment.md
       - "Version and restart": specs/version-and-restart.md
       - "Wiki": specs/wiki.md
       - "Worker pops and labor": specs/worker-pops.md

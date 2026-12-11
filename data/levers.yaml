@@ -16,11 +16,11 @@ levers:
     unit: share
     default: {agents: 0.0, robots: 0.0}
   unemployment_benefit:
-    description: Weekly benefit per jobless worker, as a share of the region's 2026 average wage, adjusted for consumer prices.
+    description: Weekly benefit for unworked time, as a share of the region's 2026 average wage, adjusted for consumer prices. Jobless workers get all of it; employed workers with too few hours get it for their idle time. Workers quit when it pays more than a full week's wage after tax. The default (0.25) is a little below what a minimum-wage manual job pays after income tax.
     min: 0.0
     max: 1.5
     unit: share of 2026 wage (real)
-    default: 0.4
+    default: 0.25
   minimum_wage:
     description: Lowest weekly wage anyone may be paid, as a share of the region's 2026 average wage, adjusted for consumer prices. Below it, jobless people stay jobless instead of undercutting agents and robots.
     min: 0.0

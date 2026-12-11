@@ -12,7 +12,6 @@ wages:
   eta: 0.02
   clip: 0.3
   price_link: 0.7            # share of each week's CPI change passed into wages (0 = none, 1 = full)
-  unemployed_pressure: 1.0   # weight of jobless workers (above the 2026 rate) in labor supply for wage setting
 
 production:
   util_lambda: 0.10        # how fast utilization moves to its target
@@ -24,12 +23,23 @@ production:
   owner_income_to_wages: 0.6   # start: owner (capital) income = 0.6 x wage bill
 
 investment:
-  # Investment is split in proportion to each option's existing capital,
+  # From 2026 owners invest by target stock (spec owner-investment): each building type's target is the
+  # capacity its demand needs (as full as in 2026, plus expected growth), robots' target the robots that
+  # could be deployed profitably; owners close part of each gap a week, best return first.
+  gap_close_per_week: 0.04 # share of each gap owners want to close a week (half in about four months)
+  planning_horizon: 26     # weeks of demand growth owners build ahead for
+  demand_smoothing: 0.1    # owners plan for the average of recent demand
+  trend_smoothing: 0.02    # ... and its average weekly growth
+  trend_max: 0.01          # the growth trend counts at most +-1% a week
+  demand_ratio_max: 3.0    # demand counts at most 3x what is supplied
+  expand_max: 2.0          # high margins ask for at most twice today's capacity (supply curve without its 100% ceiling)
+  shift_per_week: 0.2      # owners move their split of new-capital money this share of the way to the best-return-first split a week (inertia)
+  hurdle_band: 0.03        # a gap is funded fully at its normal return, not at all this far below it
+  roi_smoothing: 0.1      # owners react to the average of recent returns
+  # Settle-in only (before 2026): investment in proportion to each option's capital,
   # tilted by exp((ROI - average ROI) / roi_sigma), capped at +-max_tilt.
   roi_sigma: 0.03
   max_tilt: 4.0
-  roi_smoothing: 0.1      # owners react to the average of recent returns
-  seed_capital: 0.0005     # minimum weight of robots as a share of all building capital
   rd_min: 0.01             # R&D is kept between these shares of investment
   rd_max: 0.30
   rd_bill_smoothing: 0.05  # owners react to the average of recent bills (knowledge work, manual work, goods inputs)
@@ -72,9 +82,15 @@ people:
   famine_birth_cut: 0.5       # people with less than half of their basic needs have this much fewer children
   health_care_effect: 0.3     # death rates x (health care per person / 2026) ^ -this
 
+# One rule for every weekly move, human or machine (spec gig-labor-market): the share of a pool that
+# moves is min(sensitivity x relative gain, max_share). Quitting (benefit over wage), rejoining (wage over
+# benefit), retraining (income gap x retrain_in), robots and agents entering and leaving service
+# (earnings over running cost) and agents moving to better placements.
+switching:
+  sensitivity: 1.0
+  max_share: 0.25          # at most this share of a pool moves in one week (all of it in about a month at best)
+
 labor:
-  layoff_rate: 0.04        # share of surplus workers who become unemployed per week
-  rehire_rate: 0.08        # share of matching vacancies filled from the unemployed per week
   retrain_subsidy_boost: 3.0
 
 # Stocks of storable goods (spec stockpiling). Weeks are weeks of use: commercial stocks per
@@ -91,7 +107,6 @@ stockpiling:
   lambda_hh_restock: 0.10
   consumption_smoothing: 0.02   # how fast a pop's normal consumption follows what it consumes
   warehouse_target_fill: 0.75
-  warehouse_roi_slope: 1.0   # warehouse return above / below normal per unit of commercial fill above / below target
   init_weeks_comm: {food: 2.7, clothing: 5.4, electronics: 4.5, household_goods: 5.4, raw_materials: 3.6, chips: 3.6, machines: 3.6}
   init_weeks_hh: {food: 1.8, clothing: 3.6, electronics: 3.6, household_goods: 3.6}
   init_fill: 0.70            # 2026: warehouses are sized so commercial storage starts this full

@@ -14,18 +14,19 @@ Feature: Data-driven worker pops and retraining
     And age cohorts sum to each pop's population
     And employment never exceeds population and all pop counts stay nonnegative
 
-  Scenario: Two-pop retraining matches the pairwise shortage rule
-    Given two worker pops with jobless pools and open job gaps across two regions
+  Scenario: Two-pop retraining follows the income gap
+    Given two worker pops with people looking for work and roster incomes across two regions
     When weekly retraining is computed
-    Then flows between the two pops equal each target's rate times the minimum of its gap and the other pop's jobless count
+    Then people move only to the pop that pays more, at the gap times the destination's rate, capped at the whole gap
     And no workers retrain into their own pop
 
-  Scenario: Retraining flows only toward pops with open jobs and splits proportionally across sources
-    Given three worker pops where only the second pop has open jobs
-    When weekly retraining is computed with a boost of 2.0
-    Then nobody retrains into pops without open jobs
-    And total inflow into the second pop reflects the 2.0 boost and stays within its boosted rate times its job gap
-    And inflows from the other pops are proportional to their jobless counts
+  Scenario: Retraining up the pay ladder needs more than the 2026 premium
+    Given three worker pops whose roster incomes and 2026 premiums differ
+    When weekly retraining is computed with the 2026 premiums and a boost of 2.0
+    Then nobody moves up to a pop that pays no more than its usual premium
+    And people move up at the gap beyond the premium
+    And people move down to a pop that pays more at the raw income gap
+    And the boost doubles every flow
 
   Scenario: Lower capability difficulty makes agents capable earlier
     Given the default agent technology parameters

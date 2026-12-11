@@ -225,3 +225,31 @@ table.t th { color: var(--muted); font-weight: 500; font-size: 11.5px; }
 table.hh { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 4px; }
 table.hh th, table.hh td { padding: 3px 6px; text-align: right; border-bottom: 1px solid rgba(255,255,255,0.08); }
 table.hh th:first-child, table.hh td:first-child { text-align: left; }
+
+/* investment tab (spec owner-investment) */
+#tabBody h4 small { color: var(--muted); font-weight: 400; }
+.ladder { font-size: 12.5px; }
+.ladRow { display: grid; grid-template-columns: 128px 96px 1fr 44px; gap: 8px; align-items: center; height: 24px; }
+.ladRow > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ladRow .num { text-align: right; font-variant-numeric: tabular-nums; font-size: 12px; }
+.ladHead { height: 18px; font-size: 11px; color: var(--muted); }
+.ladTrack { position: relative; height: 14px; }
+.ladTrack .seg { position: absolute; top: 0; height: 14px; border-radius: 3px; }
+.ladTrack .seg.unf, .invLegend i.unf { background: repeating-linear-gradient(45deg, var(--accent) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--accent); }
+.ladBody { position: relative; }
+.ladBudget { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--text);
+  left: calc(128px + 96px + 16px + (100% - 128px - 96px - 44px - 24px) * var(--bx)); }
+.ladBudget em { position: absolute; top: -16px; left: 4px; font-size: 10.5px; font-style: normal; white-space: nowrap; color: var(--text); }
+.invLegend { margin: 6px 0 12px; }
+.invLegend i { width: 10px !important; height: 10px !important; vertical-align: -1px !important; border-radius: 2px; }
+.invMinis { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.invMini .ct { font-size: 12px; font-weight: 600; }
+.invMini svg { width: 100%; height: 80px; display: block; }
+table.heat { border-collapse: separate; border-spacing: 2px; width: 100%; font-size: 11px; font-variant-numeric: tabular-nums; }
+table.heat th { font-weight: 500; color: var(--muted); text-align: left; padding: 2px 4px; white-space: nowrap; }
+table.heat th.col { text-align: center; font-size: 13px; }
+table.heat td { height: 22px; border-radius: 3px; text-align: center; min-width: 24px; }
+table.heat td.none { box-shadow: inset 0 0 0 1px var(--line); color: var(--muted); }
+.invTip { position: fixed; z-index: 50; pointer-events: none; display: none; background: var(--card); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px 8px; font-size: 12px; max-width: 280px; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+.invTip .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 4px; }

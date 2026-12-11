@@ -39,4 +39,4 @@ automation-sim/
 All game content lives in YAML under `data/`: `regions`, `goods`, `buildings`, `pops`, `needs`, `tech`, `levers`, `events`, `params` (adjustment speeds and behaviour), and `metrics` (indicator descriptions). Starting values are **napkin estimates** with rough sources noted in the files (ILO, World Bank, IFR); a proper data pass with sources is still to do.
 
 ## No saved games
-The game can't be saved or loaded: a game lasts as long as the server process. Restarting the server, or starting a new game, starts again from 2026. Saving was removed (decision 64) because it wasn't used and every model change needed a migration for old saves; batch runs (`sim.run`) and run reports keep what a game showed.
+The game can't be saved or loaded: a game lasts as long as the server process. Restarting the server, or starting a new game, starts again from 2026. Saving was removed (decision 86) because it wasn't used and every model change needed a migration for old saves; batch runs (`sim.run`) and run reports keep what a game showed.

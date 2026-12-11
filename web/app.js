@@ -893,7 +893,8 @@ function goodDetail(g, where, regions) {
     tile('Weeks of cover', weeks(g.weeks_of_cover) + (tw ? ` <small>target ${weeks(tw)}</small>` : '')),
     tile('Spoils / week', g.spoilage_per_week ? pct(g.spoilage_per_week) : 'nothing'),
     fl.net != null ? tile('Net change / week', signed(fl.net) + ' bn') : '',
-    rb ? tile('Robots at work / idle', `${people(rb.active_m)} / ${people(rb.idle_m)}`) : '',
+    rb ? tile('Robots in service / idle', `${people(rb.active_m)} / ${people(rb.idle_m)}`) : '',
+    rb && rb.unhoused_m ? tile('Robots without storage', people(rb.unhoused_m)) : '',
   ];
   h += `<div class="tiles">${tiles.join('')}</div>`;
   if (rb && rb.total_m) h += `<div class="meter" style="margin:4px 0 8px" title="share of robot bodies at work"><span style="width:${100 * (rb.active_m || 0) / rb.total_m}%;background:var(--robot)"></span></div>`;
@@ -1051,6 +1052,144 @@ const AFTER = {
       refreshTab();
     });
   },
+};
+
+// ---------------------------------------------------------------- investment tab (spec owner-investment)
+const INV_NAME = id => id === 'robots' ? 'Robots' : BUILDING_NAMES[id] || pretty(id);
+const INV_ICON = id => id === 'robots' ? '🤖' : ICONS[id] || '';
+const INV_USE = [
+  { m: 'invest_use.rd', n: 'research', c: '#7fb2ff' }, { m: 'invest_use.maintenance', n: 'maintenance', c: '#b98cff' },
+  { m: 'invest_use.buildings', n: 'new buildings', c: '#5fd08a' }, { m: 'invest_use.robots', n: 'robots', c: '#ffc14d' },
+  { m: 'invest_use.unspent', n: 'unspent (kept as cash)', c: '#5d6878' }];
+function invTip(e, html) {
+  let t = $('#invTip');
+  if (!t) { t = document.createElement('div'); t.id = 'invTip'; t.className = 'invTip'; document.body.appendChild(t); }
+  if (!html) { t.style.display = 'none'; return; }
+  t.innerHTML = html; t.style.display = 'block';
+  t.style.left = Math.min(e.clientX + 12, innerWidth - t.offsetWidth - 8) + 'px'; t.style.top = (e.clientY + 12) + 'px';
+}
+function invLadder(d) {
+  const rows = d.funding_order;
+  let cum = 0;
+  rows.forEach(o => { o.start = cum; cum += o.want || 0; });
+  const maxX = Math.max(cum, d.budget || 0, 1e-9) * 1.04;
+  const x = v => (100 * v / maxX).toFixed(3) + '%';
+  const body = rows.map(o => {
+    const roiTxt = o.first ? 'first' : o.roi == null ? '–' : pct(o.roi);
+    const below = !o.first && o.roi != null && o.hurdle != null && o.roi < o.hurdle && !(o.want > 0);
+    const hurdleTxt = o.first || o.hurdle == null ? '–' : pct(o.hurdle);
+    const nogap = !(o.gap > 1e-9);
+    let bar = '';
+    if (o.want > 0) {
+      if (o.funded > 0) bar += `<span class="seg" style="left:${x(o.start)};width:max(2px,${x(o.funded)});background:var(--accent)"></span>`;
+      if (o.want - o.funded > 1e-12) bar += `<span class="seg unf" style="left:${x(o.start + o.funded)};width:max(2px,${x(o.want - o.funded)})"></span>`;
+    } else bar = `<span class="muted" style="font-size:11px">${nogap ? 'no gap' : below ? 'below hurdle' : '–'}</span>`;
+    const share = o.want > 0 ? pct(o.funded / o.want) : '–';
+    const head = o.first ? 'built first, after maintenance: the storage the stocks need' : `return ${roiTxt} a year (hurdle ${hurdleTxt})`;
+    const tip = `<b>${INV_NAME(o.id)}</b><br>${head}<br>stock ${num(o.stock)} · target ${num(o.target)} · gap ${num(o.gap)}${o.id === 'robots' ? ' (millions)' : ' buildings'}<br>wanted ${num(o.want)} · funded ${num(o.funded)} bn credits / week`;
+    return `<div class="ladRow" data-tip="${esc(tip)}"><span>${INV_ICON(o.id)} ${INV_NAME(o.id)}</span><span class="num">${roiTxt} <span class="muted">· ${hurdleTxt}</span></span><div class="ladTrack">${bar}</div><span class="num muted">${share}</span></div>`;
+  }).join('');
+  return `<div class="ladder"><div class="ladRow ladHead"><span>Option</span><span class="num">Return · hurdle</span><span></span><span class="num">Funded</span></div>
+    <div class="ladBody">${body}<div class="ladBudget" style="--bx:${(d.budget || 0) / maxX}"><em>budget ${num(d.budget)}</em></div></div></div>
+    <div class="cl invLegend"><span><i style="background:var(--accent)"></i>funded</span><span><i class="unf"></i>wanted, unfunded</span><span>│ money for new capital (bn credits / week)</span></div>`;
+}
+function invHeat(d) {
+  const ids = d.options;
+  const head = ids.map(id => `<th class="col" title="${INV_NAME(id)}">${INV_ICON(id)}</th>`).join('');
+  const rows = d.regions.map(rw => `<tr><th><a href="#" data-sel="${rw.region}">${esc(rw.name)}</a></th>${rw.funded_share.map((v, k) => {
+    const tip = `<b>${esc(rw.name)} · ${INV_NAME(ids[k])}</b><br>${v == null ? 'no gap, or below its hurdle' : pct(v) + ' of wanted spending funded'}`;
+    if (v == null) return `<td class="none" data-tip="${esc(tip)}">·</td>`;
+    return `<td data-tip="${esc(tip)}" style="background:color-mix(in srgb, var(--accent) ${Math.round(10 + 85 * v)}%, var(--bg2));color:${v > 0.55 ? '#0e1116' : 'var(--text)'}">${Math.round(100 * v)}</td>`;
+  }).join('')}</tr>`).join('');
+  return `<table class="heat"><tr><th></th>${head}</tr>${rows}</table>
+    <p class="muted" style="font-size:12px">Share of each gap's wanted spending that was funded this week (darker = more). · = no gap, or a return below its hurdle. Click a region for its funding ladder.</p>`;
+}
+const invMetrics = () => [...(S.map && S.map.buildings || Object.keys(BUILDING_NAMES)).flatMap(b => [`buildings.${b}`, `target.${b}`]), 'robots', 'target.robots', ...INV_USE.map(u => u.m)];
+TABS.investment = async function () {
+  const reg = S.region;
+  const d = await api(`/api/state/investment${reg ? '?region=' + reg : ''}`);
+  let h = null;
+  try { h = await api(`/api/history/multi?metrics=${invMetrics().join(',')}&points=160${reg ? '&region=' + reg : ''}`); } catch { /* old save */ }
+  S.invHist = h;
+  const ids = d.options || [];
+  S.invIds = ids;
+  const top = !d.available ? `<p class="muted">${esc(d.summary)}</p>`
+    : reg ? `<p class="summary">${esc(d.summary)}</p><h4>Funding ladder <small>this week, best return first</small></h4>${invLadder(d)}`
+      : `<p class="summary">${esc(d.summary)}</p><h4>Share of each gap funded <small>this week</small></h4>${invHeat(d)}`;
+  const minis = ids.map((id, k) => `<div class="invMini"><div class="ct">${INV_ICON(id)} ${INV_NAME(id)}</div><svg data-mini="${k}" viewBox="0 0 220 90" preserveAspectRatio="none"></svg></div>`).join('');
+  return `${top}
+    <h4>Target vs. stock <small>solid = stock, dashed = target, shaded = gap${reg ? '' : ', all regions'}</small></h4>
+    <div class="invMinis">${minis}</div>
+    <div class="chartBox"><div class="ct">Investment money by use <small class="muted">share of owners' investment each week</small></div>
+      <div class="cl">${INV_USE.map(u => `<span><i style="background:${u.c}"></i>${u.n}</span>`).join('')}</div>
+      <svg class="chart" id="invStack" viewBox="0 0 440 150" preserveAspectRatio="none"></svg></div>`;
+};
+function invDrawMini(svg, id, h) {
+  const W = 220, H = 90, L = 34, B = 14, T = 4;
+  const st = h.series[id === 'robots' ? 'robots' : `buildings.${id}`] || [], tg = h.series[`target.${id}`] || [];
+  const n = h.dates.length;
+  const vals = [...st, ...tg].filter(v => v != null && isFinite(v));
+  if (!vals.length || n < 2) { svg.innerHTML = ''; return; }
+  const hi = Math.max(...vals) * 1.05 || 1;
+  const X = i => L + (W - L - 4) * i / (n - 1), Y = v => T + (H - T - B) * (1 - v / hi);
+  const line = arr => arr.map((v, i) => v == null ? null : `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean).join(' ');
+  let area = '';
+  const idx = [...Array(n).keys()].filter(i => st[i] != null && tg[i] != null);
+  if (idx.length > 1) area = `<polygon points="${idx.map(i => `${X(i)},${Y(Math.max(st[i], tg[i]))}`).join(' ')} ${idx.slice().reverse().map(i => `${X(i)},${Y(Math.min(st[i], tg[i]))}`).join(' ')}" fill="var(--accent)" opacity=".25"/>`;
+  const y0 = h.dates[0].slice(0, 4), y1 = h.dates[n - 1].slice(0, 4);
+  svg.innerHTML = `<line x1="${L}" x2="${W - 4}" y1="${H - B}" y2="${H - B}" stroke="#263041"/>
+    <text x="${L - 4}" y="${Y(hi / 1.05) + 3}" text-anchor="end" font-size="9" fill="#8b96a8">${num(hi / 1.05)}</text>
+    <text x="${L - 4}" y="${H - B}" text-anchor="end" font-size="9" fill="#8b96a8">0</text>
+    <text x="${L}" y="${H - 2}" font-size="9" fill="#8b96a8">${y0}</text><text x="${W - 4}" y="${H - 2}" text-anchor="end" font-size="9" fill="#8b96a8">${y1}</text>
+    ${area}<polyline points="${line(tg)}" fill="none" stroke="var(--accent)" stroke-width="1.5" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>
+    <polyline points="${line(st)}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <line class="cross" y1="${T}" y2="${H - B}" stroke="#8b96a8" opacity="0"/>`;
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(n - 1, Math.round((vx - L) / (W - L - 4) * (n - 1))));
+    const c = svg.querySelector('.cross'); c.setAttribute('x1', X(i)); c.setAttribute('x2', X(i)); c.setAttribute('opacity', 0.7);
+    invTip(e, `<b>${INV_NAME(id)}</b> · ${h.dates[i]}<br>stock ${num(st[i])}<br>target ${num(tg[i])}<br>gap ${num(Math.max((tg[i] || 0) - (st[i] || 0), 0))}`);
+  };
+  svg.onmouseleave = () => { svg.querySelector('.cross').setAttribute('opacity', 0); invTip(null); };
+}
+function invDrawStack(svg, h) {
+  const W = 440, H = 150, L = 44, B = 18, T = 6, Rm = 6;
+  const n = h.dates.length;
+  if (n < 2) { svg.innerHTML = ''; return; }
+  const tot = [...Array(n).keys()].map(i => INV_USE.reduce((a, u) => a + Math.max((h.series[u.m] || [])[i] || 0, 0), 0));
+  const X = i => L + (W - L - Rm) * i / (n - 1), Y = v => T + (H - T - B) * (1 - v);
+  let g = '';
+  for (const t of [0, 0.25, 0.5, 0.75, 1]) g += `<line x1="${L}" x2="${W - Rm}" y1="${Y(t)}" y2="${Y(t)}" stroke="#263041"/><text x="${L - 4}" y="${Y(t) + 3}" text-anchor="end" font-size="10" fill="#8b96a8">${100 * t}%</text>`;
+  let base = new Array(n).fill(0);
+  for (const u of INV_USE) {
+    const s = h.series[u.m] || [];
+    const top = base.map((b, i) => b + (tot[i] > 0 ? Math.max(s[i] || 0, 0) / tot[i] : 0));
+    g += `<polygon points="${top.map((v, i) => `${X(i)},${Y(v)}`).join(' ')} ${base.map((v, i) => `${X(i)},${Y(v)}`).reverse().join(' ')}" fill="${u.c}" stroke="#181e28" stroke-width="1" vector-effect="non-scaling-stroke"/>`;
+    base = top;
+  }
+  let last = null;
+  h.dates.forEach((d, i) => { const y = Number(d.slice(0, 4)); if (y !== last && y % 5 === 0) g += `<text x="${X(i)}" y="${H - 4}" text-anchor="middle" font-size="10" fill="#8b96a8">${y}</text>`; last = y; });
+  g += `<line class="cross" y1="${T}" y2="${H - B}" stroke="#e7ebf1" opacity="0" vector-effect="non-scaling-stroke"/>`;
+  svg.innerHTML = g;
+  svg.onmousemove = e => {
+    const r = svg.getBoundingClientRect(), vx = (e.clientX - r.left) * W / r.width;
+    const i = Math.max(0, Math.min(n - 1, Math.round((vx - L) / (W - L - Rm) * (n - 1))));
+    const c = svg.querySelector('.cross'); c.setAttribute('x1', X(i)); c.setAttribute('x2', X(i)); c.setAttribute('opacity', 0.6);
+    invTip(e, `<b>${h.dates[i]}</b> · ${num(tot[i])} bn credits / week<br>` + INV_USE.slice().reverse().map(u => `<i class="sw" style="background:${u.c}"></i>${u.n} ${tot[i] > 0 ? pct(((h.series[u.m] || [])[i] || 0) / tot[i]) : '–'}`).join('<br>'));
+  };
+  svg.onmouseleave = () => { svg.querySelector('.cross').setAttribute('opacity', 0); invTip(null); };
+}
+AFTER.investment = () => {
+  const h = S.invHist;
+  if (h && h.dates && h.dates.length) {
+    document.querySelectorAll('#tabBody svg[data-mini]').forEach(svg => invDrawMini(svg, S.invIds[Number(svg.dataset.mini)], h));
+    const st = $('#invStack'); if (st) invDrawStack(st, h);
+  }
+  document.querySelectorAll('#tabBody [data-tip]').forEach(el => {
+    el.onmousemove = e => invTip(e, el.dataset.tip);
+    el.onmouseleave = () => invTip(null);
+  });
+  invTip(null);
 };
 
 // links inside the panel that select a region
