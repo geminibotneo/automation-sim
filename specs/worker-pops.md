@@ -38,12 +38,9 @@ Worker pops and the kinds of work they sell are defined in data rather than hard
 - **Machine pops by role.** The Pops tab and `/api/state/pops` show machines as one pop per worker pop they stand in for, named by kind: `agentic_<pop>` for mental work (*Agentic knowledge workers*, *Agentic researchers*) and `robotic_<pop>` for physical work (*Robotic manual workers*), counted where their owners live, with their earnings and automation tax for that work. Roles are a view of the week's placement, not separate stocks (machines still switch work freely, rule 3).
   - An agent role pop holds the agents doing that work and the **idle agents that last did it**, with the share at work (`machine_working_share.<pop>`), like a human pop's employment rate. Agents a role lost since last week are idle in that role first; other idle agents (new ones, or more than the roles lost) are spread by the working shares. The agent role pops add up to all agents.
   - A robot role pop holds the robots at work on that work.
-  - Indicators `machines.<pop>` give each pop's size history. Saves from before these indicators show one *Agents* and one *Robots* pop until the next simulated week.
+  - Indicators `machines.<pop>` give each pop's size history.
 - **Robot bodies as capital.** Idle robot bodies (`robots_idle`) are listed under the Pops tab's machines as a muted line, not a pop, and in the Goods tab as owners' stock of `robot_bodies` ([spec stockpiling](stockpiling.md)): bodies held, at work and idle. `robots` counts all bodies and `robots_deployed` those at work.
 - **Pops treemap** sizes every tile by its true share, with no minimum tile size; pops under 0.5% of the population get no tile, so the map has no slivers. The list below it shows every pop.
-
-### Saves
-- Pop arrays map by pop name on load; legacy indicator names (e.g. `knowledge_workers`, `wage_knowledge`, `agent_work_share`) are renamed automatically; missing per-work agent placements initialize from per-region placements.
 
 ## Invariants
 - **Running costs:** every agent pays running costs, idle ones included; of the robots, only those at work do (`tests/test_sim.py::test_idle_robots_cost_nothing`).
@@ -51,4 +48,3 @@ Worker pops and the kinds of work they sell are defined in data rather than hard
 - **Data-only extensibility:** adding a new worker pop solely in config runs cleanly with conserved money and people, machine participation, and generated indicators (`tests/test_worker_pops.py`).
 - **Difficulty curve:** a work with `difficulty < 1` has a higher `φ` at the same `T`.
 - **Retraining:** jobless workers move only into pops with unfilled openings, at each destination's `retrain_in`.
-- **Save compatibility:** saves from before the generic pop list load and continue under the dotted indicator names.

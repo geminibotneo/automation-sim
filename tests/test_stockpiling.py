@@ -1,5 +1,4 @@
 """Step definitions for tests/features/stockpiling.feature (pytest-bdd, spec stockpiling)."""
-import copy
 
 import numpy as np
 import pytest
@@ -8,7 +7,6 @@ from pytest_bdd import given, parsers, scenarios, then, when
 from server import views
 from sim import Config, World
 from sim.config import K
-from sim.saves import BUILDING_STATE, from_dict, to_dict
 
 scenarios("features/stockpiling.feature")
 
@@ -106,28 +104,6 @@ def set_fill(cfg, ctx):
         w.stock_comm[r, trade] = held * max(fill * cap[r] - rest[r], 0) / held.sum()
     ctx["full"], ctx["empty"] = full, empty
     w.step()
-
-
-@when(parsers.re(r"a save from before stockpiling is loaded and stepped for (?P<weeks>\d+) weeks?"))
-def load_legacy(cfg, ctx, weeks):
-    d = copy.deepcopy(to_dict(ctx["world"]))
-    st = d["state"]
-    wb = cfg.warehouse_b
-    for k in STOCK_ATTRS:
-        st.pop(k, None)
-    for k in BUILDING_STATE:
-        a = np.array(st[k]["__nd__"])
-        st[k] = {"__nd__": np.delete(a, wb, 1).tolist(), "dtype": st[k]["dtype"]}
-    for k in ("roi0", "roi_s"):
-        a = np.array(st[k]["__nd__"], float)
-        st[k] = {"__nd__": np.delete(a, wb, 1).tolist(), "dtype": "float64"}
-    d["history"] = {k: v for k, v in d["history"].items()
-                    if not k.startswith(("stock_", "storage_")) and not k.endswith(".warehouse")}
-    legacy = from_dict(d, cfg)
-    ctx["legacy_loaded"] = {k: copy.deepcopy(getattr(legacy, k)) for k in ("stock_comm", "stock_hh", "buildings")}
-    for _ in range(int(weeks)):
-        legacy.step()
-    ctx["legacy"] = legacy
 
 
 # ------------------------------------------------------------------ then
@@ -267,33 +243,6 @@ def check_off(cfg, ctx):
     assert (w.stock_comm[:, cfg.stock_trade] == 0).all() and (w.stock_hh == 0).all()
     assert (w.buildings[:, cfg.warehouse_b] == 0).all() and (w.build_progress[:, cfg.warehouse_b] == 0).all()
     assert (w.stock_comm[:, cfg.rb_good] >= 0).all()
-
-
-@then("saving and reloading preserves stocks and produces identical next-week history")
-def check_roundtrip(cfg, ctx):
-    w = ctx["world"]
-    loaded = from_dict(to_dict(w), cfg)
-    for k in STOCK_ATTRS:
-        a, b = getattr(w, k), getattr(loaded, k)
-        if a is None:
-            assert b is None, k
-        else:
-            np.testing.assert_array_equal(a, b)
-    w.step()
-    loaded.step()
-    for name in w.history:
-        np.testing.assert_array_equal(loaded.history[name][-1], w.history[name][-1], err_msg=name)
-
-
-@then("it has no warehouses, empty pantries and only idle robot bodies in stock, and money is conserved")
-def check_legacy(cfg, ctx):
-    got = ctx["legacy_loaded"]
-    assert (got["buildings"][:, cfg.warehouse_b] == 0).all()
-    assert (got["stock_hh"] == 0).all()
-    assert (got["stock_comm"][:, cfg.stock_trade] == 0).all()
-    assert (got["stock_comm"][:, cfg.rb_good] > 0).any()
-    legacy = ctx["legacy"]
-    assert abs(legacy.latest("money_check")) < legacy.money0 * 1e-9
 
 
 @then("region detail shows storage and the stock of every storable good with robot bodies split into active and idle")

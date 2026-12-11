@@ -2,6 +2,10 @@
 
 Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them; headings name the spec as it is now called.
 
+## No saved games, leaner tests (2026-12-11)
+64. **Saving and loading games was removed.** Nobody used it, and every spec added code to migrate older saves plus tests for it (twelve migrations in five days). A game now lasts as long as the server process; batch runs and run reports keep results. If saves come back, they should refuse saves from other code versions rather than migrate them.
+65. **Tests that check the baseline's story are tagged `@calibration`** (when automation takes off, frontier capability dates, the range of hardship deaths, research output, the 2050 CPI band, the phased policy run). They record where the tuned baseline lands, not rules that must hold, so they are expected to change when the model is rebalanced. Other tests take their expected numbers from `data/` instead of repeating them.
+
 ## Stockpiling and warehouses (spec [stockpiling](../specs/stockpiling.md), 2026-12-11)
 58. **Storable goods are held in stock, and storage is a building property.** Before, unsold output vanished and nobody held reserves against shortages or layoffs. Now owners hold buffers of the eight physical traded goods, households keep pantries of consumer goods, and warehouses are built like any other building when commercial storage fills up. With `stockpiling.enabled: false` the game plays exactly as before, week by week.
 59. **Stock is released locally above target only, and below target only in a world shortage.** The approved rule had stock cover a region's whole import gap. Structural importers then sold their entire stock every week and bought it back as restocking, so goods churned through warehouses and trade swung from week to week. Covering imports from stock above target, and drawing the buffer only for a region's share of a real world shortage, removed the churn.

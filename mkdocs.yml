@@ -6,6 +6,9 @@ use_directory_urls: true
 strict: true
 validation:
   anchors: warn          # a link to a missing #section fails the strict build too
+  nav:
+    not_found: warn      # a nav entry for a page that doesn't exist fails the strict build
+    omitted_files: warn  # so does a page left out of the nav (e.g. a new spec)
 
 theme:
   name: material

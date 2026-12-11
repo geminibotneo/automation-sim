@@ -20,7 +20,7 @@ METRICS = (
 
 
 def open_treasury(w):
-    """Move settle-in or legacy signed cash into cash and an opening creditor ledger.
+    """Move signed cash left by the settle-in into cash and an opening creditor ledger.
 
     Legacy debt bears no interest. Its counterpart starts as a negative cash
     adjustment and rises to zero as principal is repaid.

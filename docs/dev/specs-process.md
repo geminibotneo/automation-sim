@@ -7,7 +7,7 @@ The game is built **spec first**, so the code, the tests and this wiki stay in s
 1. **Write or edit the spec.** A new feature gets a new `specs/<name>.md`, copied from `specs/_template.md` (`Status: draft`). A change to an existing feature edits that feature's spec to describe the target behaviour, using `## Open questions` for any review items.
 2. **Review.** The spec (or the change to it) is discussed and approved (`Status: approved`) before anything is built.
 3. **Build it in one commit** carrying the updated spec (`Status: live`, with `## How it works` matching what was actually built and resolved review items removed), the code, the tests and the wiki update.
-4. **Add a new spec to the wiki** navigation in `mkdocs.yml` under *Specs* (a test checks this).
+4. **Add a new spec to the wiki** navigation in `mkdocs.yml` under *Specs* (the strict wiki build fails otherwise).
 5. **Deploy** with `./deploy.sh`.
 
 In code, tests and the wiki, refer to a spec by its name: `spec research`, or a link to `specs/research.md`.

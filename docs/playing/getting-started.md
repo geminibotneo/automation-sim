@@ -21,4 +21,4 @@ The full list, with what each lever does, is on the [Levers](levers.md) page.
 
 ## One shared game
 
-The game holds **one running world**. Everyone connected, including the AI agent once it is connected, sees and acts on the same game. Starting a new game or loading a save replaces it for everyone.
+The game holds **one running world**. Everyone connected, including the AI agent once it is connected, sees and acts on the same game. Starting a new game replaces it for everyone. Games can't be saved: restarting the server starts again from 2026.

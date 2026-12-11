@@ -1156,7 +1156,7 @@ function connect() {
     const m = JSON.parse(ev.data);
     if (m.running !== undefined) showTime(m); else if (m.date) { $('#date').textContent = m.date; }
     if (m.type === 'restarting') { waitForRestart(); return; }
-    if (m.type === 'new_game' || m.type === 'loaded') { refreshMap().then(() => refreshTab(true)); return; }
+    if (m.type === 'new_game') { refreshMap().then(() => refreshTab(true)); return; }
     if (m.type === 'tick' && m.new_events && m.new_events.length) toast(m.new_events[m.new_events.length - 1].message);
     scheduleRefresh();
   };
@@ -1183,7 +1183,7 @@ function bindControls() {
   $('#closeModal').onclick = () => $('#modal').classList.add('hidden');
   $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') $('#modal').classList.add('hidden'); });
   $('#newGame').onclick = async () => {
-    if (!confirm('Restart the simulation from 2026? Unsaved progress is lost.')) return;
+    if (!confirm('Restart the simulation from 2026? The current game is lost.')) return;
     $('#menuMsg').textContent = 'Starting a new game…';
     await api('/api/new', { seed: Number($('#seed').value) || 1 });
     $('#menuMsg').textContent = '';
@@ -1192,15 +1192,9 @@ function bindControls() {
     toast('New game started');
   };
   $('#restartServer').onclick = async () => {
-    if (!confirm('Restart the server? It loads the code now on disk and starts a new game from 2026. Unsaved progress is lost.')) return;
+    if (!confirm('Restart the server? It loads the code now on disk and starts a new game from 2026. The current game is lost.')) return;
     await api('/api/restart', {});
     waitForRestart();
-  };
-  $('#saveBtn').onclick = async () => {
-    const name = $('#saveName').value.trim() || ('save-' + (S.time ? S.time.date : 'game'));
-    await api('/api/save', { name });
-    toast(`Saved as "${name}"`);
-    loadSaves();
   };
 }
 // ---------------------------------------------------------------- version & server restart (spec version-and-restart)
@@ -1232,19 +1226,8 @@ async function waitForRestart() {
   $('#menuMsg').textContent = '';
   toast('The server did not come back within 90 s');
 }
-async function openMenu() {
+function openMenu() {
   $('#modal').classList.remove('hidden');
-  loadSaves();
-}
-async function loadSaves() {
-  const saves = await api('/api/saves');
-  $('#saveList').innerHTML = saves.length ? saves.map(s => `<button data-load="${esc(s.name)}"><span>${esc(s.name)}</span><span class="muted">${new Date(s.modified * 1000).toLocaleString()}</span></button>`).join('')
-    : '<span class="muted">No saves yet.</span>';
-  $('#saveList').querySelectorAll('[data-load]').forEach(b => b.onclick = async () => {
-    await api('/api/load', { name: b.dataset.load });
-    $('#modal').classList.add('hidden');
-    toast(`Loaded "${b.dataset.load}"`);
-  });
 }
 
 // ---------------------------------------------------------------- population: treemap, pop list, pop detail

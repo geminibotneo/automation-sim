@@ -30,7 +30,6 @@ investment:
   max_tilt: 4.0
   roi_smoothing: 0.1      # owners react to the average of recent returns
   seed_capital: 0.0005     # minimum weight of robots as a share of all building capital
-  rd_share: 0.06           # only for saves from before spec researchers; 2026 R&D now follows rd_gdp_share
   rd_min: 0.01             # R&D is kept between these shares of investment
   rd_max: 0.30
   rd_bill_smoothing: 0.05  # owners react to the average of recent bills (knowledge work, manual work, goods inputs)

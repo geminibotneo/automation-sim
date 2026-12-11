@@ -27,10 +27,7 @@ Without throughput scaling, automation only replaces human labor slots while eac
 ### Indicators / API / dashboard
 - Industry API and dashboard show effective throughput per unit of capacity alongside installed capacity so players can distinguish new construction from automation-driven throughput gains.
 
-### Saves
-- Prior-week automation shares are persisted so saving and reloading mid-run produces identical next-tick results.
-
 ## Invariants
 - **Targeted scaling:** throughput scales with prior-week automation, applies only to lines with `throughput_max > 1`, remains bounded by labor and material inputs, and keeps utilization and factory `machines` mix centered at `mrel_ref = mrel0 / productivity` without throttling (`tests/test_throughput.py`).
-- **Accounting and saves:** `money_check` and mid-run save/load continuation stay exact.
+- **Accounting:** `money_check` stays exact.
 - **Growth without runaway instability:** the default `1.5×` calibration sustains 10%+ annual real GDP growth once automation scales while keeping CPI readable and triggering no automatic run-report check flags.

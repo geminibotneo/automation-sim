@@ -1,7 +1,7 @@
 Feature: Government financing, debt, and central-bank liquidity
   Verifies regional government budgets, debt limits, interest arrears,
   reserve loans, central-bank liquidity adjustments, price stability,
-  legacy save migration, and the budget API (spec government).
+  and the budget API (spec government).
 
   Scenario: Primary spending scales back under financing limits while accounts reconcile
     Given a new world with government financing enabled
@@ -68,6 +68,7 @@ Feature: Government financing, debt, and central-bank liquidity
     And world CPI moves back toward 1.0 without undershooting
     And money is conserved on every tick
 
+  @calibration
   Scenario: Default 2050 baseline keeps consumer prices within the stability band
     Given the default 2026 to 2050 baseline simulation
     Then final world CPI stays between 0.4 and 3.0
@@ -80,13 +81,3 @@ Feature: Government financing, debt, and central-bank liquidity
     And the budget API returns 404 for an unknown region
     And world budget totals equal the sum of all regional budgets
     And world debt-to-GDP equals world government debt divided by world annual GDP
-
-  Scenario: Legacy saves without government financing migrate cleanly and resume identically
-    Given a legacy save from before government financing with -10 and 5 in regional government cash
-    When the legacy save is loaded
-    Then negative government cash becomes 10 in legacy debt and positive cash stays 5 in the treasury
-    And total money is preserved across migration
-    And itemized government tax history starts empty
-    When the migrated world runs for 12 weeks and is saved and reloaded
-    Then government financing remains active
-    And stepping both worlds produces identical history

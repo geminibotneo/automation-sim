@@ -23,8 +23,8 @@
 
 ```
 automation-sim/
-  sim/        config.py (data loading, rules text)  world.py (state + tick)  levers.py  saves.py  run.py (batch)  version.py (git version)
-  server/     app.py (FastAPI routes)  game.py (clock, saves, live updates)  views.py (JSON views)
+  sim/        config.py (data loading, rules text)  world.py (state + tick)  levers.py  run.py (batch)  version.py (git version)
+  server/     app.py (FastAPI routes)  game.py (clock, live updates)  views.py (JSON views)
   web/        index.html  style.css  app.js
   data/       YAML content and parameters (metrics.yaml: indicator descriptions)
   docs/       wiki pages (reference/ and specs/ are generated, not in git)
@@ -32,12 +32,11 @@ automation-sim/
   tests/      test_sim.py  test_docs.py  test_server.py  ...
   specs/      change specifications
   deploy/     automation-sim.service
-  saves/      (not in git)
   mkdocs.yml  README.md  DESIGN.md (pointer)  requirements.txt  deploy.sh
 ```
 
 ## Data
 All game content lives in YAML under `data/`: `regions`, `goods`, `buildings`, `pops`, `needs`, `tech`, `levers`, `events`, `params` (adjustment speeds and behaviour), and `metrics` (indicator descriptions). Starting values are **napkin estimates** with rough sources noted in the files (ILO, World Bank, IFR); a proper data pass with sources is still to do.
 
-## Saves
-Saves are gzip JSON in `saves/` with the full state. The weekly detail used by the pop pages isn't saved and reappears after one simulated week. Saves from before the pop change (build 2) don't load.
+## No saved games
+The game can't be saved or loaded: a game lasts as long as the server process. Restarting the server, or starting a new game, starts again from 2026. Saving was removed (decision 64) because it wasn't used and every model change needed a migration for old saves; batch runs (`sim.run`) and run reports keep what a game showed.

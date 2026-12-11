@@ -54,16 +54,6 @@ def server_api_routes(ctx):
     ctx["routes"] = gen_docs.api_routes()
 
 
-@given("the design spec files")
-def design_spec_files(ctx):
-    ctx["specs"] = gen_docs.spec_files()
-
-
-@given("the wiki navigation configuration")
-def wiki_nav_config(mkdocs_nav_text, ctx):
-    ctx["nav"] = mkdocs_nav_text
-
-
 @given("the generated reference and spec wiki pages")
 def generated_wiki_pages(cfg, metric_names, ctx):
     mkdocs = shutil.which("mkdocs", path=str(Path(sys.executable).parent)) or shutil.which("mkdocs")
@@ -123,20 +113,6 @@ def every_api_route_documented(ctx):
         if not re.search(rf"(?<![\w/-]){re.escape(path)}(?![\w/-])", page)
     ]
     assert not missing, f"API routes missing from docs/dev/api.md: {missing}"
-
-
-@then("every spec file is included in the wiki navigation")
-def every_spec_in_wiki(ctx, mkdocs_nav_text):
-    missing = [p.name for p in ctx["specs"] if f"specs/{p.name}" not in mkdocs_nav_text]
-    assert not missing, f"specs missing from the Specs section of mkdocs.yml: {missing}"
-
-
-@then("every non-generated page in the wiki navigation exists on disk")
-def nav_pages_exist(ctx):
-    pages = re.findall(r"([\w/-]+\.md)", ctx["nav"].split("nav:", 1)[1])
-    generated = ("reference/", "specs/")
-    missing = [p for p in pages if not p.startswith(generated) and not (DOCS / p).exists()]
-    assert not missing, f"pages in mkdocs.yml that don't exist: {missing}"
 
 
 @then("the wiki build succeeds without errors")

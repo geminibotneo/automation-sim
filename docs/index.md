@@ -30,6 +30,6 @@ A grand-strategy-style **economic simulation** of the years 2026–2050, in whic
 - Agents and robots are **pops** that sell labor and belong to the owners (capitalists) of a region.
 - Technology driven by R&D, so automation growth emerges from the economics.
 - Tax, transfer and wage levers, globally or per region.
-- Indicators recorded every week, events, save/load, repeatable runs.
+- Indicators recorded every week, events, repeatable runs.
 
 **Not yet in the game:** countries, firms, logistics as a sector, exchange rates and monetary policy, human population growth, win conditions, limited information, measures to keep the agent and the human on equal footing, migration between regions, factions and pop politics.
