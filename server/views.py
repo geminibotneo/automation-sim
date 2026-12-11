@@ -437,7 +437,9 @@ def investment(w: World, region: str | None = None) -> dict:
         roi, hurdle = plan["roi"][i, o], plan["hurdle"][i, o]
         return {"id": ids[o], "roi": r(roi) if np.isfinite(roi) else None, "hurdle": r(hurdle) if np.isfinite(hurdle) else None,
                 "target": r(plan["target"][i, o]), "stock": r(plan["stock"][i, o]), "gap": r(plan["gap"][i, o]),
-                "want": r(plan["want"][i, o]), "funded": r(plan["funded"][i, o])}
+                "want": r(plan["want"][i, o]), "funded": r(plan["funded"][i, o]),
+                # warehouses are built first, after maintenance, outside the ranking (spec stockpiling)
+                "first": bool(c.stock_on and o == c.warehouse_b)}
 
     if region is None:
         want, funded = plan["want"], plan["funded"]
@@ -450,6 +452,8 @@ def investment(w: World, region: str | None = None) -> dict:
                 "summary": f"Owners worldwide had {r(tot_b)} bn credits a week for new capital and left {r(tot_u)} unspent."}
     i = c.ri[region]
     roi = np.where(np.isfinite(plan["roi"][i]), plan["roi"][i], -np.inf)
+    if c.stock_on and c.warehouse_b is not None:
+        roi[c.warehouse_b] = np.inf
     order = np.argsort(-roi, kind="stable")
     opts = [option(i, int(o)) for o in order]
     b, u = float(plan["budget"][i]), float(plan["unspent"][i])

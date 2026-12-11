@@ -29,7 +29,7 @@ Tick phase: the investment plan in the owners' budget step (`World._invest_plan`
 
 4. **Target robots.** The robots that could be deployed profitably on automatable physical work at planned output (the labor step's deployable robots: work where a robot earns more than its running cost).
 
-   **Target warehouses** ([spec stockpiling](stockpiling.md)). Warehouses make nothing, so their target is the storage owners' stocks need, the whole robot fleet included ([spec gig-labor-market](gig-labor-market.md)): enough warehouses for commercial storage to be `warehouse_target_fill` (75%) full, after the on-site storage of other buildings. Their return for ranking and the hurdle is the fill-rate return of that spec.
+   **Target warehouses** ([spec stockpiling](stockpiling.md)). Warehouses make nothing, so their target is the storage owners' stocks need, the whole robot fleet included ([spec gig-labor-market](gig-labor-market.md)): enough warehouses for commercial storage to be `warehouse_target_fill` (75%) full, after the on-site storage of other buildings. They are funded first, right after maintenance, outside the ranking and without a hurdle: storage is built as the stocks need it, not as an investment decision.
 
 5. **Gaps and wanted spending.**
    ```

@@ -1132,8 +1132,9 @@ function invLadder(d) {
   const maxX = Math.max(cum, d.budget || 0, 1e-9) * 1.04;
   const x = v => (100 * v / maxX).toFixed(3) + '%';
   const body = rows.map(o => {
-    const roiTxt = o.roi == null ? '–' : pct(o.roi);
-    const below = o.roi != null && o.hurdle != null && o.roi < o.hurdle && !(o.want > 0);
+    const roiTxt = o.first ? 'first' : o.roi == null ? '–' : pct(o.roi);
+    const below = !o.first && o.roi != null && o.hurdle != null && o.roi < o.hurdle && !(o.want > 0);
+    const hurdleTxt = o.first || o.hurdle == null ? '–' : pct(o.hurdle);
     const nogap = !(o.gap > 1e-9);
     let bar = '';
     if (o.want > 0) {
@@ -1141,8 +1142,9 @@ function invLadder(d) {
       if (o.want - o.funded > 1e-12) bar += `<span class="seg unf" style="left:${x(o.start + o.funded)};width:max(2px,${x(o.want - o.funded)})"></span>`;
     } else bar = `<span class="muted" style="font-size:11px">${nogap ? 'no gap' : below ? 'below hurdle' : '–'}</span>`;
     const share = o.want > 0 ? pct(o.funded / o.want) : '–';
-    const tip = `<b>${INV_NAME(o.id)}</b><br>return ${roiTxt} a year (hurdle ${o.hurdle == null ? '–' : pct(o.hurdle)})<br>stock ${num(o.stock)} · target ${num(o.target)} · gap ${num(o.gap)}${o.id === 'robots' ? ' (millions)' : ' buildings'}<br>wanted ${num(o.want)} · funded ${num(o.funded)} bn credits / week`;
-    return `<div class="ladRow" data-tip="${esc(tip)}"><span>${INV_ICON(o.id)} ${INV_NAME(o.id)}</span><span class="num">${roiTxt} <span class="muted">· ${o.hurdle == null ? '–' : pct(o.hurdle)}</span></span><div class="ladTrack">${bar}</div><span class="num muted">${share}</span></div>`;
+    const head = o.first ? 'built first, after maintenance: the storage the stocks need' : `return ${roiTxt} a year (hurdle ${hurdleTxt})`;
+    const tip = `<b>${INV_NAME(o.id)}</b><br>${head}<br>stock ${num(o.stock)} · target ${num(o.target)} · gap ${num(o.gap)}${o.id === 'robots' ? ' (millions)' : ' buildings'}<br>wanted ${num(o.want)} · funded ${num(o.funded)} bn credits / week`;
+    return `<div class="ladRow" data-tip="${esc(tip)}"><span>${INV_ICON(o.id)} ${INV_NAME(o.id)}</span><span class="num">${roiTxt} <span class="muted">· ${hurdleTxt}</span></span><div class="ladTrack">${bar}</div><span class="num muted">${share}</span></div>`;
   }).join('');
   return `<div class="ladder"><div class="ladRow ladHead"><span>Option</span><span class="num">Return · hurdle</span><span></span><span class="num">Funded</span></div>
     <div class="ladBody">${body}<div class="ladBudget" style="--bx:${(d.budget || 0) / maxX}"><em>budget ${num(d.budget)}</em></div></div></div>

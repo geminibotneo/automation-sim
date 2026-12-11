@@ -100,7 +100,7 @@ def set_fill(cfg, ctx):
     cap = w._storage()["comm"]
     full, empty = 0, 1
     trade = cfg.stock_trade
-    rest = w.stock_comm[:, cfg.storable & ~trade].sum(1)
+    rest = w._robot_space()
     for r, fill in ((full, 1.0), (empty, 0.2)):
         held = w.stock_comm[r, trade]
         w.stock_comm[r, trade] = held * max(fill * cap[r] - rest[r], 0) / held.sum()
@@ -259,12 +259,15 @@ def check_robot_wear(cfg, ctx):
     np.testing.assert_allclose(w.robots, expected, rtol=1e-12)
 
 
-@then("the fuller region's warehouse return is above normal and the emptier region's below")
-def check_warehouse_roi(cfg, ctx):
+@then("the fuller region's warehouses get what owners want for them before any other option, and the emptier region wants none")
+def warehouses_first(cfg, ctx):
     w = ctx["world"]
+    p = w.inv_plan
     wb = cfg.warehouse_b
-    assert w.roi[ctx["full"], wb] > w.roi0[ctx["full"], wb]
-    assert w.roi[ctx["empty"], wb] < w.roi0[ctx["empty"], wb]
+    full, empty = ctx["full"], ctx["empty"]
+    assert p["want"][full, wb] > 0
+    assert p["funded"][full, wb] == pytest.approx(min(p["want"][full, wb], p["budget"][full]), rel=1e-9)
+    assert p["want"][empty, wb] == 0
 
 
 @then("only robot bodies are held and there are no warehouses")

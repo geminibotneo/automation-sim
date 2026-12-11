@@ -60,12 +60,13 @@ def budget_respected(plans, baseline):
 
 @then("when money runs short, the best-first plan funds an option only after every option with a higher return got all it wanted")
 def best_first(plans):
-    _, ps = plans
+    w, ps = plans
+    wb = w.cfg.warehouse_b
     short = 0
     for p in ps:
         for r in range(p["want"].shape[0]):
             roi = np.where(np.isfinite(p["roi"][r]), p["roi"][r], -np.inf)
-            order = np.argsort(-roi, kind="stable")
+            order = [o for o in np.argsort(-roi, kind="stable") if o != wb]   # warehouses are funded first
             f, wnt = p["ideal"][r, order], p["want"][r, order]
             partial = np.nonzero(f < wnt - 1e-9)[0]
             if len(partial):
@@ -81,12 +82,14 @@ def steering(plans, cfg):
     shift = cfg.params["investment"]["shift_per_week"]
     assert 0 < shift < 1
     moved = 0
+    wb = cfg.warehouse_b
     for prev, p in zip(ps, ps[1:]):
         for r in range(p["budget"].shape[0]):
-            if p["budget"][r] <= 0:
+            avail = p["budget"][r] - p["funded"][r, wb]     # after the warehouses, funded first
+            if avail <= 0:
                 np.testing.assert_array_equal(p["alloc"][r], prev["alloc"][r])
                 continue
-            ideal_share = p["ideal"][r] / p["budget"][r]
+            ideal_share = p["ideal"][r] / avail
             np.testing.assert_allclose(
                 p["alloc"][r], prev["alloc"][r] + shift * (ideal_share - prev["alloc"][r]), atol=1e-12)
             moved += int((np.abs(ideal_share - prev["alloc"][r]) > 1e-3).any())
@@ -126,7 +129,8 @@ def robots_funded(ctx):
     B = w.cfg.B
     for r in range(w.cfg.R):
         assert np.nanargmax(np.where(np.isfinite(p["roi"][r]), p["roi"][r], -np.inf)) == B
-        assert p["funded"][r, B] == pytest.approx(min(p["budget"][r], p["want"][r, B]), rel=1e-9, abs=1e-12)
+        avail = p["budget"][r] - p["funded"][r, w.cfg.warehouse_b]     # warehouses are funded first
+        assert p["funded"][r, B] == pytest.approx(min(avail, p["want"][r, B]), rel=1e-9, abs=1e-12)
 
 
 @when("every target is already met and the simulation runs for 1 week")
@@ -179,7 +183,7 @@ def legacy(cfg, ctx):
     assert np.isfinite(old.latest("gdp"))
 
 
-@then("the region view lists every option in order of return with wanted and funded spending")
+@then("the region view lists warehouses first, then every option in order of return, with wanted and funded spending")
 def region_view(ctx):
     w = ctx["world"]
     for reg in w.cfg.regions:
@@ -187,7 +191,8 @@ def region_view(ctx):
         assert d["available"]
         opts = d["funding_order"]
         assert sorted(o["id"] for o in opts) == sorted([*w.cfg.buildings, "robots"])
-        rois = [o["roi"] if o["roi"] is not None else -np.inf for o in opts]
+        assert opts[0]["id"] == "warehouse" and opts[0]["first"]
+        rois = [o["roi"] if o["roi"] is not None else -np.inf for o in opts[1:]]
         assert rois == sorted(rois, reverse=True)
         assert all(o["funded"] <= o["want"] * (1 + 1e-3) + 1e-9 for o in opts)
 

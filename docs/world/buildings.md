@@ -42,5 +42,5 @@ Every operational building also stores goods: `storage_per_building` units of an
 - Houses give **household** storage (pantries).
 - Every other building gives on-site **commercial** storage.
 - **Warehouses** are buildings that only store (20 units each). They are built, maintained, fall derelict and are repaired like any other building.
-- Owners invest in warehouses by how full commercial storage is: their target is enough warehouses for commercial storage to be 75% full ([spec owner-investment](../specs/owner-investment.md)), and above 75% full warehouses return more than the region's normal return on buildings, below it less, which ranks them against other investments (`stockpiling.warehouse_target_fill`, `warehouse_roi_slope`).
+- Owners build the warehouses storage needs first, right after maintenance and before ranking other investments by return: their target is enough warehouses for commercial storage to be 75% full (`stockpiling.warehouse_target_fill`, [spec owner-investment](../specs/owner-investment.md)).
 - Derelict buildings store nothing. When storage falls below what is held, nothing is thrown away, but nothing new is stored until there is room.

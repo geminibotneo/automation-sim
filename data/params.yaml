@@ -108,7 +108,6 @@ stockpiling:
   lambda_hh_restock: 0.10
   consumption_smoothing: 0.02   # how fast a pop's normal consumption follows what it consumes
   warehouse_target_fill: 0.75
-  warehouse_roi_slope: 1.0   # warehouse return above / below normal per unit of commercial fill above / below target
   init_weeks_comm: {food: 2.7, clothing: 5.4, electronics: 4.5, household_goods: 5.4, raw_materials: 3.6, chips: 3.6, machines: 3.6}
   init_weeks_hh: {food: 1.8, clothing: 3.6, electronics: 3.6, household_goods: 3.6}
   init_fill: 0.70            # 2026: warehouses are sized so commercial storage starts this full

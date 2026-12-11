@@ -43,10 +43,10 @@ Feature: Stockpiling and warehouses
     When half of each region's robots are idle and the simulation runs for 1 week
     Then the robot fleet loses the retire rate of the robots at work and the unhoused wear of the robots without room
 
-  Scenario: Warehouse returns follow commercial storage fill
+  Scenario: Warehouses are funded first, outside the ranking by return
     Given a new world starting in 2026
     When commercial storage is emptier than target in one region and fuller in another
-    Then the fuller region's warehouse return is above normal and the emptier region's below
+    Then the fuller region's warehouses get what owners want for them before any other option, and the emptier region wants none
 
   Scenario: With stockpiling switched off nothing is stocked and there are no warehouses
     Given a calibrated world with stockpiling switched off

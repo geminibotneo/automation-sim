@@ -24,18 +24,13 @@ Today every good is produced, bought, and consumed in the same week: unsold outp
      - This gives each pop a cap for its pantry `stock_hh[r, p, g]` of the 4 consumer goods.
    - When storage falls below what is held (buildings fall derelict), nothing is deleted. New deposits are blocked until the stock falls back below capacity through use, sales or spoilage.
 
-3. **Warehouses and fill-rate investment.**
+3. **Warehouses are built first, as needed.**
    - `warehouse` is a discrete building type with `outputs: {}` (no production lines, no `capacity.warehouse` indicator) and `storage_per_building` equal to its `unit_capacity`.
      - It is built from `construction_points`.
      - It follows the same maintenance, wear, derelict, repair and decay rules as every other building ([buildings.md](buildings.md)).
-   - Warehouses have no output margin, so the investment allocator sees a **fill-rate return**:
-     ```
-     fill = storage_comm_used / max(storage_comm_cap, 1e-12)
-     roi[r, warehouse] = roi0[r, warehouse] + warehouse_roi_slope * (fill - warehouse_target_fill)
-     ```
-     - `roi0[r, warehouse]` is the region's capital-weighted average return on its production buildings in the first week.
-     - When commercial storage is fuller than target, warehouse returns rise above normal and attract construction; when it is emptier, they fall and owners stop building.
-   - Owners invest by target stock ([owner-investment](owner-investment.md)): the warehouse target is enough warehouses for commercial storage to sit at `warehouse_target_fill`; the fill-rate return ranks warehouses against other options and sets the hurdle.
+   - Owners fund the warehouses commercial storage needs **first, right after maintenance**, outside the ranking by return and without a hurdle ([owner-investment](owner-investment.md)). The target is enough warehouses for commercial storage to sit at `warehouse_target_fill`; owners close `gap_close_per_week` of the gap a week, like any other gap.
+   - Their normal return `roi0[r, warehouse]` (the region's capital-weighted average return on its production buildings in the first week) only prices the space a robot takes (rent, [gig-labor-market](gig-labor-market.md)) and keeps their share of investment in the settle-in.
+   - **As built (2026-12-12):** warehouses first ranked against other options on a fill-rate return, `roi0 + warehouse_roi_slope × (fill − warehouse_target_fill)`. That return could never be much above normal, so in a capital-starved economy warehouses lost the ranking: from 2036 commercial storage in the rich regions was full 40–100% of weeks, warehouses got 0–12% of what they wanted, goods buffers were scaled down and robot purchases blocked. Storage is rarely what limits growth in a real economy, so it is no longer an investment decision. With warehouses first, storage is full in at most 2% of weeks.
 
 4. **Commercial stocks (target buffers, local-first release).**
    - Each region tracks a smoothed weekly use `use_s[r, g]` (`use_smoothing`) of each storable good. Use counts what its buyers got, net of restocking demand and pantry purchases.
@@ -103,7 +98,7 @@ Today every good is produced, bought, and consumed in the same week: unsold outp
   - `enabled`: with `false`, the game reproduces the run before stockpiling exactly.
   - `target_weeks_comm` (per good), `lambda_restock`, `lambda_release`, `max_stock_multiple`, `restock_fill_floor`, `use_smoothing`.
   - `target_weeks_hh` (per consumer good), `lambda_hh_restock`, `consumption_smoothing`.
-  - `warehouse_target_fill` (0.75), `warehouse_roi_slope`.
+  - `warehouse_target_fill` (0.75).
   - `init_weeks_comm`, `init_weeks_hh`, `init_fill` for 2026 calibration.
   - `idle_robot_wear`; `robots.unhoused_wear` in `data/tech.yaml`.
 
@@ -139,7 +134,7 @@ Today every good is produced, bought, and consumed in the same week: unsold outp
 
 ## Building plan
 1. **Step 1 — Refactor (zero behaviour change):** Add `stock_comm`, `stock_hh`, `warehouse` building type, built-in building storage, and unify `robot_bodies` into the stock model with `stockpiling.enabled: false`. Verify exact week-by-week indicator parity against the pre-refactor baseline.
-2. **Step 2 — Enable stockpiling & `Goods` tab:** Turn on `stockpiling.enabled: true` (unsold-output storage, spoilage, target-buffer restocking, local-first release, household pantries, warehouse fill-rate ROI), add API endpoints and the `Goods` tab, and tune parameters for stability on the 2026–2050 baseline run.
+2. **Step 2 — Enable stockpiling & `Goods` tab:** Turn on `stockpiling.enabled: true` (unsold-output storage, spoilage, target-buffer restocking, local-first release, household pantries, warehouses built first), add API endpoints and the `Goods` tab, and tune parameters for stability on the 2026–2050 baseline run.
 
 ## Invariants
 - **Non-negative stocks:** `stock_comm ≥ 0` and `stock_hh ≥ 0` every week; non-storable goods always remain `0`.

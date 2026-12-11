@@ -29,5 +29,5 @@ Feature: Owner investment by target stock
 
   Scenario: The investment view shows the funding order and the world heatmap
     Given the baseline at year 5
-    Then the region view lists every option in order of return with wanted and funded spending
+    Then the region view lists warehouses first, then every option in order of return, with wanted and funded spending
     And the world view gives each region's funded share for every option

@@ -972,6 +972,9 @@ class World:
         ok = np.isfinite(roi)
         hurdle = self.roi0
         scale = np.where(ok, np.clip((np.nan_to_num(roi) - np.nan_to_num(hurdle)) / ip["hurdle_band"] + 1.0, 0.0, 1.0), 0.0)
+        wh = c.warehouse_b if (c.stock_on and c.warehouse_b is not None) else None
+        if wh is not None:
+            scale[:, wh] = 1.0          # storage is built as needed, whatever other options return
         want = want * scale
         mtot = maint_val.sum(1)
         cp_val = np.zeros((R, B))
@@ -981,6 +984,13 @@ class World:
         alloc = np.zeros((R, B + 1)) if self.alloc_s is None else self.alloc_s.copy()
         shift = ip["shift_per_week"]
         money = np.maximum(rest - mtot, 0.0)
+        # storage first, like maintenance: the warehouses commercial storage needs, before the ranking
+        wh_f = np.zeros(R)
+        if wh is not None:
+            wh_f = np.where(rest >= mtot, np.minimum(want[:, wh], money), 0.0)
+            want_wh = want[:, wh].copy()
+            want[:, wh] = 0.0
+        avail = money - wh_f
         for r in range(R):
             if rest[r] <= 0:
                 continue
@@ -989,7 +999,7 @@ class World:
                 continue
             order = np.argsort(-np.where(ok[r], roi[r], -np.inf), kind="stable")
             # this week's ideal: best return first until the money runs out
-            left = money[r]
+            left = avail[r]
             for o in order:
                 if left <= 0:
                     break
@@ -997,12 +1007,12 @@ class World:
                 left -= ideal[r, o]
             # inertia: the split of the money moves only part of the way to the ideal each week
             # (projects under way carry on), so a small change in returns can't switch it all at once
-            share = ideal[r] / money[r] if money[r] > 0 else np.zeros(B + 1)
-            if money[r] > 0:
+            share = ideal[r] / avail[r] if avail[r] > 0 else np.zeros(B + 1)
+            if avail[r] > 0:
                 alloc[r] = share if self.alloc_s is None else alloc[r] + shift * (share - alloc[r])
-            funded[r] = np.minimum(want[r], money[r] * alloc[r])
+            funded[r] = np.minimum(want[r], avail[r] * alloc[r])
             # money an option can't use this week goes to the best returns that still want more
-            left = money[r] - funded[r].sum()
+            left = avail[r] - funded[r].sum()
             for o in order:
                 if left <= 1e-12:
                     break
@@ -1010,9 +1020,13 @@ class World:
                 if f > 0:
                     funded[r, o] += f
                     left -= f
+            if wh is not None:
+                funded[r, wh] = wh_f[r]
             cp_val[r] = maint_val[r] + funded[r, :B]
             rb_val[r] = funded[r, B]
         self.alloc_s = alloc
+        if wh is not None:
+            want[:, wh] = want_wh
         plan = dict(rest=rest.copy(), maintenance=np.minimum(mtot, np.maximum(rest, 0)), budget=money,
                     want=want, funded=funded, ideal=ideal, alloc=alloc.copy(), target=target, stock=stock, gap=gap,
                     roi=np.where(ok, roi, np.nan), hurdle=hurdle.copy(),
@@ -1424,18 +1438,16 @@ class World:
             roi[:, c.B] = (rob_next - run - self._robot_rent(pb)) * 52 / (self.body_cost * pb[:, grb])
         bl = c.has_lines
         if c.stock_on and c.warehouse_b is not None:
-            # Warehouses (spec stockpiling): a normal return (the region's average building return at
-            # calibration), above it while commercial storage is fuller than target, below it while emptier.
+            # Warehouses (spec stockpiling): owners build the storage they need first, after maintenance,
+            # outside the ranking. Their normal return (the region's average building return at calibration)
+            # only prices the space robots take (rent); in the settle-in it keeps their share of investment.
             wb = c.warehouse_b
-            sp = c.stock
             if self.roi0 is None:
                 bk = np.where(bl, kval[:, : c.B], 0.0)
                 base = (np.where(bl, roi[:, : c.B], 0.0) * bk).sum(1) / np.maximum(bk.sum(1), 1e-12)
             else:
                 base = self.roi0[:, wb]
-            cap_c = self._storage(frozen)["comm"]
-            fill = self._comm_used() / np.maximum(cap_c, 1e-12)
-            roi[:, wb] = base + sp["warehouse_roi_slope"] * (fill - sp["warehouse_target_fill"])
+            roi[:, wb] = base
         if self.roi0 is None:           # "normal" return of each option = return at calibration
             self.roi0 = roi.copy()
             # (summed over the same array shapes as before warehouses, so the result is bit-identical)
