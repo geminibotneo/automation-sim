@@ -503,13 +503,15 @@ const TABS = {
   async pops() { return popsTab(); },
 
   async buildings() {
-    if (!S.region) return worldBuildings();
+    if (!S.region) return await worldBuildings();
     const d = await getDetail();
     if (S.building) {
       const rec = d.industries.find(i => i.building === S.building);
       if (rec) return buildingDetail(rec, d);
       S.building = null;
     }
+    const made = d.industries.filter(i => i.output_value > 0).map(i => ({ building: i.building,
+      goods: i.outputs.filter(o => o.output_value > 0).map(o => ({ good: o.good, output_value: o.output_value })) }));
     const totOp = d.industries.reduce((a, i) => a + (i.buildings || 0), 0);
     const totDer = d.industries.reduce((a, i) => a + (i.derelicts || 0), 0);
     const rows = d.industries.map(i => {
@@ -524,16 +526,15 @@ const TABS = {
         <td class="muted" style="width:14px;text-align:right">›</td>
       </tr>`;
     }).join('');
-    return `<p class="summary">${esc(d.name)} operates <b>${totOp}</b> building complexes${totDer > 0 ? ` (<span class="down">${totDer} derelict</span>)` : ''}. Click a building for details.</p>
+    return `${outputTreemap(made, d.name)}
+      <p class="summary">${esc(d.name)} operates <b>${totOp}</b> building complexes${totDer > 0 ? ` (<span class="down">${totDer} derelict</span>)` : ''}. Click a building for details.</p>
       <table class="t"><tr><th>Building</th><th>Active</th><th>Building</th><th>Derelict</th><th></th></tr>${rows}</table>`;
   },
 
   async industry() {
     if (!S.region) return await worldTrade() + `<p class="muted">Select a region on the map to see its trade and capital.</p>` + await worldIndustry();
     const d = await getDetail();
-    const made = d.industries.filter(i => i.output_value > 0).map(i => ({ building: i.building,
-      goods: i.outputs.filter(o => o.output_value > 0).map(o => ({ good: o.good, output_value: o.output_value })) }));
-    return `${outputTreemap(made, d.name)}${d.trade ? tradeSection(d.trade) : ''}${capitalHeld(d.automated.capital_held)}`;
+    return `${d.trade ? tradeSection(d.trade) : ''}${capitalHeld(d.automated.capital_held)}`;
   },
 
   async charts() {
@@ -639,7 +640,7 @@ function outputTreemap(made, where) {
       title: `${BUILDING_NAMES[b.building]}: ${pretty(g.good)}, ${num(g.output_value)} bn / week (${pct(g.output_value / total)})`,
       attr: `data-ind="${b.building}"` })) }));
   return `<h4>What ${esc(where)} makes · ${num(total)} bn / week</h4>${boxTreemap(groups)}
-    <p class="muted" style="font-size:12px">Output by value at this week's prices, grouped by industry.${S.region ? ' Click a tile to inspect its buildings.' : ''}</p>`;
+    <p class="muted" style="font-size:12px">Output by value at this week's prices, grouped by building. Click a tile for details.</p>`;
 }
 
 function kindKey() {
@@ -666,16 +667,10 @@ function tradeSection(t) {
     <p class="muted" style="font-size:12px">Net trade in the ten goods traded on the world market, at world prices: what the region sells to the market minus what it receives. The game knows only net trade, so a region either exports or imports each good.</p>`;
 }
 
-// the world: what is made, and who exports and imports what
+// the world: who exports and imports what
 async function worldTrade() {
   const t = await api('/api/state/trade');
   if (!t.regions.length) return '';
-  const made = {};
-  for (const r of t.regions) for (const b of r.output) for (const g of b.goods) {
-    made[b.building] = made[b.building] || {};
-    made[b.building][g.good] = (made[b.building][g.good] || 0) + g.output_value;
-  }
-  const world = Object.entries(made).map(([building, gs]) => ({ building, goods: Object.entries(gs).map(([good, output_value]) => ({ good, output_value })) }));
   const side = dir => {
     const key = dir === 'export' ? 'exports' : 'imports';
     const groups = t.regions.map((r, i) => ({ name: r.name.replace(' & North Africa', ''), color: REGION_COLORS[i],
@@ -685,8 +680,7 @@ async function worldTrade() {
     return `<div><h5>Who ${dir}s what · ${num(tot)} bn / week</h5>${boxTreemap(groups, 1.5, 200)}</div>`;
   };
   const bal = t.regions.map((r, i) => `<span><i style="background:${REGION_COLORS[i]}"></i>${esc(r.name.replace(' & North Africa', ''))} ${r.balance >= 0 ? '+' : '−'}${num(Math.abs(r.balance))}</span>`).join('');
-  return `${outputTreemap(world, 'the world')}
-    <h4>Trade</h4><p class="summary">${esc(t.summary)}</p>
+  return `<h4>Trade</h4><p class="summary">${esc(t.summary)}</p>
     <div class="tmPair">${side('export')}${side('import')}</div>${kindKey()}
     <div class="keyrow">Trade balance (bn / week): ${bal}</div>
     <p class="muted" style="font-size:12px">Blocks are regions, tiles are goods (colored by kind). Net trade at world prices.</p>`;
@@ -799,11 +793,22 @@ function worldBuildingDetail(b) {
   </div>`;
 }
 
-function worldBuildings() {
+async function worldBuildings() {
   const rows = S.map.regions;
   const bs = Object.keys(rows[0].buildings || rows[0].capacity);
   if (S.building && bs.includes(S.building)) return worldBuildingDetail(S.building);
   S.building = null;
+  const t = await api('/api/state/trade');
+  let tmHtml = '';
+  if (t.regions && t.regions.length) {
+    const made = {};
+    for (const r of t.regions) for (const b of r.output) for (const g of b.goods) {
+      made[b.building] = made[b.building] || {};
+      made[b.building][g.good] = (made[b.building][g.good] || 0) + g.output_value;
+    }
+    const world = Object.entries(made).map(([building, gs]) => ({ building, goods: Object.entries(gs).map(([good, output_value]) => ({ good, output_value })) }));
+    tmHtml = outputTreemap(world, 'the world');
+  }
   const totAll = bs.reduce((a, b) => a + rows.reduce((s, r) => s + (r.buildings ? r.buildings[b] : 0), 0), 0);
   const totDer = bs.reduce((a, b) => a + rows.reduce((s, r) => s + (r.derelicts ? r.derelicts[b] : 0), 0), 0);
   const tableRows = bs.map(b => {
@@ -818,7 +823,7 @@ function worldBuildings() {
       <td class="muted" style="width:14px;text-align:right">›</td>
     </tr>`;
   }).join('');
-  return `<p class="summary">World total: <b>${totAll}</b> operational building complexes${totDer > 0 ? ` (<span class="down">${totDer} derelict</span>)` : ''}. Click a building for details.</p>
+  return `${tmHtml}<p class="summary">World total: <b>${totAll}</b> operational building complexes${totDer > 0 ? ` (<span class="down">${totDer} derelict</span>)` : ''}. Click a building for details.</p>
     <table class="t"><tr><th>Building</th><th>Active</th><th>Building</th><th>Derelict</th><th></th></tr>${tableRows}</table>`;
 }
 
@@ -1100,12 +1105,10 @@ function treemap(d) {
   for (const g of squarify(groups, 0, 0, W, H)) {
     const tiles = squarify(g.items.map(s => ({ ...s, a: s.v / vt * W * H })), g.x, g.y, g.w, g.h);
     for (const t of tiles) {
-      const p = t.pop, big = t.w > 74 && t.h > 34, src = popPortrait(p.pop);
-      const pic = src && t.w > 74 && t.h > 44
-        ? `<img class="tmPic${t.w > 110 && t.h > 64 ? '' : ' sm'}" src="${src}" alt="" loading="lazy">` : '';
+      const p = t.pop, big = t.w > 74 && t.h > 34;
       html += `<div class="tm" data-pop="${p.pop}" title="${esc(p.label)}: ${people(p.people_m)} (${pct(p.share)})"
         style="left:${100 * t.x / W}%;top:${100 * t.y / H}%;width:${100 * t.w / W}%;height:${100 * t.h / H}%;background:${popColor(p.pop)}">
-        ${big ? `<span class="tmLbl">${esc(p.label)}<small>${pct(p.share)}</small></span>` : ''}${pic}</div>`;
+        ${big ? `${esc(p.label)}<small>${pct(p.share)}</small>` : ''}</div>`;
     }
     if (g.w > 60) html += `<div class="grp" style="left:${100 * g.x / W}%;top:${100 * g.y / H}%">${g.name}</div>`;
   }
