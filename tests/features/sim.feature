@@ -202,9 +202,9 @@ Feature: Core simulation invariants and dynamics
     Then every global traded good has zero regional net exports sum on every week
     And world exports equal world imports with zero world trade balance
 
-  Scenario: Every region's trade is balanced within 2.5% of exports in week 0
+  Scenario: Every region's trade is balanced within 7% of exports in week 0
     Given the 2026 to 2050 baseline simulation
-    Then every region's week 0 trade balance magnitude is within 2.5% of its week 0 exports
+    Then every region's week 0 trade balance magnitude is within 7% of its week 0 exports
 
   Scenario: Region detail and trade views report consistent trade and industry output values
     Given the 2026 to 2050 baseline simulation

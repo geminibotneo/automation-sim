@@ -29,6 +29,8 @@ Tick phase: the investment plan in the owners' budget step (`World._invest_plan`
 
 4. **Target robots.** The robots that could be deployed profitably on automatable physical work at planned output (the labor step's deployable robots, which include the deployment ramp).
 
+   **Target warehouses** ([spec stockpiling](stockpiling.md)). Warehouses make nothing, so their target is the storage owners' stocks need: enough warehouses for commercial storage to be `warehouse_target_fill` (75%) full, after the on-site storage of other buildings. Their return for ranking and the hurdle is the fill-rate return of that spec.
+
 5. **Gaps and wanted spending.**
    ```
    gap[o]   = max(target[o] − stock[o], 0)        buildings: operational + under construction; robots: robot count
@@ -88,5 +90,4 @@ Saves from before this spec have no demand, 2026-use, robot-target or spending-s
 - **Regional slumps.** In the baseline South Asia's owners make losses for a few months in late 2038 and invest nothing, which breaks the "research stays at its 2026 share" floor. To be checked: whether rich regions' expansion of world-market goods takes South Asia's market faster than prices can adjust.
 - **Order flips.** Without steering, two options with nearly equal returns swapped places week to week and the lower one got nothing (East Asia's robots and factories, 2038, which fed South Asia's slump). Steering (7a) spreads such flips over weeks.
 - **Houses and other low-return types.** Some types' normal return is about zero or negative (houses, ~−0.5%). The hurdle then lets them be built at a small loss, as in 2026.
-- **Warehouses** ([spec stockpiling](stockpiling.md), approved, not built): their target is storage needed for the stock targets rather than goods demand. This replaces the fill-rate ROI proxy in that spec.
 - **Owners investing abroad** stays open ([open question 2](../design/open-questions.md)).

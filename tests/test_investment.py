@@ -135,6 +135,7 @@ def targets_met(ctx):
     w.need_s = w.need_s * 1e-6                    # demand needs almost nothing ...
     w.trend_s = np.zeros_like(w.trend_s)
     w.rob_target = np.zeros_like(w.robots)        # ... and no robots
+    w.stock_comm[:] = 0.0                         # ... and no stock to store (no warehouses needed)
     w.step()
 
 

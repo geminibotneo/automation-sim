@@ -191,7 +191,7 @@ metrics:
     world: sum (zero)
   net_exports.*:
     group: Trade
-    description: The region's net trade in one good traded on the world market, in quantity. Positive when it exports the good, negative when it imports it.
+    description: The region's net trade in one good traded on the world market, in quantity. Positive when it exports the good, negative when it imports it. Includes stock its owners sell to the world and restocking they import (spec stockpiling).
     unit: bn units / week
     world: sum (zero)
   # --- people (spec population)
@@ -525,7 +525,7 @@ metrics:
     world: total / total
   capacity.*:
     group: Technology and capital
-    description: Effective output capacity of the building type in the region (operational buildings × unit capacity × building efficiency).
+    description: Effective output capacity of the building type in the region (operational buildings × unit capacity × building efficiency). Not recorded for warehouses, which make nothing.
     unit: bn units / week
     world: sum
   buildings.*:
@@ -552,6 +552,42 @@ metrics:
     group: Technology and capital
     description: Fractional construction progress toward the next building complex of this type.
     unit: buildings
+    world: sum
+  # --- stocks (spec stockpiling)
+  stock_comm.*:
+    group: Stocks
+    description: Owners' commercial stock of a storable good, held in warehouses and on-site storage. stock_comm.robot_bodies is the region's idle robot bodies (switched off, in units of robot_bodies at this week's body cost).
+    unit: bn units
+    world: sum
+  stock_hh.*:
+    group: Stocks
+    description: Households' pantries of a storable consumer good (food, clothing, electronics, household goods), all pops together.
+    unit: bn units
+    world: sum
+  stock_weeks.*:
+    group: Stocks
+    description: "Weeks of cover of a storable good: commercial and household stock over the region's normal weekly use of it (robot_bodies, over this week's purchases of new bodies)."
+    unit: weeks
+    world: total / total
+  storage_comm_cap:
+    group: Stocks
+    description: Commercial storage capacity, warehouses plus on-site storage of other operational buildings.
+    unit: bn units
+    world: sum
+  storage_comm_used:
+    group: Stocks
+    description: Commercial storage in use, idle robot bodies included. May exceed capacity after buildings fall derelict; then nothing new is stored until it is back below.
+    unit: bn units
+    world: sum
+  storage_hh_cap:
+    group: Stocks
+    description: Household storage capacity, from operational houses; split over the pops by their share of the region's housing.
+    unit: bn units
+    world: sum
+  storage_hh_used:
+    group: Stocks
+    description: Household storage in use (all pantries).
+    unit: bn units
     world: sum
   rd_spending:
     group: Technology and capital

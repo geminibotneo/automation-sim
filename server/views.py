@@ -162,7 +162,6 @@ def region_detail(w: World, region: str) -> dict:
     automated = {"agents_owned_m": r(w.agents[i]), "robots_m": r(w.robots[i]),
                  "agent_worker_equivalent": r(w.qa[i]), "robot_worker_equivalent": r(w.qr[i]),
                  "agent_capability": r(w.phi_a[i]), "robot_capability": r(w.phi_r[i])}
-    automated["capital_held"] = capital_held(w, [i])
     labor = {}
     if last:
         lab = last["lab"]
@@ -197,7 +196,11 @@ def region_detail(w: World, region: str) -> dict:
             "unit_capacity": r(c.unit_capacity[b]),
             "building_efficiency": r(be),
             "maintenance_fill": r(w.maint_fill[i, b]),
-            "capacity": r(cap),
+            "capacity": r(cap) if c.has_lines[b] else None,     # warehouses make nothing
+            # spec stockpiling: storage each building provides, and in all (houses: households' pantries)
+            "storage_per_building": r(c.storage_per_building[b]),
+            "storage": r(w.buildings[i, b] * c.storage_per_building[b]),
+            "storage_kind": "household" if c.is_house[b] else "commercial",
             "outputs": [],
         }
         out_total = 0.0
@@ -240,6 +243,7 @@ def region_detail(w: World, region: str) -> dict:
         **clock_info(w), "region": region, "name": c.region_names[i], "population_m": r(pop_total),
         "pops": pops, "automated": automated, "labor": labor, "industries": industries,
         "prices": prices, "government": gov, "trade": region_trade(w, i),
+        "storage": storage(w, [i]), "goods_stock": goods_stock(w, [i]),
         "levers": {k: r(v[i]) for k, v in w.levers.resolved().items()},
         "lever_overrides": overrides,
     }
@@ -321,17 +325,96 @@ MAP_METRICS = ["unemployment_rate", "automated_share", "gdp_per_capita", "wellbe
                "hardship_deaths_share", "life_expectancy", "hardship_deaths_total", "population_vs_peak"]
 
 
-def capital_held(w: World, ix) -> list:
-    """Capital goods owners hold (Industry tab): robot bodies, at work or switched off. The first
-    entry of a list that stockpiles of other goods will join (spec stockpiling)."""
+GOOD_GROUPS = {"consumer": "Consumer goods", "input": "Inputs", "capital": "Capital goods"}
+
+
+def storage(w: World, ix) -> dict:
+    """Commercial and household storage of one region or several (spec stockpiling): capacity, use,
+    fill, and where commercial storage is (warehouses or on-site at other buildings)."""
+    st = w._storage()
+    ix = np.atleast_1d(ix)
+    cap_c, cap_h = float(st["comm"][ix].sum()), float(st["hh"][ix].sum())
+    used_c, used_h = float(w._comm_used()[ix].sum()), float(w.stock_hh[ix].sum())
+    wb = w.cfg.warehouse_b
+    return {"enabled": w.cfg.stock_on, "unit": "bn units (1 unit of any storable good = 1 unit of storage)",
+            "commercial": {"capacity": r(cap_c), "used": r(used_c), "fill": r(used_c / cap_c) if cap_c > 0 else None,
+                           "warehouses": r(st["warehouse"][ix].sum()), "on_site": r(st["onsite"][ix].sum()),
+                           "warehouse_buildings": int(w.buildings[ix, wb].sum()) if wb is not None else 0},
+            "household": {"capacity": r(cap_h), "used": r(used_h), "fill": r(used_h / cap_h) if cap_h > 0 else None}}
+
+
+def goods_stock(w: World, ix) -> list:
+    """Stocks of every storable good in one region or several (spec stockpiling): owners' stock,
+    households' pantries (per pop), weeks of cover and this week's flows. robot_bodies: the idle
+    bodies owners hold, and the robots at work, in millions."""
     c = w.cfg
-    held = float(w.robots[ix].sum())
-    lab = (getattr(w, "last", None) or {}).get("lab")
-    working = float(lab["robots_dep"][ix].sum()) if lab else None
-    return [{"good": "robot_bodies", "unit": "robots", "held_m": r(held), "in_use_m": r(working) if working is not None else None,
-             "in_use_share": r(working / held) if working is not None and held > 0 else None,
-             "wear_per_week": r(c.tech["robots"]["retire_rate"]),
-             "note": "Robot bodies at work are the robotic worker pops; idle bodies are switched off and cost nothing to run, but still wear out."}]
+    ix = np.atleast_1d(ix)
+    last = getattr(w, "last", None) or {}
+    fl = last.get("stock_flows") or {}
+    h = w.history
+    S = lambda a: float(np.asarray(a)[ix].sum())
+    out = []
+    for g in np.where(c.storable)[0]:
+        name = c.goods[g]
+        comm = S(w.stock_comm[:, g])
+        hh = S(w.stock_hh[:, :, g].sum(1))
+        rec = {"good": name, "kind": c.good_kind[g], "group": GOOD_GROUPS.get(c.good_kind[g], c.good_kind[g]),
+               "commercial": r(comm), "household": r(hh) if c.pantry[g] else None,
+               "target_weeks_commercial": r(c.target_weeks_comm[g]) if c.stock_trade[g] else None,
+               "target_weeks_household": r(c.target_weeks_hh[g]) if c.pantry[g] else None,
+               "spoilage_per_week": r(c.spoilage[g])}
+        key = f"stock_weeks.{name}"
+        if h.get(key):
+            use = w.use_s[ix, g].sum() if w.use_s is not None and c.stock_trade[g] else None
+            held = comm + hh
+            col = ix[0] if len(ix) == 1 else c.R if len(ix) == c.R else None
+            rec["weeks_of_cover"] = r(held / use) if use else (r(h[key][-1][col]) if col is not None else None)
+        if c.pantry[g]:
+            rec["household_by_pop"] = {p: r(S(w.stock_hh[:, k, g])) for k, p in enumerate(c.pop_types)}
+        if fl:
+            f = {k: S(fl[k][:, g]) for k in ("stored", "restocked", "sold", "spoiled", "lost")}
+            if c.pantry[g] and "hh_drawn" in fl:
+                f.update(household_restocked=S(fl["hh_restocked"][:, :, g].sum(1)), household_drawn=S(fl["hh_drawn"][:, :, g].sum(1)),
+                         household_spoiled=S(fl["hh_spoiled"][:, :, g].sum(1)))
+            f["net"] = (f["stored"] + f["restocked"] - f["sold"] - f["spoiled"]
+                        + f.get("household_restocked", 0) - f.get("household_drawn", 0) - f.get("household_spoiled", 0))
+            rec["flows_week"] = {k: r(v) for k, v in f.items()}
+        if g == c.rb_good:
+            lab = last.get("lab")
+            working = S(lab["robots_dep"]) if lab else None
+            idle = S(w.robots) - working if working is not None else None
+            rec["robots"] = {"unit": "millions of robots", "total_m": r(S(w.robots)),
+                             "active_m": r(working) if working is not None else None,
+                             "idle_m": r(max(idle, 0.0)) if idle is not None else None,
+                             "active_wear_per_week": r(c.tech["robots"]["retire_rate"]),
+                             "idle_wear_per_week": r(float(c.stock.get("idle_robot_wear", 0.0))) if c.stock_on else r(c.tech["robots"]["retire_rate"]),
+                             "note": "Robots at work are the robotic worker pops and pay running costs; idle bodies are switched off "
+                                     "in commercial storage and cost nothing to run."}
+        out.append(rec)
+    return out
+
+
+def goods(w: World) -> dict:
+    """The world's stocks of storable goods (Goods tab, world): totals and weeks of cover per good, and
+    each region's reserves and storage fill (spec stockpiling)."""
+    c = w.cfg
+    allr = np.arange(c.R)
+    world = goods_stock(w, allr)
+    regions = []
+    for i, reg in enumerate(c.regions):
+        rec = {"region": reg, "name": c.region_names[i], "storage": storage(w, [i]), "goods": {}}
+        for x in goods_stock(w, [i]):
+            rec["goods"][x["good"]] = {"commercial": x["commercial"], "household": x["household"],
+                                       "weeks_of_cover": x.get("weeks_of_cover")}
+        regions.append(rec)
+    st = storage(w, allr)
+    cover = [x for x in world if x.get("weeks_of_cover") is not None]
+    low = min(cover, key=lambda x: x["weeks_of_cover"]) if cover else None
+    summary = (f"World stocks: commercial storage {st['commercial']['fill'] or 0:.0%} full, household pantries "
+               f"{st['household']['fill'] or 0:.0%} full." + (f" Least cover: {low['good']} ({low['weeks_of_cover']:.3g} weeks)." if low else ""))
+    if not c.stock_on:
+        summary = "Stockpiling is switched off (stockpiling.enabled): only idle robot bodies are held."
+    return {**clock_info(w), "summary": summary, "storage": st, "goods": world, "regions": regions}
 
 
 def investment(w: World, region: str | None = None) -> dict:
@@ -386,10 +469,11 @@ def regions_summary(w: World) -> dict:
                "employed_m": r(float(w.emp[i, c.WI].sum())),
                "unemployed_m": r(float((w.N[i, c.WI] - w.emp[i, c.WI]).sum())),
                "agents_m": r(w.agents[i]), "robots_m": r(w.robots[i]),
-               "capacity": {b: r(w.cap[i, j] * be[i]) for j, b in enumerate(c.buildings)},
+               "capacity": {b: r(w.cap[i, j] * be[i]) for j, b in enumerate(c.buildings) if c.has_lines[j]},
                "buildings": {b: int(w.buildings[i, j]) for j, b in enumerate(c.buildings)},
                "under_construction": {b: r(w.build_progress[i, j]) for j, b in enumerate(c.buildings)},
-               "derelicts": {b: int(w.derelicts[i, j]) for j, b in enumerate(c.buildings)}}
+               "derelicts": {b: int(w.derelicts[i, j]) for j, b in enumerate(c.buildings)},
+               "storage": {b: r(w.buildings[i, j] * c.storage_per_building[j]) for j, b in enumerate(c.buildings)}}
         if w.history["gdp"]:
             row["metrics"] = {m: r(w.history[m][-1][i]) for m in MAP_METRICS}
         rows.append(row)
@@ -397,7 +481,7 @@ def regions_summary(w: World) -> dict:
     workers = [{"pop": name, "label": pop_label(name), "work": c.works[j], "kind": "mental" if c.mental[j] else "physical"}
                for j, name in enumerate(c.worker_pops)]
     return {**clock_info(w), "regions": rows, "world": world, "map_metrics": MAP_METRICS, "worker_pops": workers,
-            "capital_held": capital_held(w, np.arange(c.R))}
+            "storage_per_building": {b: r(c.storage_per_building[j]) for j, b in enumerate(c.buildings)}}
 
 
 def history_multi(w: World, metrics: list[str], region: str | None = None, points: int = 200) -> dict:
@@ -425,6 +509,10 @@ def markets(w: World) -> dict:
         if last:
             row["supply"] = r(last["S"][:, gi].sum())
             row["demand"] = r(last["D"][:, gi].sum())
+        row["storable"] = bool(c.storable[gi])
+        if c.storable[gi] and w.history.get(f"stock_weeks.{g}"):     # spec stockpiling
+            row["stock"] = r(w.stock_comm[:, gi].sum() + w.stock_hh[:, :, gi].sum())
+            row["stock_weeks"] = r(w.history[f"stock_weeks.{g}"][-1][-1])
         goods.append(row)
     labor = {reg: {f"wage_index.{work}": r(w.preg[j, c.WG[k]] / w.wage0[j, k]) for k, work in enumerate(c.works)}
              for j, reg in enumerate(c.regions)}

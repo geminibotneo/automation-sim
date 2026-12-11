@@ -14,6 +14,7 @@ Buildings are defined in `data/buildings.yaml`; every recipe is on the [building
 | service_hub | services |
 | construction_yard | construction_points |
 | house | housing (rent) |
+| **warehouse** | nothing: commercial storage ([spec stockpiling](../specs/stockpiling.md)) |
 
 Each building type has, per region:
 
@@ -34,3 +35,12 @@ All buildings belong to the region's owners. The factory chooses its mix by marg
 
 ## Building, maintenance, and derelicts
 Owners reserve construction spending for **maintenance** first (`buildings × unit_build_cost × depreciation` construction points per week), then allocate remaining investment across building types and robots by ROI. Delivered construction points cover maintenance first; any shortfall accumulates as wear and moves whole buildings into **derelicts** (which produce nothing and require no maintenance). Leftover construction points repair derelicts first at 30% of full build cost, then advance new construction (`build_progress`), bringing new buildings online in whole-building steps. Unrepaired derelicts decay at the building's normal depreciation rate. Robot investment buys robot bodies instead, which become robots ([Pops](pops.md#agents-and-robots)).
+
+## Storage and warehouses
+Every operational building also stores goods: `storage_per_building` units of any storable good ([spec stockpiling](../specs/stockpiling.md), [Goods](goods.md#stocks-and-storage)).
+
+- Houses give **household** storage (pantries).
+- Every other building gives on-site **commercial** storage.
+- **Warehouses** are buildings that only store (20 units each). They are built, maintained, fall derelict and are repaired like any other building.
+- Owners invest in warehouses by how full commercial storage is: their target is enough warehouses for commercial storage to be 75% full ([spec owner-investment](../specs/owner-investment.md)), and above 75% full warehouses return more than the region's normal return on buildings, below it less, which ranks them against other investments (`stockpiling.warehouse_target_fill`, `warehouse_roi_slope`).
+- Derelict buildings store nothing. When storage falls below what is held, nothing is thrown away, but nothing new is stored until there is room.

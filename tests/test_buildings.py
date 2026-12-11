@@ -251,4 +251,5 @@ def check_indicators(cfg, ctx):
         assert f"buildings.{b}" in w.history
         assert f"buildings_derelict.{b}" in w.history
         assert f"buildings_progress.{b}" in w.history
+    for b in (b for j, b in enumerate(cfg.buildings) if cfg.has_lines[j]):     # warehouses make nothing
         assert f"capacity.{b}" in w.history

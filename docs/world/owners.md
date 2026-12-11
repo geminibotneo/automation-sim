@@ -29,6 +29,7 @@ Owners add agents (up to 2% more a week) while their agents earn more **after th
 - The rest is spent on **gaps to target stocks** ([spec owner-investment](../specs/owner-investment.md)):
     - **Target per building type:** the capacity its demand needs, as full as in 2026, plus six months of the demand's growth. Demand is the larger of two signals: unmet demand (demand ÷ supply of what it makes) and demand held back by high prices (the utilization owners would choose at today's margin, without the 100% ceiling, at most twice today's capacity).
     - **Target for robots:** the robots that could be deployed profitably on automatable physical work at planned output.
+    - **Target for warehouses:** enough for commercial storage to be 75% full ([Buildings](buildings.md#storage-and-warehouses)).
     - Owners want to close **4% of each gap a week** (and replace retiring robots).
     - **Best return first:** options are ranked by smoothed return and funded in that order until the money runs out. An option is funded fully at or above its normal (2026) return, and not at all 3 points below it.
     - **Steering takes weeks:** each option's share of the money moves 20% of the way toward its best-first share each week, so owners need about 10 weeks to turn to a new direction.

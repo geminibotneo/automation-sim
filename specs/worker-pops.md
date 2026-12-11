@@ -39,7 +39,7 @@ Worker pops and the kinds of work they sell are defined in data rather than hard
   - An agent role pop holds the agents doing that work and the **idle agents that last did it**, with the share at work (`machine_working_share.<pop>`), like a human pop's employment rate. Agents a role lost since last week are idle in that role first; other idle agents (new ones, or more than the roles lost) are spread by the working shares. The agent role pops add up to all agents.
   - A robot role pop holds the robots at work on that work.
   - Indicators `machines.<pop>` give each pop's size history. Saves from before these indicators show one *Agents* and one *Robots* pop until the next simulated week.
-- **Robot bodies as capital.** Idle robot bodies (`robots_idle`) are listed under the Pops tab's machines as a muted line, not a pop, and in a **Capital held** card in the Industry tab (region and world): bodies held, at work, idle and wear per week. `robots` counts all bodies and `robots_deployed` those at work. The card is the place where stockpiles of other goods will appear ([spec stockpiling](stockpiling.md)).
+- **Robot bodies as capital.** Idle robot bodies (`robots_idle`) are listed under the Pops tab's machines as a muted line, not a pop, and in the Goods tab as owners' stock of `robot_bodies` ([spec stockpiling](stockpiling.md)): bodies held, at work and idle. `robots` counts all bodies and `robots_deployed` those at work.
 - **Pops treemap** sizes every tile by its true share, with no minimum tile size; pops under 0.5% of the population get no tile, so the map has no slivers. The list below it shows every pop.
 
 ### Saves

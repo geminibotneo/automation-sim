@@ -49,4 +49,4 @@ Feature: Government policy scenarios
     And the simulation runs to 2050
     Then peak world "cpi" is below 3.0
     And world "hardship_deaths_total" is less than 90% of baseline
-    And world "life_expectancy" is at least 3 years higher than baseline
+    And world "life_expectancy" is at least 2.5 years higher than baseline

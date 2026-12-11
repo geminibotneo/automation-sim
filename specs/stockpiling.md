@@ -1,6 +1,6 @@
 # Stockpiling and warehouses
 
-**Status:** approved
+**Status:** live
 **Date:** 2026-12-11
 
 ## Why
@@ -11,90 +11,130 @@ Today every good is produced, bought, and consumed in the same week: unsold outp
 ### Model
 1. **Storable goods (8 physical traded goods).**
    - Storable goods are marked `storable: true` in `data/goods.yaml`:
-     - **Consumer goods (4):** `food`, `clothing`, `electronics`, `household_goods` (held by both owners and households).
+     - **Consumer goods (4):** `food`, `clothing`, `electronics`, `household_goods` (held by owners and households).
      - **Input & capital goods (4):** `raw_materials`, `chips`, `machines`, `robot_bodies` (held by owners).
-   - Non-storable goods: `energy`, `compute`, all regional goods (`services`, `health_care`, `housing`, `construction_points`), and all labor types (`knowledge_work`, `manual_work`, `research_work`).
+   - Non-storable goods: `energy`, `compute`, all regional goods (`services`, `health_care`, `housing`, `construction_points`), and all kinds of work. Their stocks are always `0`.
 
 2. **Two fungible storage pools backed by discrete buildings.**
-   - Storage uses a single fungible unit per pool (1 unit of any storable good = 1 unit of storage).
-   - Built on top of [discrete buildings](buildings.md): every building type in `data/buildings.yaml` can declare `storage_per_building` (storage units provided by each operational building; derelict buildings provide none).
-   - **Commercial storage** (`cap_comm[r]`): sum of storage across `warehouse` buildings (dedicated high-capacity storage complexes) plus built-in on-site storage on productive buildings (`farm`, `mine`, `factory`, `chip_fab`, `power_plant`, `data_centre`, `medical_centre`, `service_hub`, `construction_yard`). Holds owners' stocks `stock_comm[r, g]` across all 8 storable goods.
-   - **Household storage** (`cap_hh[r]`): built-in storage provided by operational `house` buildings (`buildings[r, house] * storage_per_building[house]`). Split across pop groups `p` in proportion to each pop's share of regional housing consumption (falling back to population share if housing consumption is zero), giving each pop group a storage cap `cap_hh_pop[r, p]` for its pantry `stock_hh[r, p, g]` across the 4 storable consumer goods.
-   - If operational buildings become derelict and storage capacity drops below currently held stock, existing stock is not abruptly deleted; new deposits are simply blocked until stock falls below capacity through consumption, release, or spoilage.
+   - Storage uses one fungible unit per pool (1 unit of any storable good = 1 unit of storage).
+   - Every building type in `data/buildings.yaml` declares `storage_per_building`: storage units provided by each operational building. Derelict buildings and buildings under construction provide none.
+   - **Commercial storage** (`storage_comm_cap`): storage of `warehouse` buildings plus on-site storage of every other non-house building. It holds owners' stocks `stock_comm[r, g]` of all 8 storable goods.
+   - **Household storage** (`storage_hh_cap`): storage of operational `house` buildings.
+     - It is split over the pops in proportion to each pop's share of the region's housing consumption last week (population share before the first week).
+     - This gives each pop a cap for its pantry `stock_hh[r, p, g]` of the 4 consumer goods.
+   - When storage falls below what is held (buildings fall derelict), nothing is deleted. New deposits are blocked until the stock falls back below capacity through use, sales or spoilage.
 
 3. **Warehouses and fill-rate investment.**
-   - `warehouse` is a discrete building type in `data/buildings.yaml` with `outputs: {}` and a large `storage_per_building` (its `unit_capacity`), built from `construction_points` and subject to the same maintenance, `wear`, `derelicts`, `repair_progress` (`repair_cost_share = 0.30`), and `derelict_decay` rules as every other building in [buildings.md](buildings.md).
-   - Because warehouses have no direct output margin, they plug into the Phase 4 ROI investment allocator via a **fill-rate ROI proxy**:
+   - `warehouse` is a discrete building type with `outputs: {}` (no production lines, no `capacity.warehouse` indicator) and `storage_per_building` equal to its `unit_capacity`.
+     - It is built from `construction_points`.
+     - It follows the same maintenance, wear, derelict, repair and decay rules as every other building ([buildings.md](buildings.md)).
+   - Warehouses have no output margin, so the investment allocator sees a **fill-rate return**:
      ```
-     fill = used_comm_storage / max(cap_comm, 1e-12)
+     fill = storage_comm_used / max(storage_comm_cap, 1e-12)
      roi[r, warehouse] = roi0[r, warehouse] + warehouse_roi_slope * (fill - warehouse_target_fill)
      ```
-     where `roi0[r, warehouse]` is initialized to the region's average building ROI at calibration and `warehouse_target_fill ≈ 0.75`. When commercial storage fills past target, warehouse ROI rises smoothly above normal and attracts construction points; when underused, ROI falls below normal and owners stop building them.
+     - `roi0[r, warehouse]` is the region's capital-weighted average return on its production buildings in the first week.
+     - When commercial storage is fuller than target, warehouse returns rise above normal and attract construction; when it is emptier, they fall and owners stop building.
+   - Owners invest by target stock ([owner-investment](owner-investment.md)): the warehouse target is enough warehouses for commercial storage to sit at `warehouse_target_fill`; the fill-rate return ranks warehouses against other options and sets the hurdle.
 
-4. **Commercial stockpiling (target-buffer rule & local-first trade).**
-   - Each region tracks a smoothed weekly regional use `use_s[r, g]` for each storable good and a target commercial buffer `target_comm[r, g] = target_weeks_comm[g] * use_s[r, g]` (capped by available commercial storage).
-   - **Restocking demand:** When `stock_comm[r, g] < target_comm[r, g]` and commercial storage has headroom, owners add gentle restocking demand:
-     ```
-     q_restock[r, g] = lambda_restock * (target_comm[r, g] - stock_comm[r, g])
-     ```
-     capped by remaining commercial storage headroom and funded from owner working-capital / investment cash (so money moves from buying owners to sellers).
-   - **Local-first buffer release:** Before region `r` imports a global good `g` from the world market (incurring transport surcharge), if local demand exceeds local output (`D_local > Q_local`), local commercial stock releases up to `min(stock_comm[r, g], D_local - Q_local)` directly to local buyers at the local price, crediting region `r`'s owners.
-   - **World export of excess stock:** If `stock_comm[r, g] > target_comm[r, g]` and the world market has net excess demand (`D_world > Q_world`), excess stock up to `lambda_release * (stock_comm[r, g] - target_comm[r, g])` (or up to full excess during shortages) is offered to the world pool; sold units are credited to region `r`'s owners and included in `net_exports.<good>`.
-   - **Unsold output:** After market clearing, any unsold output `(1 - SR) * Q` of a storable good is deposited into `stock_comm[r, g]` up to remaining commercial storage headroom (allocated proportionally if multiple goods compete for the last units of space); any remainder above capacity is lost as before.
-   - **Price feedback (indirect only):** Prices continue to adjust solely from market excess demand `(D - S)` in `_clear` (where `D` includes restocking demand and `S` includes released stock). There is no separate direct price-to-stock-level nudge, avoiding inventory-cycle amplification.
+4. **Commercial stocks (target buffers, local-first release).**
+   - Each region tracks a smoothed weekly use `use_s[r, g]` (`use_smoothing`) of each storable good. Use counts what its buyers got, net of restocking demand and pantry purchases.
+   - The target buffer is `target_comm[r, g] = target_weeks_comm[g] * use_s[r, g]`.
+     - Targets are scaled down together when they don't fit the commercial storage left beside idle robot bodies.
+   - **Restocking demand:** owners below target buy `lambda_restock * (target_comm - stock_comm)`.
+     - It is scaled by a gate on last week's fill of the good: full at fill 1, nothing at `restock_fill_floor` (0.95) or below. Stocks are not rebuilt in a shortage.
+     - It is capped by free commercial storage.
+     - It is paid from owners' cash (`M_cap`), so money moves from buying owners to sellers.
+     - It adds to the good's demand like any other purchase.
+   - **Release** (global storable goods except `robot_bodies`; restocking demand never draws stocks):
+     - *Local first:* stock above target covers the region's own imports (its demand beyond its own output, excluding restocking), with no import surcharge.
+     - *Buffers in a shortage:* while the world market is short, each region draws its stock, below target too, to cover its own buyers' share of the shortage.
+     - *Exports:* while the world is still short, stock above target is offered to the world, `lambda_release` of it a week. It offers all of it when even producers' input demand exceeds supply. Offers are capped at the remaining shortage.
+     - Released stock is added to the region's supply, sold at the clearing price and credited to its owners, so it shows in `net_exports.<good>`.
+   - **Unsold output:** after the markets clear, unsold output of a storable good (other than released stock) is stored.
+     - Storage is capped at free commercial storage (shared proportionally between goods) and at `max_stock_multiple` × the good's target.
+     - The rest is lost as before. The multiple cap stops goods in a lasting glut from filling every warehouse.
+   - **Price feedback (indirect only):** prices move only through excess demand in the market. Restocking adds to demand and released stock to supply; there is no direct price nudge from stock levels.
 
-5. **Household stockpiling (per-pop pantries).**
-   - Each pop group `(r, p)` holds `stock_hh[r, p, g]` for the 4 storable consumer goods (`food`, `clothing`, `electronics`, `household_goods`), with target pantry `target_hh[r, p, g] = target_weeks_hh[g] * normal_cons[r, p, g]`, capped by `cap_hh_pop[r, p]`.
-   - **Building the pantry:** When a pop's pantry is below target and it has household storage headroom, it allocates a gentle restocking demand `lambda_hh_restock * (target_hh - stock_hh)` out of its normal weekly consumption budget `budget[r, p]`.
-   - **Drawing down during hardship or shortages:** Whenever delivered market consumption `q_got` falls short of the pop's desired consumption (whether from a market shortage `F < 1` or an income drop / layoff), the pop draws `min(stock_hh[r, p, g], shortfall)` from its own pantry to top up actual consumption (`q_consumed = q_got + q_drawn`). Wellbeing, basic-needs fulfilment, and famine mortality read `q_consumed`, so pantries directly buffer households against temporary shocks.
+5. **Household pantries.**
+   - Each pop holds `stock_hh[r, p, g]` of the 4 consumer goods.
+     - The target pantry is `target_weeks_hh[g]` × the pop's smoothed consumption `cons_s` (`consumption_smoothing`), scaled down to fit the pop's household storage.
+   - **Building the pantry:** a pop below target buys `lambda_hh_restock * (target_hh - stock_hh)` on top of what it consumes, paid out of its consumption budget.
+     - This is capped by its free household storage and by a fifth of its budget.
+     - It is gated on last week's fill like commercial restocking.
+     - It is not bought at all while the pop is short of its normal consumption, so empty pantries are rebuilt only once budgets and shops are back to normal.
+   - **Drawing down:** pops draw `min(stock_hh, shortfall)` from their pantry, where the shortfall counts both:
+     - what the shops couldn't deliver (`F < 1`);
+     - any fall of their budget below their normal consumption (layoffs, price rises).
+   - Draws that cover a shop shortage raise the effective fill of basic and everyday needs. Draws that cover a budget shortfall count as extra budget, worth their value at this week's prices. Wellbeing, going without, and hardship deaths read both.
 
-6. **Robot bodies unified into the stock system.**
-   - Active robots (`robots_active[r]`, deployed as *Robotic worker* pops) and idle robot bodies (`stock_comm[r, robot_bodies]`) together form a region's total robot fleet (`total_bodies = robots_active + stock_comm[robot_bodies]`).
-   - Newly purchased `robot_bodies` enter `stock_comm[r, robot_bodies]` and are deployed into `robots_active` when profitable; unneeded robots return to `stock_comm[r, robot_bodies]`.
-   - **Storage & wear:** Only **idle** `robot_bodies` count toward commercial storage usage (working robots are deployed on the floor). Active robots continue to retire at `robots.retire_rate` and pay running costs; idle robot bodies pay no running costs and experience zero (or negligible, configurable) wear. Returning a robot to idle never deletes it even if commercial storage is full—it still counts toward used storage, preventing further deposits until space opens.
+6. **Robot bodies in the stock system.**
+   - The fleet `robots[r]` (millions) is every robot body a region owns.
+     - Robots at work are the *Robotic worker* pops.
+     - Idle bodies are owners' stock: `stock_comm[r, robot_bodies] = max(robots - robots at work, 0) × body cost` in units.
+   - New bodies bought join the fleet and are deployed while profitable.
+   - Unsold `robot_bodies` output a region made joins its owners' idle fleet while there is storage, instead of being lost.
+   - **Storage & wear:** only idle bodies use commercial storage.
+     - Robots at work retire at `robots.retire_rate` and pay running costs.
+     - Idle bodies pay nothing and wear at `idle_robot_wear` (0).
+     - A robot returning to idle is never deleted, even when storage is full; it blocks new deposits until there is room.
 
-7. **Spoilage and obsolescence.**
-   - Applied once per tick to both `stock_comm` and `stock_hh` via per-good weekly `spoilage` rates in `data/goods.yaml`:
-     - `food`: perishable (~`0.02`–`0.03`/week).
-     - Manufactured tech & consumer goods (`chips`, `electronics`, `clothing`, `household_goods`): light obsolescence/damage (~`0.002`–`0.005`/week).
-     - Durable industrial goods (`raw_materials`, `machines`) and idle `robot_bodies`: `0.0` (or negligible).
-   - Spoilage removes physical units only; no money is created or destroyed.
+7. **Spoilage.**
+   - Each week a per-good `spoilage` share of `stock_comm` and `stock_hh` is lost (`data/goods.yaml`):
+     - food 0.025;
+     - clothing and household goods 0.003;
+     - electronics and chips 0.004;
+     - raw materials, machines and robot bodies 0.
+   - Spoilage removes units only; no money is created or destroyed.
 
 8. **2026 calibration & money conservation.**
-   - Calibration initializes modest starting commercial stocks (`init_weeks_comm` weeks of regional use) and household pantries (`init_weeks_hh` weeks of consumption), and sizes initial `warehouse` buildings so each region starts near ~65–75% commercial storage fill (after accounting for built-in storage on other buildings).
-   - Every cash flow—commercial restocking purchases, local-first and export stock sales, and household pantry purchases—clears through existing owner and household cash balances (`M_cap`, `M_pop`), preserving `money_check` identically.
+   - Calibration sets starting stocks:
+     - `init_weeks_comm` weeks of each region's use held by owners;
+     - `init_weeks_hh` weeks of each pop's consumption in its pantry, scaled down to fit its household storage once houses are whole buildings.
+   - It sizes each region's warehouses (whole buildings) so commercial storage starts at most `init_fill` (0.70) full, after on-site storage.
+   - Every purchase and sale clears through existing owner and household cash (`M_cap`, `M_pop`); `money_check` holds.
 
 ### Data / parameters
-- `data/goods.yaml`: per good, `storable: true | false` and `spoilage` (weekly decay fraction).
+- `data/goods.yaml`: per good, `storable: true | false` and `spoilage` (weekly share lost).
 - `data/buildings.yaml`:
-  - New `warehouse` building type (`build_cost`, `depreciation`, `unit_capacity` / `storage_per_building`, `outputs: {}`).
-  - `storage_per_building` on existing building types (including `house` for household storage and productive buildings for on-site commercial storage).
+  - A `warehouse` building type (`build_cost`, `depreciation`, `unit_capacity` = `storage_per_building`, `outputs: {}`).
+  - `storage_per_building` on every building type (`house` for household storage, the rest on-site commercial storage).
 - `data/params.yaml` (under `stockpiling`):
-  - `enabled`: boolean toggle (used to validate Step 1 refactor parity before turning the feature on).
-  - `target_weeks_comm` (default or per-good target commercial buffer in weeks of use), `lambda_restock`, `lambda_release`.
-  - `target_weeks_hh` (target household pantry in weeks of consumption), `lambda_hh_restock`.
-  - `warehouse_target_fill` (~`0.75`), `warehouse_roi_slope`.
-  - `init_weeks_comm`, `init_weeks_hh` for 2026 calibration.
+  - `enabled`: with `false`, the game reproduces the run before stockpiling exactly.
+  - `target_weeks_comm` (per good), `lambda_restock`, `lambda_release`, `max_stock_multiple`, `restock_fill_floor`, `use_smoothing`.
+  - `target_weeks_hh` (per consumer good), `lambda_hh_restock`, `consumption_smoothing`.
+  - `warehouse_target_fill` (0.75), `warehouse_roi_slope`.
+  - `init_weeks_comm`, `init_weeks_hh`, `init_fill` for 2026 calibration.
+  - `idle_robot_wear`.
 
 ### Indicators / API / dashboard
-- **Indicators (`data/metrics.yaml`):**
-  - `stock_comm.<good>` (bn units held commercially), `stock_hh.<good>` (bn units held by households, consumer goods only), `stock_weeks.<good>` (total weeks of regional use held).
+- **Indicators (`data/metrics.yaml`, group *Stocks*):**
+  - `stock_comm.<good>`: bn units held by owners; for `robot_bodies`, the idle bodies.
+  - `stock_hh.<good>`: bn units in pantries, consumer goods only.
+  - `stock_weeks.<good>`: weeks of the region's normal use held, commercial and household.
   - `storage_comm_cap`, `storage_comm_used`, `storage_hh_cap`, `storage_hh_used`.
   - `buildings.warehouse`, `buildings_derelict.warehouse`, `buildings_progress.warehouse` (via [buildings.md](buildings.md)).
 - **API:**
-  - `GET /api/state/regions/{region}`: adds `storage` (`commercial` and `household` capacity, used, fill %, and warehouse vs. on-site breakdown) and `goods_stock` (per storable good: commercial stock, household stock with per-pop breakdown, weeks of cover, weekly stored/drawn/spoiled flows, plus active vs. idle counts for `robot_bodies`).
-  - `GET /api/state/goods`: world-level stockpile totals, global weeks of cover, and regional breakdown of reserves and storage fill for the world **Goods** view.
+  - `GET /api/state/regions/{region}`:
+    - Adds `storage`: `commercial` and `household` capacity, used and fill, with the warehouse vs. on-site split.
+    - Adds `goods_stock`: per storable good, commercial stock, household stock with a per-pop breakdown, target weeks, weeks of cover, spoilage, and this week's flows (stored, restocked, sold, spoiled, drawn by households). `robot_bodies` adds `robots`, with active and idle.
+    - Industries gain `storage_per_building`, `storage` and `storage_kind`; warehouses have no `capacity`.
+  - `GET /api/state/goods`: world storage and stocks per good with weeks of cover, and every region's storage and stocks, for the world **Goods** view.
+  - `GET /api/state/markets`: rows gain `storable`, `stock` and `stock_weeks`.
 - **Dashboard:**
-  - **`Buildings` tab** ([buildings.md](buildings.md)): includes **Warehouses** as a building card (operational count, under construction, derelicts, maintenance, storage provided) and shows built-in storage on other building cards.
-  - **New `Goods` tab** placed right after `Buildings` (`Overview` · `Pops` · `Buildings` · `Goods` · `Industry` · `Charts` · `Markets` · `Budget` · `Policy` · `Events`):
-    - *Region selected:* Commercial and Household storage fill bars (showing warehouse vs. on-site building storage), followed by all 8 storable goods grouped into **Consumer goods**, **Inputs**, and **Capital goods**—each showing commercial stock, household pantry (with per-pop breakdown for consumer goods), weeks of cover, net weekly flow/spoilage, and deployed vs. idle split for `robot_bodies`.
-    - *World selected:* Global stockpile totals and weeks of cover per good, plus a regional breakdown of reserves and commercial/household storage fill %.
-  - **`Industry` tab** ([industry-and-trade-view.md](industry-and-trade-view.md)): removes `Capital held` (now part of `Goods`), keeping output and trade treemaps.
-  - **`Markets` tab:** shows weeks of stock held alongside price, supply, and demand for storable goods.
+  - **`Buildings` tab:** **Warehouses** appear as a building (operational count, under construction, derelicts, maintenance, storage provided); other buildings show their built-in storage.
+  - **`Goods` tab**, right after `Buildings`:
+    - Region and world look alike: commercial and household storage bars (warehouse vs. on-site), then a list of the 8 storable goods grouped into **Consumer goods**, **Inputs** and **Capital goods**, each with owners' stock, pantries, weeks of cover against target and this week's net change. The world adds each region's reserves and storage fill.
+    - Clicking a good opens its page, like a pop's: stocks, weeks of cover, spoilage, this week's flows (stored, bought to restock, sold, drawn from and refilled into pantries, spoiled), pantries per pop, robots at work vs. idle for `robot_bodies`, and charts of stocks, weeks of cover and price. In the world view it adds each region's stocks of the good; clicking a region opens the same good there.
+  - **`Industry` tab:** `Capital held` is gone (idle robot bodies are in `Goods`).
+  - **`Markets` tab:** a weeks-of-stock column for storable goods.
 
 ### Saves
-- Persist `stock_comm` (`[R, G]`) and `stock_hh` (`[R, NP, G]`) in save state (warehouse building state persists via the building arrays from [buildings.md](buildings.md)).
-- Legacy saves without stock fields migrate cleanly on load with `stock_comm = 0` (except any idle robot bodies if present), `stock_hh = 0`, and `warehouse` buildings at `0` (while built-in storage on existing buildings is immediately active).
+- Saves hold `stock_comm` (`[R, G]`), `stock_hh` (`[R, NP, G]`) and the smoothed use, consumption, pantry shortfall and housing shares. Warehouse state is in the building arrays.
+- Legacy saves load with:
+  - empty stocks, except idle robot bodies (from the fleet);
+  - no warehouses (`0` buildings);
+  - built-in storage on existing buildings active at once.
 
 ## Building plan
 1. **Step 1 — Refactor (zero behaviour change):** Add `stock_comm`, `stock_hh`, `warehouse` building type, built-in building storage, and unify `robot_bodies` into the stock model with `stockpiling.enabled: false`. Verify exact week-by-week indicator parity against the pre-refactor baseline.
@@ -102,12 +142,11 @@ Today every good is produced, bought, and consumed in the same week: unsold outp
 
 ## Invariants
 - **Non-negative stocks:** `stock_comm ≥ 0` and `stock_hh ≥ 0` every week; non-storable goods always remain `0`.
-- **Storage headroom respected:** No new deposits are added to commercial or household stock once the respective pool is at or above capacity (`cap_comm` / `cap_hh_pop`).
-- **Robot body conservation:** `total_robot_bodies == robots_active + stock_comm[robot_bodies]` every week; only `robots_active` pay running costs and retire at `retire_rate`.
+- **Storage headroom respected:** No new deposits are added to commercial or household stock once the pool is at or above capacity (`storage_comm_cap` / each pop's share of `storage_hh_cap`).
+- **Robot body conservation:** the fleet is robots at work plus idle bodies (`stock_comm[robot_bodies]`) every week; only robots at work pay running costs and retire at `retire_rate`.
 - **Money conservation:** `money_check` stays within tolerance every week across commercial restocking, local-first release, export sales, household pantry purchases, and spoilage.
 - **Step 1 parity:** With `stockpiling.enabled: false`, the simulation reproduces the pre-refactor run identically.
 - **Saves & baseline stability:** Mid-run save/reload resumes identically; legacy saves load cleanly; default 2026–2050 run remains free of inventory-cycle blowups and passes all run-report checks.
 
 ## Open questions
-- Exact numeric tuning for `storage_per_building`, `spoilage` rates, `target_weeks_comm` / `target_weeks_hh`, `lambda_restock` / `lambda_release`, and `warehouse_roi_slope` to be calibrated on the 2026–2050 baseline during implementation.
 - Future follow-up: government strategic reserves (policy lever for state food/energy stockpiles) once the government sector expands.

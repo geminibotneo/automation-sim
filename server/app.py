@@ -99,6 +99,12 @@ async def investment(region: str | None = None):
     return views.investment(game.world, _region(region))
 
 
+@app.get("/api/state/goods")
+async def goods():
+    """Stocks of storable goods: world totals and weeks of cover, and each region's reserves and storage fill."""
+    return views.goods(game.world)
+
+
 @app.get("/api/state/markets")
 async def markets():
     return views.markets(game.world)

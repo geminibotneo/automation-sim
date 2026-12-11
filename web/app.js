@@ -98,11 +98,13 @@ const REGIONS = {
                            'M842,370 L900,350 L952,366 L962,410 L930,440 L878,436 L846,412 Z'], at: [780, 104] },
 };
 const ICONS = { farm: '🌾', mine: '⛏️', power_plant: '⚡', chip_fab: '💽', data_centre: '🖥️', factory: '🏭',
-                medical_centre: '🏥', service_hub: '🏬', construction_yard: '🏗️', house: '🏠' };
+                medical_centre: '🏥', service_hub: '🏬', construction_yard: '🏗️', house: '🏠', warehouse: '📦' };
 const BUILDING_NAMES = { farm: 'Farms', mine: 'Mines', power_plant: 'Power plants', chip_fab: 'Chip fabs', data_centre: 'Data centres',
-  factory: 'Factories', medical_centre: 'Medical centres', service_hub: 'Services', construction_yard: 'Construction', house: 'Housing' };
+  factory: 'Factories', medical_centre: 'Medical centres', service_hub: 'Services', construction_yard: 'Construction', house: 'Housing',
+  warehouse: 'Warehouses' };
 const IND_COLORS = { farm: '#5fd08a', mine: '#c99a6b', power_plant: '#ffc14d', chip_fab: '#4fd1c5', data_centre: '#b98cff',
-  factory: '#6fb3ff', medical_centre: '#ff7a8a', service_hub: '#e083c6', construction_yard: '#ff9f4d', house: '#9aa7b8' };
+  factory: '#6fb3ff', medical_centre: '#ff7a8a', service_hub: '#e083c6', construction_yard: '#ff9f4d', house: '#9aa7b8',
+  warehouse: '#c2a37a' };
 const KIND_COLORS = { consumer: '#5fd08a', input: '#ffc14d', capital: '#b98cff' };
 const KIND_NAMES = { consumer: 'consumer goods', input: 'inputs', capital: 'capital goods' };
 const REGION_COLORS = ['#6fb3ff', '#3f7fd0', '#5fd08a', '#ffc14d', '#ff7a66', '#b98cff', '#e083c6'];
@@ -523,18 +525,22 @@ const TABS = {
         <td>${i.buildings}</td>
         <td class="${uc > 0.005 ? '' : 'muted'}">+${uc.toFixed(1)}</td>
         <td class="${i.derelicts > 0 ? 'down' : 'muted'}">${i.derelicts}</td>
+        <td class="${i.storage > 0 ? '' : 'muted'}" title="${i.storage_kind} storage, bn units">${num(i.storage)}</td>
         <td class="muted" style="width:14px;text-align:right">›</td>
       </tr>`;
     }).join('');
     return `${outputTreemap(made, d.name)}
-      <p class="summary">${esc(d.name)} operates <b>${totOp}</b> building complexes${totDer > 0 ? ` (<span class="down">${totDer} derelict</span>)` : ''}. Click a building for details.</p>
-      <table class="t"><tr><th>Building</th><th>Active</th><th>Building</th><th>Derelict</th><th></th></tr>${rows}</table>`;
+<p class="summary">${esc(d.name)} operates <b>${totOp}</b> building complexes${totDer > 0 ? ` (<span class="down">${totDer} derelict</span>)` : ''}. Click a building for details.</p>
+      <table class="t"><tr><th>Building</th><th>Active</th><th>Building</th><th>Derelict</th><th>Storage</th><th></th></tr>${rows}</table>
+      <p class="muted" style="font-size:12px">Storage in bn units of any storable good: houses hold households' pantries, every other building on-site commercial stock, warehouses only store (see Goods).</p>`;
   },
 
+  async goods() { return S.region ? regionGoods(await getDetail()) : worldGoods(); },
+
   async industry() {
-    if (!S.region) return await worldTrade() + `<p class="muted">Select a region on the map to see its trade and capital.</p>` + await worldIndustry();
+    if (!S.region) return await worldTrade() + `<p class="muted">Select a region on the map to see its trade.</p>` + await worldIndustry();
     const d = await getDetail();
-    return `${d.trade ? tradeSection(d.trade) : ''}${capitalHeld(d.automated.capital_held)}`;
+    return `${d.trade ? tradeSection(d.trade) : ''}`;
   },
 
   async charts() {
@@ -558,11 +564,12 @@ const TABS = {
       const col = ratio > 1.02 ? 'var(--bad)' : ratio < 0.95 ? 'var(--warn)' : 'var(--good)';
       return `<tr><td>${pretty(g.good)} <span class="muted" style="font-size:11px">${g.scope === 'global' ? '🌐' : '📍'}</span></td>
         <td>${f3(price)}</td><td>${num(g.supply)}</td><td>${num(g.demand)}</td>
+        <td class="${g.storable ? '' : 'muted'}" title="${g.storable ? 'commercial + household stock, in weeks of use' : 'not storable'}">${g.stock_weeks != null ? f2(g.stock_weeks) : '–'}</td>
         <td style="width:90px"><div class="meter"><span style="width:${w}%;background:${col}"></span></div></td></tr>`;
     }).join('');
     return `<p class="summary">${esc(mk.summary)}</p>
-      <table class="t"><tr><th>Good</th><th>Price${reg ? '' : ' (avg)'}</th><th>Supply</th><th>Demand</th><th>Demand / supply</th></tr>${rows}</table>
-      <p class="muted" style="font-size:12px">Prices: 2026 = 1. 🌐 one world market (importers pay a distance surcharge), 📍 one market per region${reg ? ', showing the selected region' : ', showing the average'}. Supply and demand are in bn units per week. Bar at the middle = balanced.</p>`;
+      <table class="t"><tr><th>Good</th><th>Price${reg ? '' : ' (avg)'}</th><th>Supply</th><th>Demand</th><th>Stock (wks)</th><th>Demand / supply</th></tr>${rows}</table>
+      <p class="muted" style="font-size:12px">Prices: 2026 = 1. 🌐 one world market (importers pay a distance surcharge), 📍 one market per region${reg ? ', showing the selected region' : ', showing the average'}. Supply and demand are in bn units per week; supply includes stock sold. Stock: world commercial and household stocks of a storable good in weeks of use (see Goods). Bar at the middle = balanced.</p>`;
   },
 
   async policy() {
@@ -687,20 +694,8 @@ async function worldTrade() {
 }
 
 // capital goods owners hold (robot bodies for now; stockpiles of other goods later, spec stockpiling)
-function capitalHeld(list) {
-  if (!list || !list.length) return '';
-  return `<h4>Capital held</h4><div class="indGrid">${list.map(k => `<div class="ind">
-    <div class="ih"><span class="icon">🦾</span><div><b>${pretty(k.good)}</b><small>${esc(k.unit)}</small></div></div>
-    ${k.in_use_share != null ? `<div class="meter" style="margin-top:6px" title="share at work"><span style="width:${100 * k.in_use_share}%;background:var(--robot)"></span></div>` : ''}
-    <div class="rows">
-      <span>Held</span><span>${people(k.held_m)}</span>
-      ${k.in_use_m != null ? `<span>At work</span><span>${people(k.in_use_m)} (${pct(k.in_use_share)})</span>
-      <span>Idle, switched off</span><span>${people(k.held_m - k.in_use_m)}</span>` : ''}
-      <span>Wear</span><span>${pct(k.wear_per_week)} / week</span>
-    </div><p class="muted" style="font-size:11px;margin:6px 0 0">${esc(k.note)}</p></div>`).join('')}</div>`;
-}
-
 function buildingDetail(i, d) {
+  if (!i.outputs.length) return storeDetail(i, d);
   const util = i.utilization || 0;
   const out = i.outputs;
   const m = out.length === 1 && out[0].margin != null ? out[0] : null;
@@ -723,6 +718,7 @@ function buildingDetail(i, d) {
     i.throughput && i.throughput > 1.005 ? tile('Automation throughput', `${i.throughput.toFixed(2)}×`) : '',
     tile(`Jobs (${Object.keys(i.jobs_m).map(w => workName(w)[0].toUpperCase()).join(' / ')})`, Object.values(i.jobs_m).map(people).join(' / ')),
     m ? tile('Margin (normal)', `<span class="${m.margin >= m.normal_margin ? 'up' : 'down'}">${pct(m.margin)}</span> <small>(${pct(m.normal_margin)})</small>`) : '',
+    i.storage_per_building > 0 ? tile(i.storage_kind === 'household' ? 'Household storage' : 'On-site storage', `${num(i.storage)} <small>(${num(i.storage_per_building)} each)</small>`) : '',
   ].filter(Boolean);
   const maintWarn = mf < 0.995
     ? `<div class="bwarn${mf < 0.85 ? ' bad' : ''}">⚠ Under-maintained (${pct(mf)}): buildings accumulate wear and become derelict when maintenance falls short.</div>`
@@ -756,6 +752,36 @@ function buildingDetail(i, d) {
   </div>`;
 }
 
+// Warehouses (spec stockpiling): no output, only storage; built through the same construction, maintenance and repair.
+function storeDetail(i, d) {
+  const prog = Math.min(1, Math.max(0, i.under_construction || 0));
+  const rep = Math.min(1, Math.max(0, i.repair_progress || 0));
+  const mf = i.maintenance_fill != null ? i.maintenance_fill : 1;
+  const st = d.storage && d.storage.commercial;
+  return `<div class="bldgDetail">
+    <div class="popHead"><button class="ghost small" data-bldgback>← All buildings</button>
+      <span style="font-size:24px">${ICONS[i.building]}</span>
+      <div><div class="pt">${BUILDING_NAMES[i.building] || pretty(i.building)}</div>
+      <div class="muted">${esc(d.name)} · commercial storage</div></div>
+    </div>
+    <div class="bprog">
+      <div class="blab"><span>Under construction (next complex)</span><span>${pct(prog)}</span></div>
+      <div class="meter"><span style="width:${100 * prog}%;background:var(--accent)"></span></div>
+    </div>
+    ${i.derelicts > 0 ? `<div class="bprog"><div class="blab"><span>Derelict complexes: <b class="down">${i.derelicts}</b></span><span>${rep > 0.005 ? `repairing next (${pct(rep)})` : 'unrepaired'}</span></div>
+      <div class="meter"><span style="width:${100 * rep}%;background:var(--warn)"></span></div></div>` : ''}
+    ${mf < 0.995 ? `<div class="bwarn${mf < 0.85 ? ' bad' : ''}">⚠ Under-maintained (${pct(mf)}).</div>` : ''}
+    <div class="tiles">
+      ${tile('Operational', `${i.buildings}`)}
+      ${tile('Storage provided', `${num(i.storage)} <small>bn units</small>`)}
+      ${tile('Storage / warehouse', num(i.storage_per_building))}
+      ${tile('Maintenance', pct(mf))}
+      ${st ? tile('Commercial storage full', pct(st.fill)) : ''}
+    </div>
+    <p class="muted" style="font-size:12px">Owners build warehouses when commercial storage is fuller than their target and stop when it is emptier. See the Goods tab for what is stored.</p>
+  </div>`;
+}
+
 function worldBuildingDetail(b) {
   const rows = S.map.regions;
   const tot = rows.reduce((a, r) => a + (r.buildings ? r.buildings[b] : 0), 0);
@@ -766,7 +792,7 @@ function worldBuildingDetail(b) {
     tile('Operational', `${tot}`),
     tile('Under construction', `+${uc.toFixed(1)}`),
     tile('Derelict', der > 0 ? `<span class="down">${der}</span>` : '0'),
-    tile('Effective capacity / wk', num(cap)),
+    b === 'warehouse' ? tile('Storage', num(rows.reduce((a, r) => a + ((r.storage || {})[b] || 0), 0)) + ' bn units') : tile('Effective capacity / wk', num(cap)),
   ];
   const regRows = rows.map(r => {
     const rOp = r.buildings ? r.buildings[b] : 0;
@@ -778,7 +804,8 @@ function worldBuildingDetail(b) {
       <td>${rOp}</td>
       <td class="${rUc > 0.005 ? '' : 'muted'}">+${rUc.toFixed(1)}</td>
       <td class="${rDer > 0 ? 'down' : 'muted'}">${rDer}</td>
-      <td>${num(rCap)}</td>
+      <td>${b === 'warehouse' ? '–' : num(rCap)}</td>
+      <td>${num((r.storage || {})[b] || 0)}</td>
     </tr>`;
   }).join('');
   return `<div class="bldgDetail">
@@ -789,7 +816,7 @@ function worldBuildingDetail(b) {
     </div>
     <div class="tiles">${tiles.join('')}</div>
     <h4>By region</h4>
-    <table class="t"><tr><th>Region</th><th>Active</th><th>Building</th><th>Derelict</th><th>Capacity / wk</th></tr>${regRows}</table>
+    <table class="t"><tr><th>Region</th><th>Active</th><th>Building</th><th>Derelict</th><th>Capacity / wk</th><th>Storage</th></tr>${regRows}</table>
   </div>`;
 }
 
@@ -815,29 +842,175 @@ async function worldBuildings() {
     const tot = rows.reduce((a, r) => a + (r.buildings ? r.buildings[b] : 0), 0);
     const uc = rows.reduce((a, r) => a + (r.under_construction ? r.under_construction[b] : 0), 0);
     const der = rows.reduce((a, r) => a + (r.derelicts ? r.derelicts[b] : 0), 0);
+    const st = rows.reduce((a, r) => a + ((r.storage || {})[b] || 0), 0);
     return `<tr class="bldgRow" data-bldg="${b}" title="Click for details">
       <td>${ICONS[b]} ${BUILDING_NAMES[b]}</td>
       <td>${tot}</td>
       <td class="${uc > 0.05 ? '' : 'muted'}">+${uc.toFixed(1)}</td>
       <td class="${der > 0 ? 'down' : 'muted'}">${der}</td>
+      <td class="${st > 0 ? '' : 'muted'}">${num(st)}</td>
       <td class="muted" style="width:14px;text-align:right">›</td>
     </tr>`;
   }).join('');
   return `${tmHtml}<p class="summary">World total: <b>${totAll}</b> operational building complexes${totDer > 0 ? ` (<span class="down">${totDer} derelict</span>)` : ''}. Click a building for details.</p>
-    <table class="t"><tr><th>Building</th><th>Active</th><th>Building</th><th>Derelict</th><th></th></tr>${tableRows}</table>`;
+    <table class="t"><tr><th>Building</th><th>Active</th><th>Building</th><th>Derelict</th><th>Storage</th><th></th></tr>${tableRows}</table>`;
+}
+
+// ---------------------------------------------------------------- goods (spec stockpiling)
+const GOOD_ICONS = { food: '🍞', clothing: '👕', electronics: '📱', household_goods: '🧺', raw_materials: '🪨', chips: '💾', machines: '⚙️', robot_bodies: '🦾' };
+const GOOD_GROUPS = [['consumer', 'Consumer goods'], ['input', 'Inputs'], ['capital', 'Capital goods']];
+const weeks = v => v == null ? '–' : v > 999 ? '999+' : Number(v).toFixed(1);
+
+function storageBar(label, x, parts) {
+  if (!x || !x.capacity) return '';
+  const fill = Math.min(1.2, x.fill || 0);
+  const col = fill > 0.95 ? 'var(--bad)' : fill > 0.8 ? 'var(--warn)' : 'var(--good)';
+  return `<div class="bprog" style="margin-top:8px"><div class="blab"><span><b>${label}</b> ${num(x.used)} of ${num(x.capacity)} bn units</span><span>${pct(x.fill)} full</span></div>
+    <div class="meter" title="${label}: used / capacity"><span style="width:${Math.min(100, 100 * fill)}%;background:${col}"></span></div>
+    ${parts ? `<div class="mixbar" style="margin-top:3px;height:6px">${parts.map(p => `<span title="${esc(p.t)} ${num(p.v)}" style="width:${100 * p.v / x.capacity}%;background:${p.c}"></span>`).join('')}</div>
+      <div class="keyrow">${parts.map(p => `<span><i style="background:${p.c}"></i>${esc(p.t)} ${num(p.v)}</span>`).join('')}</div>` : ''}</div>`;
+}
+
+function storagePanel(st) {
+  if (!st) return '';
+  const c = st.commercial;
+  return storageBar('Commercial', c, [{ t: `warehouses (${c.warehouse_buildings})`, v: c.warehouses, c: IND_COLORS.warehouse },
+    { t: 'on-site at other buildings', v: c.on_site, c: '#6fb3ff' }]) + storageBar('Household pantries', st.household);
+}
+
+const GOOD_COLOR = '#ffc14d';
+const coverTarget = g => (g.target_weeks_commercial || 0) + (g.target_weeks_household || 0);
+const signed = v => v == null ? '–' : (v >= 0 ? '+' : '−') + num(Math.abs(v));
+
+// one row per storable good, grouped like the trade treemaps; click opens the good (like pops)
+function goodsTable(list) {
+  return GOOD_GROUPS.map(([k, label]) => {
+    const gs = list.filter(g => g.kind === k);
+    if (!gs.length) return '';
+    return `<h4>${label}</h4><table class="t"><tr><th>Good</th><th>Owners</th><th>Households</th><th>Weeks of cover</th><th>Net / wk</th><th></th></tr>
+      ${gs.map(g => {
+        const net = (g.flows_week || {}).net, tw = coverTarget(g);
+        const low = tw && g.weeks_of_cover != null && g.weeks_of_cover < 0.5 * tw;
+        return `<tr class="bldgRow" data-good="${g.good}" title="Click for details">
+          <td>${GOOD_ICONS[g.good] || '📦'} ${pretty(g.good)}${g.robots ? ' <small class="muted">idle bodies</small>' : ''}</td>
+          <td>${num(g.commercial)}</td>
+          <td class="${g.household != null ? '' : 'muted'}">${g.household != null ? num(g.household) : '–'}</td>
+          <td class="${low ? 'down' : ''}">${weeks(g.weeks_of_cover)}${tw ? ` <small class="muted">/ ${weeks(tw)}</small>` : ''}</td>
+          <td class="${net == null || Math.abs(net) < 1e-6 ? 'muted' : net > 0 ? 'up' : 'down'}">${signed(net)}</td>
+          <td class="muted" style="width:14px;text-align:right">›</td></tr>`;
+      }).join('')}</table>`;
+  }).join('');
+}
+
+const GOODS_NOTE = `<p class="muted" style="font-size:12px">Stocks in bn units (1 unit = 1 credit at 2026 prices). Weeks of cover: owners' and households' stock over the normal weekly use (target after the slash). Owners restock towards their targets and sell stock when the world market is short; households fill pantries out of their budgets and draw on them when shops run short or incomes fall. Click a good for details.</p>`;
+
+function regionGoods(d) {
+  if (S.good) {
+    const g = d.goods_stock.find(x => x.good === S.good);
+    if (g) return goodDetail(g, d.name);
+    S.good = null;
+  }
+  const st = d.storage;
+  return `<p class="summary">${esc(d.name)}: commercial storage ${pct(st.commercial.fill)} full, household pantries ${pct(st.household.fill)} full.${st.enabled ? '' : ' Stockpiling is switched off: only idle robot bodies are held.'}</p>
+    ${storagePanel(st)}
+    ${goodsTable(d.goods_stock)}
+    ${GOODS_NOTE}`;
+}
+
+async function worldGoods() {
+  const g = await api('/api/state/goods');
+  if (S.good) {
+    const rec = g.goods.find(x => x.good === S.good);
+    if (rec) return goodDetail(rec, 'the world', g.regions);
+    S.good = null;
+  }
+  const rows = g.regions.map(r => `<tr class="bldgRow" data-sel="${r.region}" title="Inspect ${esc(r.name)}">
+      <td>${esc(r.name.replace(' & North Africa', ''))}</td>
+      <td>${num(Object.values(r.goods).reduce((a, x) => a + (x.commercial || 0) + (x.household || 0), 0))}</td>
+      <td>${pct(r.storage.commercial.fill)}</td><td>${r.storage.commercial.warehouse_buildings}</td><td>${pct(r.storage.household.fill)}</td>
+      <td>${weeks((r.goods.food || {}).weeks_of_cover)}</td></tr>`).join('');
+  return `<p class="summary">${esc(g.summary)}</p>
+    ${storagePanel(g.storage)}
+    ${goodsTable(g.goods)}
+    <h4>By region</h4>
+    <table class="t"><tr><th>Region</th><th>Reserves</th><th>Commercial full</th><th>Warehouses</th><th>Pantries full</th><th>Food (wks)</th></tr>${rows}</table>
+    ${GOODS_NOTE.replace('Click a good for details.', 'Click a good for details, or a region for its goods.')}`;
+}
+
+// a page per good (spec stockpiling): stocks, this week's flows, pantries by pop, regions (world), history
+function goodDetail(g, where, regions) {
+  const fl = g.flows_week || {}, rb = g.robots, tw = coverTarget(g);
+  const group = (GOOD_GROUPS.find(([k]) => k === g.kind) || [, ''])[1];
+  let h = `<div class="popHead" style="--c:${GOOD_COLOR}"><button class="ghost small" data-goodback>← All goods</button>
+    <span style="font-size:30px;line-height:1">${GOOD_ICONS[g.good] || '📦'}</span><div><div class="pt">${pretty(g.good)}</div>
+    <div class="muted">${esc(group)} · stocks in ${esc(where)}</div></div></div>`;
+  const tiles = [
+    tile(rb ? 'Idle bodies held' : "Owners' stock", num(g.commercial) + ' bn'),
+    g.household != null ? tile('Household pantries', num(g.household) + ' bn') : '',
+    tile('Weeks of cover', weeks(g.weeks_of_cover) + (tw ? ` <small>target ${weeks(tw)}</small>` : '')),
+    tile('Spoils / week', g.spoilage_per_week ? pct(g.spoilage_per_week) : 'nothing'),
+    fl.net != null ? tile('Net change / week', signed(fl.net) + ' bn') : '',
+    rb ? tile('Robots at work / idle', `${people(rb.active_m)} / ${people(rb.idle_m)}`) : '',
+  ];
+  h += `<div class="tiles">${tiles.join('')}</div>`;
+  if (rb && rb.total_m) h += `<div class="meter" style="margin:4px 0 8px" title="share of robot bodies at work"><span style="width:${100 * (rb.active_m || 0) / rb.total_m}%;background:var(--robot)"></span></div>`;
+  const flows = [['Unsold output stored', fl.stored], ['Bought to restock', fl.restocked], ['Sold from stock', -(fl.sold || 0)],
+    ['Owners\' stock spoiled', -(fl.spoiled || 0)], ['Pantries refilled', fl.household_restocked],
+    ['Drawn from pantries', -(fl.household_drawn || 0)], ['Pantries spoiled', -(fl.household_spoiled || 0)]]
+    .filter(([, v]) => v != null && Math.abs(v) > 1e-9);
+  if (flows.length) {
+    const mx = Math.max(...flows.map(([, v]) => Math.abs(v)), 1e-9);
+    h += `<h4>This week (bn units)</h4><div class="flow">${flows.map(([t, v]) => `<span>${t}</span>
+      <div class="fb" style="width:${100 * Math.abs(v) / mx}%;background:${v >= 0 ? 'var(--good)' : 'var(--bad)'}"></div>
+      <span class="fv">${signed(v)}</span>`).join('')}
+      <span class="tot">Net change</span><span class="tot"></span><span class="fv tot">${signed(fl.net)}</span></div>`;
+  }
+  const pops = g.household_by_pop ? Object.entries(g.household_by_pop).filter(([, v]) => v > 1e-9) : [];
+  if (pops.length) {
+    const mx = Math.max(...pops.map(([, v]) => v), 1e-9);
+    h += `<h4>Pantries by pop (bn units)</h4><div class="flow">${pops.map(([p, v]) => `<span>${esc(popName(p))}</span>
+      <div class="fb" style="width:${100 * v / mx}%;background:${popColor(p)}"></div><span class="fv">${num(v)}</span>`).join('')}</div>`;
+  }
+  if (regions) {
+    const rs = regions.map(r => ({ r, x: r.goods[g.good] || {} }));
+    const tot = rs.reduce((a, { x }) => a + (x.commercial || 0) + (x.household || 0), 0);
+    h += `<h4>By region</h4><table class="t"><tr><th>Region</th><th>Owners</th><th>Households</th><th>Share</th><th>Weeks of cover</th></tr>
+      ${rs.map(({ r, x }) => `<tr class="bldgRow" data-sel="${r.region}" title="${esc(r.name)}: ${pretty(g.good)}">
+        <td>${esc(r.name.replace(' & North Africa', ''))}</td><td>${num(x.commercial)}</td>
+        <td class="${x.household != null ? '' : 'muted'}">${x.household != null ? num(x.household) : '–'}</td>
+        <td>${pct(tot ? ((x.commercial || 0) + (x.household || 0)) / tot : 0)}</td><td>${weeks(x.weeks_of_cover)}</td></tr>`).join('')}</table>`;
+  }
+  h += `<p class="muted" style="font-size:12px">${rb ? 'Robot bodies without work are switched off and held as owners\' stock (in units at this week\'s body cost); they take commercial storage and don\'t wear out. Robots at work are pops.'
+    : g.household != null ? 'Held by owners (warehouses and on-site storage) and by households (pantries in their homes).' : 'Held by owners, in warehouses and on-site storage.'}
+    ${regions ? ' Click a region to see this good there.' : ''}</p>`;
+  const series = [[`stock_comm.${g.good}`, rb ? 'Idle robot bodies (bn units)' : "Owners' stock (bn units)", num]];
+  if (g.household != null) series.push([`stock_hh.${g.good}`, 'Household pantries (bn units)', num]);
+  series.push([`stock_weeks.${g.good}`, 'Weeks of cover', f2], [`price.${g.good}`, S.region ? 'Price paid here (with import surcharge)' : 'World price', f2]);
+  S.goodCharts = series;
+  h += series.map(([, title], i) => `<div class="chartBox"><div class="ct">${title}</div><svg class="chart" data-goodchart="${i}" viewBox="0 0 440 150" preserveAspectRatio="none"></svg></div>`).join('');
+  return h;
+}
+
+async function drawGoodCharts() {
+  if (!S.good || !S.goodCharts || !S.goodCharts.length) return;
+  const h = await api(`/api/history/multi?metrics=${S.goodCharts.map(s => s[0]).join(',')}&points=160${S.region ? '&region=' + S.region : ''}`);
+  if (!h.dates.length) return;
+  document.querySelectorAll('svg[data-goodchart]').forEach(svg => {
+    const [mtr, , fmt] = S.goodCharts[Number(svg.dataset.goodchart)];
+    drawChart(svg, { fmt, log: false, series: [{ m: mtr, c: GOOD_COLOR }] }, h);
+  });
 }
 
 async function worldIndustry() {
   const rows = S.map.regions;
-  const bs = Object.keys(rows[0].capacity).filter(b => b !== 'house');
+  const bs = Object.keys(rows[0].capacity).filter(b => b !== 'house');     // warehouses have no output capacity
   const colors = ['#6fb3ff', '#3f7fd0', '#5fd08a', '#ffc14d', '#ff7a66', '#b98cff', '#e083c6'];
   return `<h4>Where things are made (share of world capacity)</h4>
     ${bs.map(b => {
       const tot = rows.reduce((a, r) => a + r.capacity[b], 0);
       return hbar(`${ICONS[b]} ${BUILDING_NAMES[b]}`, rows.map((r, i) => ({ v: r.capacity[b], c: colors[i], t: r.name })), tot, num(tot));
     }).join('')}
-    <div class="keyrow">${rows.map((r, i) => `<span><i style="background:${colors[i]}"></i>${esc(r.name.replace(' & North Africa', ''))}</span>`).join('')}</div>
-    ${capitalHeld(S.map.capital_held)}`;
+    <div class="keyrow">${rows.map((r, i) => `<span><i style="background:${colors[i]}"></i>${esc(r.name.replace(' & North Africa', ''))}</span>`).join('')}</div>`;
 }
 
 // ---------------------------------------------------------------- charts
@@ -915,6 +1088,7 @@ function logTicks(lo, hi) {
 
 const AFTER = {
   pops() { drawPopCharts(); },
+  goods() { drawGoodCharts(); },
   charts() { document.querySelectorAll('svg[data-chart]').forEach(svg => drawChart(svg, S.chartDefs[Number(svg.dataset.chart)], S.charts)); },
   policy() {
     document.querySelectorAll('#tabBody .lever input').forEach(inp => inp.addEventListener('change', async () => {
@@ -1084,6 +1258,9 @@ $('#tabBody').addEventListener('click', e => {
   const bl = e.target.closest('[data-bldg]');
   if (bl) { S.building = bl.dataset.bldg; refreshTab(true); return; }
   if (e.target.closest('[data-bldgback]')) { S.building = null; refreshTab(true); return; }
+  const gd = e.target.closest('[data-good]');
+  if (gd) { S.good = gd.dataset.good; refreshTab(true); return; }
+  if (e.target.closest('[data-goodback]')) { S.good = null; refreshTab(true); return; }
   const ind = e.target.closest('[data-ind]');       // output treemap tile -> its building detail
   if (ind) {
     S.building = ind.dataset.ind;
@@ -1105,7 +1282,7 @@ async function refreshMap() {
 let pendingRefresh = null;
 function scheduleRefresh() {
   if (pendingRefresh) return;
-  const delay = S.tab === 'charts' || (S.tab === 'pops' && S.pop) ? 1500 : 500;
+  const delay = S.tab === 'charts' || (S.tab === 'pops' && S.pop) || (S.tab === 'goods' && S.good) ? 1500 : 500;
   pendingRefresh = setTimeout(async () => { pendingRefresh = null; await refreshMap(); refreshTab(); }, delay);
 }
 

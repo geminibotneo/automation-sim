@@ -694,7 +694,8 @@ def then_worker_pops_have_households(ctx):
         if rec["pop"] in b.cfg.worker_pops:
             hh = rec["households"]
             assert set(hh) == {"employed", "jobless"}
-            if hh["employed"]["income_per_person_week"] > hh["jobless"]["income_per_person_week"]:
+            # hardship follows smoothed income, so near-ties in this week's income can go either way
+            if hh["employed"]["income_per_person_week"] > 1.05 * hh["jobless"]["income_per_person_week"]:
                 assert hh["jobless"]["going_without"] >= hh["employed"]["going_without"]
             assert 0 <= rec["going_without_severe"] <= rec["going_without"] <= 1
 
@@ -730,10 +731,8 @@ def then_machine_pops_by_role(ctx, region):
         for p in d["pops"]:
             if p.get("headcount_metric"):
                 assert p["headcount_metric"] in baseline.history, p["pop"]
-    held = region_detail(baseline, region)["automated"]["capital_held"][0]
-    assert held["good"] == "robot_bodies" and held["held_m"] == pytest.approx(
-        float(baseline.robots[c.ri[region]]), rel=1e-3
-    )
+    held = next(g for g in region_detail(baseline, region)["goods_stock"] if g["good"] == "robot_bodies")
+    assert held["robots"]["total_m"] == pytest.approx(float(baseline.robots[c.ri[region]]), rel=1e-3)
 
 
 @then("idle agent allocation keeps agents in roles that shrank and spreads extra idle agents proportionally")
