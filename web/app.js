@@ -111,6 +111,29 @@ const POP_COLORS = { capitalists: '#5fd08a', knowledge_workers: '#6fb3ff', manua
 // machine pops by role (agentic_<pop>, robotic_<pop>): shades of the agent and robot colors
 const MACHINE_SHADES = { agentic_: ['#b98cff', '#dcc6ff', '#8a5ce6', '#c9a3ff'], robotic_: ['#ffc14d', '#ffe09e', '#d99a26', '#ffd070'] };
 const POP_NAMES = { capitalists: 'Owners', knowledge_workers: 'Knowledge workers', manual_workers: 'Manual workers', agents: 'Agents', robots: 'Robots' };
+const POP_PORTRAITS = {
+  capitalists: '/static/pops/capitalists.webp',
+  knowledge_workers: '/static/pops/knowledge_workers.webp',
+  manual_workers: '/static/pops/manual_workers.webp',
+  researchers: '/static/pops/researchers.webp',
+  agentic_knowledge_workers: '/static/pops/agentic_knowledge_workers.webp',
+  agentic_researchers: '/static/pops/agentic_researchers.webp',
+  robotic_manual_workers: '/static/pops/robotic_manual_workers.webp',
+  agents: '/static/pops/agentic_knowledge_workers.webp',
+  robots: '/static/pops/robotic_manual_workers.webp',
+};
+function popPortrait(pop) {
+  if (POP_PORTRAITS[pop]) return POP_PORTRAITS[pop];
+  if (pop.startsWith('agentic_')) return POP_PORTRAITS.agents;
+  if (pop.startsWith('robotic_')) return POP_PORTRAITS.robots;
+  return null;
+}
+function popAvatar(pop, label, cls = 'popAv') {
+  const src = popPortrait(pop), c = popColor(pop);
+  return src
+    ? `<span class="${cls}" style="--c:${c}"><img src="${src}" alt="${esc(label || popName(pop))}" loading="lazy"></span>`
+    : `<span class="${cls} fallback" style="--c:${c}"></span>`;
+}
 const EXTRA_COLORS = ['#4fd1c5', '#e083c6', '#ff9f4d', '#9aa7b8'];
 // Worker pops come from the game (spec worker-pops): each sells one kind of work, mental or physical.
 const workerPops = () => (S.map && S.map.worker_pops) || [
@@ -956,10 +979,12 @@ function treemap(d) {
   for (const g of squarify(groups, 0, 0, W, H)) {
     const tiles = squarify(g.items.map(s => ({ ...s, a: s.v / vt * W * H })), g.x, g.y, g.w, g.h);
     for (const t of tiles) {
-      const p = t.pop, big = t.w > 74 && t.h > 34;
+      const p = t.pop, big = t.w > 74 && t.h > 34, src = popPortrait(p.pop);
+      const pic = src && t.w > 74 && t.h > 44
+        ? `<img class="tmPic${t.w > 110 && t.h > 64 ? '' : ' sm'}" src="${src}" alt="" loading="lazy">` : '';
       html += `<div class="tm" data-pop="${p.pop}" title="${esc(p.label)}: ${people(p.people_m)} (${pct(p.share)})"
         style="left:${100 * t.x / W}%;top:${100 * t.y / H}%;width:${100 * t.w / W}%;height:${100 * t.h / H}%;background:${popColor(p.pop)}">
-        ${big ? `${esc(p.label)}<small>${pct(p.share)}</small>` : ''}</div>`;
+        ${big ? `<span class="tmLbl">${esc(p.label)}<small>${pct(p.share)}</small></span>` : ''}${pic}</div>`;
     }
     if (g.w > 60) html += `<div class="grp" style="left:${100 * g.x / W}%;top:${100 * g.y / H}%">${g.name}</div>`;
   }
@@ -967,7 +992,7 @@ function treemap(d) {
 }
 
 function popList(d) {
-  const row = p => `<div class="pr" data-pop="${p.pop}"><i style="background:${popColor(p.pop)}"></i><b>${esc(p.label)}</b>
+  const row = p => `<div class="pr" data-pop="${p.pop}">${popAvatar(p.pop, p.label)}<b>${esc(p.label)}</b>
     <span class="pc">${pct(p.share)}${p.machine && p.machine.working_share != null && p.machine.working_share < 0.995 ? ` <small class="muted" title="share at work">${pct(p.machine.working_share)} working</small>` : ''}</span><span class="pn">${people(p.people_m)}</span><span class="chev">›</span></div>`;
   const by = kind => d.pops.filter(p => kind ? p.kind === 'human' : p.kind !== 'human').sort((a, b) => b.people_m - a.people_m).map(row).join('');
   return `<div class="popList"><div class="sep">Humans · ${people(d.humans_m)}</div>${by(true)}
@@ -995,7 +1020,7 @@ function popDetail(p, d) {
   const human = p.kind === 'human', m = p.machine || {};
   const per = human ? 'person' : p.kind;
   let h = `<div class="popHead" style="--c:${popColor(p.pop)}"><button class="ghost small" data-popback>← All pops</button>
-    <div class="sw"></div><div><div class="pt">${esc(p.label)}</div>
+    ${popAvatar(p.pop, p.label, 'popAv lg')}<div><div class="pt">${esc(p.label)}</div>
     <div class="muted">${people(p.people_m)} · ${pct(p.share)} of ${esc(d.name)}'s population</div></div></div>`;
   if (!d.details_available) h += `<p class="muted">Income and spending details appear after the next simulated week.</p>`;
   const tiles = human ? [

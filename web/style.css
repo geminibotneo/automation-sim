@@ -165,23 +165,30 @@ table.t th { color: var(--muted); font-weight: 500; font-size: 11.5px; }
   font-size: 11.5px; line-height: 1.25; color: #08101b; font-weight: 600; transition: filter .12s; }
 .treemap .tm:hover, .treemap .tm.hot { filter: brightness(1.18); outline: 2px solid #fff; outline-offset: -2px; z-index: 2; }
 .treemap .tm small { display: block; font-weight: 500; opacity: .8; }
+.treemap .tm .tmLbl { position: relative; z-index: 1; display: block; }
+.treemap .tm .tmPic { position: absolute; right: 5px; bottom: 5px; width: 36px; height: 36px; border-radius: 6px;
+  object-fit: cover; border: 1.5px solid rgba(8, 16, 27, .45); box-shadow: 0 2px 6px rgba(0, 0, 0, .35); pointer-events: none; }
+.treemap .tm .tmPic.sm { width: 24px; height: 24px; right: 4px; bottom: 4px; border-radius: 5px; }
 .treemap .grp { position: absolute; pointer-events: none; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
   color: rgba(255,255,255,.75); text-shadow: 0 1px 2px #000; padding: 2px 6px; z-index: 3; }
 .tmPair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .tmPair h5 { margin: 4px 0 6px; font-size: 12px; font-weight: 600; color: var(--muted, #9aa7b8); }
 @media (max-width: 700px) { .tmPair { grid-template-columns: 1fr; } }
+.popAv { width: 28px; height: 28px; border-radius: 6px; overflow: hidden; display: inline-flex; align-items: center;
+  justify-content: center; flex-shrink: 0; border: 1.5px solid var(--c); background: var(--bg); }
+.popAv img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.popAv.fallback { background: var(--c); }
+.popAv.lg { width: 46px; height: 46px; border-radius: 10px; border-width: 2px; }
 .popList { margin-top: 8px; }
-.popList .pr { display: grid; grid-template-columns: 14px 1fr 64px 70px 14px; gap: 8px; align-items: center; padding: 6px 6px;
+.popList .pr { display: grid; grid-template-columns: 28px 1fr 64px 70px 14px; gap: 9px; align-items: center; padding: 5px 6px;
   border-radius: 7px; cursor: pointer; font-variant-numeric: tabular-nums; }
 .popList .pr:hover, .popList .pr.hot { background: var(--bg2); }
-.popList .pr i { width: 12px; height: 12px; border-radius: 3px; display: block; }
 .popList .pr b { font-weight: 600; }
 .popList .pr .pc { text-align: right; font-weight: 700; }
 .popList .pr .pn { text-align: right; color: var(--muted); }
 .popList .pr .chev { color: var(--muted); }
 .popList .sep { font-size: 10.5px; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); padding: 8px 6px 2px; }
 .popHead { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
-.popHead .sw { width: 34px; height: 34px; border-radius: 8px; background: var(--c); }
 .popHead .pt { font-size: 17px; font-weight: 700; }
 .flow { display: grid; grid-template-columns: 1fr 110px 72px; gap: 3px 8px; align-items: center; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .flow .fb { height: 10px; border-radius: 3px; }
