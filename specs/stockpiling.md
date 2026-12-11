@@ -4,7 +4,7 @@
 **Date:** 2026-12-11
 
 ## Why
-Today every good is produced, bought, and consumed in the same week: unsold output vanishes and nobody holds reserves against supply shocks or income drops. Meanwhile, `robot_bodies` is tracked as a one-off capital counter outside the goods system. Adding per-region commercial and household stockpiles—backed by built-in storage on existing buildings and dedicated **warehouses** built through the [discrete buildings](buildings.md) system—gives the economy real physical buffers, absorbs temporary gluts and shortages, protects households during layoffs or disruptions, and unifies held capital goods with physical inventories under a dedicated **Goods** tab.
+Per-region commercial and household stockpiles—backed by built-in storage on existing buildings and dedicated **warehouses** built through the [buildings](buildings.md) system—give the economy real physical buffers that absorb temporary gluts and shortages, protect households during layoffs or supply disruptions, and unify held capital goods (`robot_bodies`) with physical inventories under a dedicated **Goods** tab.
 
 ## How it works
 
@@ -128,16 +128,12 @@ Today every good is produced, bought, and consumed in the same week: unsold outp
   - **`Industry` tab:** `Capital held` is gone (idle robot bodies are in `Goods`).
   - **`Markets` tab:** a weeks-of-stock column for storable goods.
 
-## Building plan
-1. **Step 1 — Refactor (zero behaviour change):** Add `stock_comm`, `stock_hh`, `warehouse` building type, built-in building storage, and unify `robot_bodies` into the stock model with `stockpiling.enabled: false`. Verify exact week-by-week indicator parity against the pre-refactor baseline.
-2. **Step 2 — Enable stockpiling & `Goods` tab:** Turn on `stockpiling.enabled: true` (unsold-output storage, spoilage, target-buffer restocking, local-first release, household pantries, warehouse fill-rate ROI), add API endpoints and the `Goods` tab, and tune parameters for stability on the 2026–2050 baseline run.
-
 ## Invariants
 - **Non-negative stocks:** `stock_comm ≥ 0` and `stock_hh ≥ 0` every week; non-storable goods always remain `0`.
 - **Storage headroom respected:** No new deposits are added to commercial or household stock once the pool is at or above capacity (`storage_comm_cap` / each pop's share of `storage_hh_cap`).
 - **Robot body conservation:** the fleet is robots at work plus idle bodies (`stock_comm[robot_bodies]`) every week; only robots at work pay running costs and retire at `retire_rate`.
 - **Money conservation:** `money_check` stays within tolerance every week across commercial restocking, local-first release, export sales, household pantry purchases, and spoilage.
-- **Step 1 parity:** With `stockpiling.enabled: false`, the simulation reproduces the pre-refactor run identically.
+- **Toggle parity:** With `stockpiling.enabled: false`, the simulation reproduces the pre-stockpiling baseline identically.
 - **Baseline stability:** the default 2026–2050 run remains free of inventory-cycle blowups and passes all run-report checks.
 
 ## Open questions

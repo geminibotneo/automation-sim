@@ -26,7 +26,7 @@ WEB_DIR = Path(__file__).resolve().parent.parent / "web"
 WIKI_DIR = Path(__file__).resolve().parent.parent / "site"   # built by mkdocs (see docs/dev/running.md)
 game: Game | None = None
 # The version of the code this process runs, read once at startup: later changes to the checkout
-# don't change what is running until the server restarts (spec version-and-restart).
+# don't change what is running until the server restarts.
 VERSION = {**version_info(), "started_at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
 RESTART_DELAY = 0.5   # seconds: lets the response and the "restarting" message go out first
 
@@ -213,7 +213,7 @@ async def new_game(body: NewGame):
     return await game.new_game(body.seed)
 
 
-# ------------------------------------------------------------------ server (spec version-and-restart)
+# ------------------------------------------------------------------ server
 @app.get("/api/version")
 async def version():
     """The code version this server runs (git commit and date) and when it started."""

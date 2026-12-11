@@ -42,7 +42,7 @@ The dashboard and the AI agent use the same HTTP + WebSocket API on port 8080. F
 | `GET /api/time` | | date, week, whether time is running, speed and the available speeds |
 | `POST /api/time` | `{action: pause\|resume\|speed\|advance, value}` | controls the clock |
 | `POST /api/new` | `{seed}` | starts a new game (for everyone) |
-| `GET /api/version` | | the code version this server runs: `commit`, `date`, `modified`, `label` and `started_at`, read when the server started ([spec version-and-restart](../specs/version-and-restart.md)) |
+| `GET /api/version` | | the code version this server runs: `commit`, `date`, `modified`, `label` and `started_at`, read when the server started |
 | `POST /api/restart` | | restarts the server process with the code now on disk and a new game from 2026 (for everyone; the game in memory is lost). 409 if uvicorn didn't start the server |
 
 ## Live updates

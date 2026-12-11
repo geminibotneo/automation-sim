@@ -19,7 +19,7 @@ No simulation rules change; net trade is derived from world-market clearing:
   - `GET /api/state/regions/{region}`: each industry includes `output_value` (bn credits/week at current prices); region includes `trade` (per-good exports/imports quantity, value, share of production/use, plus totals and balance).
   - `GET /api/state/trade`: every region's trade and output breakdown (by industry and good) for the world view.
 - **Dashboard (Industry tab):**
-  - *Region selected:* output treemap by industry and good (clicking a tile scrolls to its industry card; hover shows value and utilization), followed by side-by-side **Exports** and **Imports** treemaps colored by good kind with a summary line, above the existing industry cards.
+  - *Region selected:* output treemap by industry and good (hover shows value and utilization), followed by side-by-side **Exports** and **Imports** treemaps colored by good kind with a summary line. (Per-building cards live in the `Buildings` tab, [buildings](buildings.md).)
   - *World selected:* world output treemap, followed by **Who exports what** and **Who imports what** treemaps (grouped by region, then good), above the "where things are made" bars.
 
 ## Invariants

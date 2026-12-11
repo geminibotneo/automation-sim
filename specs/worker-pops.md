@@ -14,7 +14,7 @@ Worker pops and the kinds of work they sell are defined in data rather than hard
 3. **Machine allocation.** Agents choose the `(region, mental work)` pair with the highest after-tax earnings (subject to weekly movement cap `agent_move_per_week`); robots choose among physical works in their own region. Machines move freely between kinds of work they are capable of without retraining.
 4. **Idle machines.**
    - **Agents** are added gradually: owners add up to `agents.growth_max` (2%) a week while there is profitable work nobody does. Agents left without work after placement are **idle**: a reserve owners keep and pay for in full (compute and energy), ready to work again as soon as work returns. While there are idle agents, the fleet shrinks by at most `agents.idle_trim_max` (1%) a week.
-   - **Robots** are bodies, capital bought with `robot_bodies` that wears out at `robots.retire_rate` a week. Only robots at work pay running costs (compute, energy, machines); an idle body is switched off, costs nothing and still wears out. Idle bodies are capital, not a pop.
+   - **Robots** are bodies, capital bought with `robot_bodies`. Only robots at work pay running costs (compute, energy, machines) and retire at `robots.retire_rate` a week; an idle body is switched off, costs nothing, and wears at `idle_robot_wear` (`0` by default; see [stockpiling](stockpiling.md)). Idle bodies are capital, not a pop.
    - The 2026 calibration assumes every machine works; the first weeks settle the difference.
 5. **Per-work capability.** Machine tech level `T` sets a general logistic curve; each kind of work scales its midpoint by `difficulty`:
    ```

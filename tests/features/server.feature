@@ -1,6 +1,6 @@
 Feature: Server version reporting and self-restart
   The game server reports its Git commit version and can restart itself with
-  the same uvicorn command (spec version-and-restart).
+  the same uvicorn command.
 
   Scenario: Version metadata reflects the current git commit
     When version metadata is queried

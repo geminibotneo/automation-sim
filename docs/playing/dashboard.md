@@ -46,6 +46,6 @@ Machine pops (one per role) have the same kind of page: their earnings from that
 
 ## Menu
 - **New game** with a seed (restart).
-- **Server:** the code version, when the server started, and **Restart server**, which loads the code now on disk and starts a new game from 2026 (the current game is lost; games can't be saved). Every open dashboard reloads once the server is back ([spec version-and-restart](../specs/version-and-restart.md)).
+- **Server:** the code version, when the server started, and **Restart server**, which loads the code now on disk and starts a new game from 2026 (the current game is lost; games can't be saved). Every open dashboard reloads once the server is back.
 - Links to this **wiki**, the API documentation (`/docs`), the model rules text (`/api/rules`) and the briefing (`/api/briefing`).
 - **Run report:** download everything about the game so far in one file, at any time: the levers and every change to them, the game's automatic checks, the events, every indicator for every region year by year, and the model rules. **Download report** gives Markdown (about 300 KB for a full game, small enough for a chatbot), **Download data** the same as JSON, and a quarterly version is there for more detail. See [spec run-report](../specs/run-report.md); the API routes are `/api/report` and `/api/report.json`.

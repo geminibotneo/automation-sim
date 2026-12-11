@@ -1,4 +1,4 @@
-"""Step definitions for tests/features/server.feature (pytest-bdd, spec version-and-restart)."""
+"""Step definitions for tests/features/server.feature (pytest-bdd)."""
 import os
 import sys
 from datetime import date

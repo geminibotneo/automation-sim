@@ -1,4 +1,4 @@
-"""Step definitions for tests/features/docs.feature (pytest-bdd, spec wiki)."""
+"""Step definitions for tests/features/docs.feature (pytest-bdd)."""
 import os
 import re
 import shutil
