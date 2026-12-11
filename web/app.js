@@ -81,21 +81,11 @@ function techSection(level, frontier, research, gap) {
 }
 
 // ---------------------------------------------------------------- map setup
-const REGIONS = {
-  north_america: { paths: ['M60,90 L120,60 L200,42 L290,45 L350,60 L372,98 L345,132 L318,150 L300,190 L262,226 L225,248 L192,240 L168,215 L140,178 L110,150 L80,128 Z',
-                           'M372,30 L420,24 L440,48 L410,78 L382,62 Z'], at: [222, 120] },
-  latin_america: { paths: ['M222,256 L262,246 L300,268 L352,292 L362,318 L340,350 L310,392 L285,440 L268,476 L252,468 L246,420 L238,360 L226,318 L212,282 Z'], at: [290, 330] },
-  europe:        { paths: ['M452,72 L492,52 L548,44 L602,56 L612,92 L596,124 L566,150 L524,160 L486,158 L460,140 L448,108 Z',
-                           'M430,86 L444,74 L452,98 L436,110 Z'], at: [530, 98] },
-  middle_east:   { paths: ['M436,176 L486,166 L540,164 L594,158 L640,168 L668,192 L664,232 L636,248 L596,238 L548,236 L496,234 L452,228 L432,204 Z'], at: [566, 190],
-                   pie: [-72, 6], icons: [30, 20] },   // a thin region: ring left of the label, icons beside the value
-  africa:        { paths: ['M454,240 L504,240 L560,244 L612,252 L640,282 L626,330 L600,372 L572,420 L546,446 L522,436 L510,392 L500,344 L476,304 L458,272 Z',
-                           'M642,380 L654,372 L658,398 L646,410 Z'], at: [556, 318] },
-  south_asia:    { paths: ['M676,196 L716,186 L752,198 L770,222 L746,262 L716,304 L698,312 L688,282 L676,248 L668,214 Z'], at: [718, 238] },
-  east_asia:     { paths: ['M612,62 L680,44 L770,36 L860,46 L930,72 L946,112 L912,140 L884,176 L860,206 L840,236 L808,262 L786,236 L770,214 L752,192 L716,180 L676,186 L640,160 L616,128 L606,92 Z',
-                           'M932,128 L946,122 L950,160 L936,176 L928,160 Z',
-                           'M800,290 L860,284 L900,300 L870,316 L812,308 Z',
-                           'M842,370 L900,350 L952,366 L962,410 L930,440 L878,436 L846,412 Z'], at: [780, 104] },
+// Region outlines and the relief image are built by tools/worldmap (Natural Earth data, Natural Earth projection).
+// Label anchors are in the map's SVG units.
+const REGION_LABELS = {
+  north_america: [205, 105], latin_america: [300, 290], europe: [560, 80], middle_east: [530, 170],
+  africa: [540, 265], south_asia: [690, 190], east_asia: [800, 150],
 };
 const ICONS = { farm: '🌾', mine: '⛏️', power_plant: '⚡', chip_fab: '💽', data_centre: '🖥️', factory: '🏭',
                 medical_centre: '🏥', service_hub: '🏬', construction_yard: '🏗️', house: '🏠', warehouse: '📦' };
@@ -156,6 +146,7 @@ const workName = work => pretty(work.replace(/_work$/, ''));        // knowledge
 const workColor = work => popColor((workerPops().find(w => w.work === work) || {}).pop);
 
 const METRICS = {
+  terrain:            { label: 'Terrain', title: 'World', terrain: true },
   unemployment_rate:  { label: 'Unemployment', fmt: pct, kind: 'bad', range: [0, 0.8] },
   automated_share:    { label: 'Automation', title: 'Agents + robots per human worker', fmt: f2, kind: 'auto', log: true },
   agents:             { label: 'Agents', title: 'Agents (owned in region)', fmt: v => people(v), kind: 'auto', log: true },
@@ -181,7 +172,7 @@ function mixColor(stops, t) {
 }
 
 // ---------------------------------------------------------------- state
-const S = { region: null, tab: 'overview', metric: 'unemployment_rate', time: null, map: null, detail: null, levers: null, building: null };
+const S = { region: null, tab: 'overview', metric: 'terrain', time: null, map: null, detail: null, levers: null, building: null };
 
 async function api(path, body) {
   const r = await fetch(path, body !== undefined ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {});
@@ -211,58 +202,49 @@ function renderKpis() {
 }
 
 // ---------------------------------------------------------------- map
-function buildMap() {
-  const svg = $('#map');
+async function buildMap() {
+  const geo = await (await fetch('/static/map/regions.json')).json();
+  const svg = $('#map'), W = geo.width, H = geo.height;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  const land = Object.values(geo.regions).join('');
   let html = `<defs>
-    <radialGradient id="ocean" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#132338"/><stop offset="1" stop-color="#0a1220"/></radialGradient>
-    <pattern id="grid" width="50" height="50" patternUnits="userSpaceOnUse"><path d="M50 0 L0 0 0 50" fill="none" stroke="#1a2a40" stroke-width="1"/></pattern>
-    <filter id="shadow" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000" flood-opacity=".55"/></filter>
+    <radialGradient id="ocean" cx="50%" cy="45%" r="75%"><stop offset="0" stop-color="#16314a"/><stop offset="1" stop-color="#0a1626"/></radialGradient>
+    <clipPath id="globe"><path d="${geo.outline}"/></clipPath>
+    <clipPath id="landClip"><path d="${land}"/></clipPath>
+    <filter id="coastGlow"><feGaussianBlur stdDeviation="3"/></filter>
   </defs>
-  <rect width="1000" height="500" rx="14" fill="url(#ocean)"/><rect width="1000" height="500" rx="14" fill="url(#grid)" opacity=".6"/>`;
-  for (const [id, R] of Object.entries(REGIONS)) {
-    const [x, y] = R.at;
-    const [px, py] = R.pie || [-26, 40];      // ring centre, relative to the label
-    const [ix, iy] = R.icons || [2, 46];      // industry icons, relative to the label
-    html += `<g class="region" data-r="${id}" filter="url(#shadow)">
-      ${R.paths.map(d => `<path class="land" d="${d}" fill="#2a3346"/>`).join('')}
+  <rect width="${W}" height="${H}" rx="10" fill="url(#ocean)"/>
+  <g clip-path="url(#globe)">
+    <path d="${land}" fill="none" stroke="#5f8fb8" stroke-opacity=".35" stroke-width="5" filter="url(#coastGlow)"/>
+    <image href="/static/map/relief.webp" width="${W}" height="${H}" clip-path="url(#landClip)"/>
+    <path class="borders" d="${geo.borders}"/>`;
+  for (const [id, d] of Object.entries(geo.regions)) html += `<path class="land" data-r="${id}" d="${d}"/>`;
+  html += `</g>`;
+  for (const [id, [x, y]] of Object.entries(REGION_LABELS)) {
+    html += `<g class="rtext" data-r="${id}">
       <text class="rlabel" x="${x}" y="${y}" text-anchor="middle" data-role="name"></text>
-      <text class="rvalue" x="${x}" y="${y + 17}" text-anchor="middle" data-role="value"></text>
-      <g data-role="pie" transform="translate(${x + px},${y + py})"></g>
-      <text class="ricons" x="${x + ix}" y="${y + iy}" data-role="icons"></text>
-    </g>`;
+      <text class="rvalue" x="${x}" y="${y + 16}" text-anchor="middle" data-role="value"></text></g>`;
   }
   svg.innerHTML = html;
-  svg.querySelectorAll('.region').forEach(g => {
-    g.addEventListener('click', e => { e.stopPropagation(); selectRegion(g.dataset.r); });
-    g.addEventListener('mousemove', e => showTip(g.dataset.r, e));
-    g.addEventListener('mouseleave', () => $('#tooltip').classList.add('hidden'));
+  svg.querySelectorAll('path.land').forEach(p => {
+    p.addEventListener('click', e => { e.stopPropagation(); selectRegion(p.dataset.r); });
+    p.addEventListener('mousemove', e => showTip(p.dataset.r, e));
+    p.addEventListener('mouseleave', () => $('#tooltip').classList.add('hidden'));
   });
   svg.addEventListener('click', () => selectRegion(null));
-}
-
-function donut(parts, r = 15, w = 7) {
-  const total = parts.reduce((a, p) => a + p.v, 0);
-  if (!total) return '';
-  let a0 = -Math.PI / 2, out = `<circle r="${r}" fill="none" stroke="#0a0f16" stroke-width="${w + 3}"/>`;
-  for (const p of parts) {
-    if (p.v <= 0) continue;
-    const a1 = a0 + 2 * Math.PI * p.v / total;
-    const large = a1 - a0 > Math.PI ? 1 : 0;
-    if (p.v / total > 0.9999) out += `<circle r="${r}" fill="none" stroke="${p.c}" stroke-width="${w}"/>`;
-    else out += `<path d="M${r * Math.cos(a0)},${r * Math.sin(a0)} A${r},${r} 0 ${large} 1 ${r * Math.cos(a1)},${r * Math.sin(a1)}" fill="none" stroke="${p.c}" stroke-width="${w}"/>`;
-    a0 = a1;
-  }
-  return out;
+  renderMap();
 }
 
 function renderMap() {
-  if (!S.map) return;
+  if (!S.map || !$('#map path.land')) return;
   const M = METRICS[S.metric];
   $('#mapTitle').textContent = M.title || M.label;
-  const vals = S.map.regions.map(r => r.metrics ? r.metrics[S.metric] : null);
+  $('#map').classList.toggle('terrain', !!M.terrain);
   let lo, hi, tf;
-  if (M.log) {
-    const pos = vals.filter(v => v > 0);
+  if (M.terrain) {
+    // no stats: just the landscape
+  } else if (M.log) {
+    const pos = S.map.regions.map(r => r.metrics ? r.metrics[S.metric] : null).filter(v => v > 0);
     lo = Math.min(...pos); hi = Math.max(...pos);
     if (!(hi > lo)) { hi = lo * 10 || 1; }
     tf = v => v > 0 ? (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) : 0;
@@ -270,23 +252,20 @@ function renderMap() {
     [lo, hi] = M.range; tf = v => (v - lo) / (hi - lo);
   }
   const pal = PALETTES[M.kind];
-  // which buildings each region specialises in (largest share of world capacity vs population share)
-  const worldCap = {}, worldPop = S.map.regions.reduce((a, r) => a + r.population_m, 0);
-  for (const r of S.map.regions) for (const [b, c] of Object.entries(r.capacity)) worldCap[b] = (worldCap[b] || 0) + c;
   for (const r of S.map.regions) {
-    const g = document.querySelector(`.region[data-r="${r.region}"]`);
-    if (!g) continue;
-    const v = r.metrics ? r.metrics[S.metric] : null;
-    g.querySelectorAll('path.land').forEach(p => p.setAttribute('fill', v == null ? '#2a3346' : mixColor(pal, tf(v))));
-    g.classList.toggle('sel', S.region === r.region);
-    g.querySelector('[data-role=name]').textContent = r.name.replace(' & North Africa', '');
-    g.querySelector('[data-role=value]').textContent = v == null ? '' : M.fmt(v);
-    g.querySelector('[data-role=pie]').innerHTML = donut([
-      { v: r.employed_m, c: '#6fb3ff' }, { v: r.unemployed_m, c: '#ff7a66' }, { v: r.agents_m, c: '#b98cff' }, { v: r.robots_m, c: '#ffc14d' }]);
-    const spec = Object.entries(r.capacity).filter(([b]) => b !== 'house')
-      .map(([b, c]) => [b, (c / worldCap[b]) / (r.population_m / worldPop)]).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    g.querySelector('[data-role=icons]').textContent = spec.map(([b]) => ICONS[b]).join(' ');
+    const p = document.querySelector(`#map path.land[data-r="${r.region}"]`), t = document.querySelector(`#map .rtext[data-r="${r.region}"]`);
+    if (!p || !t) continue;
+    const v = !M.terrain && r.metrics ? r.metrics[S.metric] : null;
+    p.style.fill = v == null ? '' : mixColor(pal, tf(v));
+    p.classList.toggle('sel', S.region === r.region);
+    const name = r.name.replace(' & North Africa', M.terrain ? ' & N. Africa' : '');
+    t.querySelector('[data-role=name]').textContent = M.terrain ? name.toUpperCase() : name;
+    t.querySelector('[data-role=value]').textContent = v == null ? '' : M.fmt(v);
   }
+  // draw the selected outline on top of its neighbours
+  const sel = document.querySelector('#map path.land.sel');
+  if (sel) sel.parentNode.appendChild(sel);
+  if (M.terrain) { $('#legend').innerHTML = ''; return; }
   const stops = pal.map((c, i) => `${c} ${i * 100 / (pal.length - 1)}%`).join(',');
   $('#legend').innerHTML = `<span>${M.fmt(lo)}</span><span class="bar" style="background:linear-gradient(90deg,${stops})"></span><span>${M.fmt(hi)}</span>`;
 }

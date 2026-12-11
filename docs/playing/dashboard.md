@@ -6,13 +6,11 @@ The dashboard (`web/`) is a single page that uses only the public [API](../dev/a
 The code version under the logo (git commit and date; hover for when the server started), date, play/pause (**space**), 5 speeds, **+1 week**, **+1 year**, world headline numbers, and the **☰ Menu**.
 
 ## World map
-Stylised regions, coloured by an indicator you choose. Each region shows:
+A relief map of the world (Natural Earth coastlines and shaded relief, grouped into the game's regions). It opens on **Terrain**, which shows only the landscape and the region names. Picking another view tints each region by that indicator, over the terrain, and shows its value.
 
-- a label;
-- a ring split into employed humans, jobless humans, agents and robots;
-- icons of its biggest industries.
+The map's region outlines and relief image (`web/map/`) are built by the scripts in `tools/worldmap/`.
 
-The views include **Deaths** (the share of the 2026 population who died from hardship since 2026) and **Life exp.** (life expectancy). The default view, unemployment, counts only the living: after a famine it can look calm while the deaths view shows what happened ([spec population](../specs/population.md)).
+The views include **Deaths** (the share of the 2026 population who died from hardship since 2026) and **Life exp.** (life expectancy). The unemployment view counts only the living: after a famine it can look calm while the deaths view shows what happened ([spec population](../specs/population.md)).
 
 Hover for details (including the population against its peak, deaths from hardship since 2026 and life expectancy), click to select. Selecting a region switches the side panel to that region.
 
