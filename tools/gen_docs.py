@@ -119,8 +119,9 @@ def page_technology(cfg: Config) -> str:
     for kind in ("agents", "robots"):
         out.append(f"\n## {kind.capitalize()}\n")
         out.append(table(["Parameter", "Value"], [[f"`{k}`", v] for k, v in t[kind].items()]))
-    out.append(f"\nDeployment ramp: machines are fully deployed at a margin of {t['deploy_ramp']:.0%} over their "
-               f"running cost. Production technology scales non-labor inputs by `T^{t['production_input_exp']}` "
+    out.append(f"\nMachines enter and leave service gradually: each week the share that switches is "
+               f"min(sensitivity × margin over running cost, 1) (`switching.sensitivity` in `data/params.yaml`). "
+               f"Production technology scales non-labor inputs by `T^{t['production_input_exp']}` "
                f"and output per building by `T^{t['production_capacity_exp']}`.\n")
     a, r = t["agents"], t["robots"]
     rows = []

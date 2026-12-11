@@ -28,9 +28,12 @@ STATE_ATTRS = [
     "fiscal_active", "bonds", "legacy_debt", "interest_arrears", "reserve_loans", "cb_money",
     "auto_share_prev", "prod_last", "rd_share0", "rd_res_share", "rd_units0",
     "buildings", "build_progress", "derelicts", "wear", "repair_progress", "derelict_decay", "maint_fill",
-    "need_s", "trend_s", "normal_use", "rob_best", "rob_target", "alloc_s", "work_s",
+    "need_s", "trend_s", "normal_use", "rob_best", "rob_target", "alloc_s", "rob_on", "rob_unhoused", "fric_share", "premium0",
     "stock_comm", "stock_hh", "use_s", "cons_s", "hh_drawn", "hh_short", "house_share",
 ]
+
+# State older saves hold that is no longer used: the 4-week staffing average (spec gig-labor-market).
+DROPPED = {"work_s"}
 
 # Per-building-type state, (R, B) (spec buildings); warehouses were added after it (spec stockpiling).
 BUILDING_STATE = ["cap", "buildings", "build_progress", "derelicts", "wear", "repair_progress", "derelict_decay", "maint_fill"]
@@ -89,9 +92,11 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
     w.prod_last = np.ones((cfg.R, cfg.L))
     w.rd_units0 = None                     # saves made before spec researchers: research units count from loading
     # saves made before spec owner-investment: demand, 2026 use and robot targets start from the next week
-    w.need_s = w.trend_s = w.normal_use = w.rob_best = w.rob_target = w.alloc_s = w.work_s = None
+    w.need_s = w.trend_s = w.normal_use = w.rob_best = w.rob_target = w.alloc_s = None
     w.inv_plan = None
     for k, v in d["state"].items():
+        if k in DROPPED:
+            continue
         setattr(w, k, _dec(v))
     # Create missing goods arrays at the saved width before adding any new goods.
     if not hasattr(w, "fin_last"):
@@ -117,6 +122,7 @@ def from_dict(d: dict, cfg: Config | None = None) -> World:
             w.history["agent_output_per_week"][tick] = np.append(regional, world)
     _upgrade_real_terms(w, cfg)
     _upgrade_stockpiling(w, cfg)
+    _upgrade_gig_labor(w, cfg)
     if not hasattr(w, "fiscal_active") or not w.fiscal_active:
         fiscal.initialize(w)
     elif not hasattr(w, "cb_money"):
@@ -304,6 +310,26 @@ def _upgrade_stockpiling(w: World, cfg: Config) -> None:
         idle = np.asarray(idle[-1], float)[: cfg.R] if idle else np.zeros(cfg.R)
         w._auto_params()
         w.stock_comm[:, cfg.rb_good] = np.maximum(np.nan_to_num(idle), 0) * w.body_cost * 1e-3
+
+
+def _upgrade_gig_labor(w: World, cfg: Config) -> None:
+    """Saves made before spec gig-labor-market: robots in service start from the robots at work in the
+    save, nobody is unhoused yet, and the whole robot fleet takes commercial storage."""
+    if not hasattr(w, "rob_unhoused"):
+        w.rob_unhoused = np.zeros(cfg.R)
+    if not hasattr(w, "premium0"):          # 2026 pay premiums: 2026 wages after today's income tax
+        pol = w.levers.resolved()
+        t_w = np.stack([pol[f"income_tax.{p}"] for p in cfg.worker_pops], 1)
+        w.premium0 = w.wage0 * cfg.prod_w * (1 - t_w)
+    if not hasattr(w, "fric_share"):        # people between jobs: the 2026 unemployment rate
+        w.fric_share = np.broadcast_to(cfg.unemployed_share[:, None], (cfg.R, cfg.NW)).copy()
+    if hasattr(w, "rob_on"):
+        return
+    dep = w.history.get("robots_deployed")
+    w.rob_on = np.minimum(np.nan_to_num(np.asarray(dep[-1], float)[: cfg.R]), w.robots) if dep else None
+    if cfg.rb_good is not None:
+        w._auto_params()
+        w.stock_comm[:, cfg.rb_good] = w.robots * w.body_cost * 1e-3
 
 
 def _upgrade_real_terms(w: World, cfg: Config) -> None:

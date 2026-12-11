@@ -6,7 +6,6 @@ import pytest
 from pytest_bdd import given, parsers, scenarios, then, when
 
 from sim import LeverChange
-from sim.saves import from_dict, to_dict
 from sim.world import K
 
 scenarios("features/underemployment.feature")
@@ -66,12 +65,14 @@ def employed_not_worse(ctx):
     assert checked > 0
 
 
-@when("everyone in every worker pop is given a job and the simulation runs for 1 week")
-def everyone_employed(ctx):
+@when("everyone in every worker pop is put on a roster and the simulation runs for 1 week")
+def everyone_on_roster(ctx):
     w = ctx["world"]
     WI = w.cfg.WI
-    w.emp[:, WI] = w.N[:, WI] * 0.999                # a few jobless, so both benefits are paid
+    w.emp[:, WI] = w.N[:, WI] * 0.999                # a few off the roster, so both benefits are paid
+    w.fric_share = np.zeros_like(w.fric_share)
     ctx["U"] = w.unemployed_workers()[:, WI].copy()
+    ctx["emp0"] = w.emp[:, WI].copy()
     w.step()
 
 
@@ -91,18 +92,15 @@ def idle_paid_like_jobless(ctx):
     assert w.last["ben_p"].sum() > 0
 
 
-@then("employment falls back to the jobs kept, without laying off anyone who worked that week")
-def back_to_jobs_kept(ctx):
+@then("the rosters shrink only by quits and retraining")
+def no_layoffs(ctx):
     w = ctx["world"]
     c = w.cfg
-    lab = w.last["lab"]
-    pw = c.prod_w * K * w.part[:, c.WI]
-    worked = lab["emp"] / pw
-    kept = np.maximum(w.work_s, lab["emp"]) / pw
-    assert (w.last["lay"] > 0).any()
+    L = w.last
+    assert (L["worked"] < 1 - 1e-6).any()            # there was idle time to fire people for
+    left = ctx["emp0"] - L["quits"] - L["rt_out"]
     # births, deaths and retirement move the counts by a few hundredths of a percent after the labor step
-    assert (w.emp[:, c.WI] >= worked * (1 - 1e-3) - w.last["quits"]).all()
-    assert (w.emp[:, c.WI] <= np.maximum(kept, worked) * (1 + 1e-3) + w.last["hire"] + 1e-9).all()
+    assert (w.emp[:, c.WI] >= left * (1 - 1e-3)).all()
     assert abs(w.latest("money_check")) < w.money0 * 1e-9
 
 
@@ -113,51 +111,48 @@ def high_benefit(ctx):
     w.step([LeverChange.from_dict(dict(lever="unemployment_benefit", value=1.5))])
 
 
-@then("pops whose wage the benefit beats by 100% or more all quit and nobody is hired into them")
+@then("pops whose wage the benefit beats by 100% or more all quit and nobody rejoins them")
 def all_quit(ctx):
     w = ctx["world"]
-    lead, quits, lay = w.last["ben_lead"], w.last["quits"], w.last["lay"]
+    lead, quits = w.last["ben_lead"], w.last["quits"]
     full = lead >= 1
     assert full.any()
-    stay = np.maximum(ctx["emp0"] - lay, 0)
-    np.testing.assert_allclose(quits[full], stay[full], rtol=1e-3)   # emp0 is before this week's births and deaths
-    assert (w.last["hire"][full] == 0).all()
+    np.testing.assert_allclose(quits[full], ctx["emp0"][full], rtol=1e-9)
+    assert (w.last["rejoins"][full] == 0).all()
 
 
-@then("pops the benefit beats by less lose that share of the employed who weren't laid off")
+@then("pops the benefit beats by less lose that share of their roster")
 def some_quit(ctx):
     w = ctx["world"]
-    lead, quits, lay = w.last["ben_lead"], w.last["quits"], w.last["lay"]
+    lead, quits = w.last["ben_lead"], w.last["quits"]
     part = (lead > 0) & (lead < 1)
     assert part.any()
-    stay = np.maximum(ctx["emp0"] - lay, 0)
-    np.testing.assert_allclose(quits[part], lead[part] * stay[part], rtol=1e-3)
+    np.testing.assert_allclose(quits[part], lead[part] * ctx["emp0"][part], rtol=1e-9)
 
 
 @then("pops the benefit doesn't beat don't quit")
 def none_quit(ctx):
     w = ctx["world"]
     zero = w.last["ben_lead"] == 0
+    assert zero.any()
     assert (w.last["quits"][zero] == 0).all()
 
 
-@then("saving and reloading preserves the staffing average and produces identical next-week history")
-def roundtrip(cfg, ctx):
+@when("a fifth of every roster is moved off it and the simulation runs for 1 week")
+def fifth_off(ctx):
     w = ctx["world"]
-    loaded = from_dict(to_dict(w), cfg)
-    np.testing.assert_array_equal(loaded.work_s, w.work_s)
+    WI = w.cfg.WI
+    w.emp[:, WI] *= 0.8
+    NW = w.N[:, WI]
+    ctx["free"] = np.maximum(NW - w.emp[:, WI] - w.fric_share * NW, 0)
     w.step()
-    loaded.step()
-    for name in w.history:
-        np.testing.assert_array_equal(loaded.history[name][-1], w.history[name][-1])
 
 
-@then("a save without the staffing average loads and steps with money conserved")
-def legacy(cfg, ctx):
-    saved = to_dict(ctx["world"])
-    del saved["state"]["work_s"]
-    old = from_dict(saved, cfg)
-    assert old.work_s is None
-    old.step()
-    assert old.work_s is not None
-    assert abs(old.latest("money_check")) < old.money0 * 1e-9
+@then("each pop's rejoins are min(wage lead, 1) of the people off its roster who aren't between jobs")
+def rejoin_rule(ctx):
+    w = ctx["world"]
+    L = w.last
+    assert (ctx["free"] > 0).all()
+    np.testing.assert_allclose(L["free"], ctx["free"], rtol=1e-12)
+    np.testing.assert_allclose(L["rejoins"], np.minimum(L["wage_lead"], 1.0) * ctx["free"], rtol=1e-12)
+    assert ((L["wage_lead"] > 0) & (L["wage_lead"] < 1)).any() or (L["rejoins"] > 0).all()

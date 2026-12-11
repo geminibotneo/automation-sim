@@ -950,7 +950,8 @@ function goodDetail(g, where, regions) {
     tile('Weeks of cover', weeks(g.weeks_of_cover) + (tw ? ` <small>target ${weeks(tw)}</small>` : '')),
     tile('Spoils / week', g.spoilage_per_week ? pct(g.spoilage_per_week) : 'nothing'),
     fl.net != null ? tile('Net change / week', signed(fl.net) + ' bn') : '',
-    rb ? tile('Robots at work / idle', `${people(rb.active_m)} / ${people(rb.idle_m)}`) : '',
+    rb ? tile('Robots in service / idle', `${people(rb.active_m)} / ${people(rb.idle_m)}`) : '',
+    rb && rb.unhoused_m ? tile('Robots without storage', people(rb.unhoused_m)) : '',
   ];
   h += `<div class="tiles">${tiles.join('')}</div>`;
   if (rb && rb.total_m) h += `<div class="meter" style="margin:4px 0 8px" title="share of robot bodies at work"><span style="width:${100 * (rb.active_m || 0) / rb.total_m}%;background:var(--robot)"></span></div>`;

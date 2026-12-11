@@ -85,12 +85,14 @@ def run_funded_vs_unfunded(baseline, ctx, region, lever, value, years):
     ctx["baseline"] = baseline
 
 
-@when(parsers.parse('there are {openings:g} unfilled "{work}" jobs'))
-def unfilled_jobs(cfg, ctx, openings, work):
-    gap = np.zeros((1, cfg.NW))
-    gap[0, cfg.works.index(work)] = openings
-    ctx["gap"] = gap
-    ctx["retraining"] = retraining(ctx["jobless"], gap, cfg.retrain_in)
+@when(parsers.parse('"{dst}" pays {extra:g}% more than its 2026 premium over "{src}"'))
+def research_pays_more(cfg, ctx, dst, extra, src):
+    premium = np.full((1, cfg.NW), 100.0)
+    premium[0, cfg.works.index(dst)] = 300.0
+    income = premium.copy()
+    income[0, cfg.works.index(dst)] *= 1 + extra / 100
+    ctx["gap"] = extra / 100
+    ctx["retraining"] = retraining(ctx["jobless"], income, cfg.retrain_in, premium=premium)
 
 
 @when("the save is loaded")
@@ -242,7 +244,7 @@ def retraining_slow_and_bounded(cfg, ctx, limit, src, dst):
     js, jd = cfg.works.index(src), cfg.works.index(dst)
     moved = ctx["retraining"][0, js, jd]
     assert 0 < moved < limit
-    assert np.isclose(moved, cfg.retrain_in[jd] * ctx["gap"][0, jd])
+    assert np.isclose(moved, cfg.retrain_in[jd] * min(ctx["gap"], 1) * ctx["jobless"][0, js])
 
 
 @then("loading preserves total regional population and carves researchers out at their calibrated share")

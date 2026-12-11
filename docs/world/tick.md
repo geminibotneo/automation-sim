@@ -12,7 +12,7 @@ Last week's R&D advances each region's tracks, and regions behind the leader cat
 Utilization, factory mix, agent numbers, budgets, investment and the government's plan, all from last week's prices. → [Owners' decisions](owners.md), [Government](government.md)
 
 ### 4. Labor
-Machines are deployed where they pay; employed humans fill the rest. → [Labor](labor.md#who-does-the-work)
+Machines in service work where they pay; humans on the rosters share the rest. → [Labor](labor.md#who-does-the-work)
 
 ### 5. Goods and production
 Markets clear (producers first), output is limited by the scarcest input, unsold output is lost. → [Goods and markets](goods.md), [Buildings and production](buildings.md)
@@ -29,7 +29,7 @@ Prices and wages move towards balancing their markets; wages respect the minimum
 Public services the government received this week are shared out per person for next week. → [Government](government.md#public-services-reach-people)
 
 ### 8. Employment and pops adapt
-Layoffs, hiring, retraining; wellbeing is updated. → [Labor](labor.md#hiring-layoffs-and-retraining), [Needs and wellbeing](needs.md)
+Quitting, rejoining, retraining; wellbeing is updated. → [Labor](labor.md#rosters-quitting-and-retraining), [Needs and wellbeing](needs.md)
 
 ### 9. Build, retire, record
 Construction points become capacity; capacity depreciates. Robot bodies become robots; 0.2% of robots retire. Indicators are recorded and events checked. → [Indicators and events](../indicators.md)

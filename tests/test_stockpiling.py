@@ -166,14 +166,16 @@ def check_nonneg(cfg, ctx):
     assert (w.stock_comm[:, ~cfg.storable] == 0).all() and (w.stock_hh[:, :, ~cfg.pantry] == 0).all()
 
 
-@then("idle robot bodies are always the owners' robot_bodies stock and the robot fleet is active plus idle")
+@then("the whole robot fleet is always the owners' robot_bodies stock and the fleet is in service plus idle")
 def check_robot_identity(cfg, ctx):
     w = ctx["world"]
     rb = cfg.rb_good
-    idle = np.maximum(w.robots - w.last["lab"]["robots_dep"], 0)
-    np.testing.assert_allclose(w.stock_comm[:, rb], idle * w.body_cost * K, rtol=1e-12)
-    idle_h = np.array(w.history["robots_idle"][-1][:cfg.R])
-    np.testing.assert_allclose(np.array(w.history["stock_comm.robot_bodies"][-1][:cfg.R]), idle_h * w.body_cost * K, rtol=1e-9)
+    np.testing.assert_allclose(w.stock_comm[:, rb], w.robots * w.body_cost * K, rtol=1e-12)
+    fleet = np.array(w.history["robots"])[:, :cfg.R]
+    on = np.array(w.history["robots_deployed"])[:, :cfg.R]
+    idle = np.array(w.history["robots_idle"])[:, :cfg.R]
+    # idle = the fleet after this week's wear beyond the robots that worked this week
+    np.testing.assert_allclose(idle, np.maximum(fleet - on, 0), rtol=1e-9, atol=1e-12)
 
 
 @then("commercial storage stays at or below about full in every region")
@@ -238,17 +240,22 @@ def check_spoilage(cfg, ctx):
     assert (f["hh_spoiled"][:, :, food] > 0).any()
 
 
-@then("the robot fleet loses only the retire rate of the robots at work")
+@then("the robot fleet loses the retire rate of the robots at work and the unhoused wear of the robots without room")
 def check_robot_wear(cfg, ctx):
     w = ctx["world"]
     L = w.last
     grb = cfg.gi["robot_bodies"]
-    act = np.minimum(L["lab"]["robots_dep"], ctx["robots_before"])
-    assert (ctx["robots_before"] - act > 0).any()                       # some robots were idle
+    before = ctx["robots_before"]
+    act = np.minimum(L["lab"]["robots_dep"], before)
+    assert (before - act > 0).any()                                     # some robots were idle
     new = L["rb_val"] / L["pb"][:, grb] * L["F"][:, grb] / (w.body_cost * K)
     stored = L["stock_flows"]["stored"][:, grb] / (w.body_cost * K)
     idle_wear = cfg.stock["idle_robot_wear"]
-    expected = ctx["robots_before"] - act * cfg.tech["robots"]["retire_rate"] - (ctx["robots_before"] - act) * idle_wear + new + stored
+    unh = np.clip(before - w._storage()["comm"] / (w.body_cost * K), 0, before)
+    np.testing.assert_allclose(w.rob_unhoused, unh)
+    housed = 1 - unh / before
+    expected = (before - housed * (act * cfg.tech["robots"]["retire_rate"] + (before - act) * idle_wear)
+                - unh * cfg.tech["robots"]["unhoused_wear"] + new + stored)
     np.testing.assert_allclose(w.robots, expected, rtol=1e-12)
 
 
@@ -260,7 +267,7 @@ def check_warehouse_roi(cfg, ctx):
     assert w.roi[ctx["empty"], wb] < w.roi0[ctx["empty"], wb]
 
 
-@then("only idle robot bodies are held and there are no warehouses")
+@then("only robot bodies are held and there are no warehouses")
 def check_off(cfg, ctx):
     w = ctx["world"]
     assert not cfg.stock_on or not w.cfg.stock_on
@@ -285,7 +292,7 @@ def check_roundtrip(cfg, ctx):
         np.testing.assert_array_equal(loaded.history[name][-1], w.history[name][-1], err_msg=name)
 
 
-@then("it has no warehouses, empty pantries and only idle robot bodies in stock, and money is conserved")
+@then("it has no warehouses, empty pantries and only robot bodies in stock, and money is conserved")
 def check_legacy(cfg, ctx):
     got = ctx["legacy_loaded"]
     assert (got["buildings"][:, cfg.warehouse_b] == 0).all()
@@ -296,7 +303,7 @@ def check_legacy(cfg, ctx):
     assert abs(legacy.latest("money_check")) < legacy.money0 * 1e-9
 
 
-@then("region detail shows storage and the stock of every storable good with robot bodies split into active and idle")
+@then("region detail shows storage and the stock of every storable good with robot bodies split into in service and idle")
 def check_region_view(cfg, ctx):
     w = ctx["world"]
     d = views.region_detail(w, "north_america")

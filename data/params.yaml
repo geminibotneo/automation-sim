@@ -12,7 +12,6 @@ wages:
   eta: 0.02
   clip: 0.3
   price_link: 0.7            # share of each week's CPI change passed into wages (0 = none, 1 = full)
-  unemployed_pressure: 1.0   # weight of jobless workers (above the 2026 rate) in labor supply for wage setting
 
 production:
   util_lambda: 0.10        # how fast utilization moves to its target
@@ -84,11 +83,14 @@ people:
   famine_birth_cut: 0.5       # people with less than half of their basic needs have this much fewer children
   health_care_effect: 0.3     # death rates x (health care per person / 2026) ^ -this
 
+# One rule for every weekly move, human or machine (spec gig-labor-market): the share of a pool that
+# moves is min(sensitivity x relative gain, 1). Quitting (benefit over wage), rejoining (wage over
+# benefit), retraining (income gap x retrain_in), robots and agents entering and leaving service
+# (earnings over running cost) and agents moving to better placements.
+switching:
+  sensitivity: 1.0
+
 labor:
-  layoff_rate: 1.0         # share of employed beyond the jobs kept who are laid off per week (at will; spec underemployment)
-  rehire_rate: 0.2         # share of matching open jobs filled from the jobless per week, before the benefit's lead slows it
-  staffing_smoothing: 0.25 # firms keep jobs for the work humans did, averaged with this weight a week (~4 weeks)
-  quit_sensitivity: 1.0    # share of the employed who quit a week per unit of the benefit's lead over the net full-week wage
   retrain_subsidy_boost: 3.0
 
 # Stocks of storable goods (spec stockpiling). Weeks are weeks of use: commercial stocks per

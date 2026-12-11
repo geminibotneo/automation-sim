@@ -386,10 +386,13 @@ def goods_stock(w: World, ix) -> list:
             rec["robots"] = {"unit": "millions of robots", "total_m": r(S(w.robots)),
                              "active_m": r(working) if working is not None else None,
                              "idle_m": r(max(idle, 0.0)) if idle is not None else None,
+                             "unhoused_m": r(S(w.rob_unhoused)),
                              "active_wear_per_week": r(c.tech["robots"]["retire_rate"]),
                              "idle_wear_per_week": r(float(c.stock.get("idle_robot_wear", 0.0))) if c.stock_on else r(c.tech["robots"]["retire_rate"]),
-                             "note": "Robots at work are the robotic worker pops and pay running costs; idle bodies are switched off "
-                                     "in commercial storage and cost nothing to run."}
+                             "unhoused_wear_per_week": r(c.tech["robots"]["unhoused_wear"]),
+                             "note": "Every robot body lives in commercial storage, in service or idle. Robots in service are the "
+                                     "robotic worker pops and pay running costs; idle bodies are switched off and cost nothing to "
+                                     "run. Robots without room wear out faster (spec gig-labor-market)."}
         out.append(rec)
     return out
 

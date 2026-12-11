@@ -3,7 +3,7 @@ Feature: Researchers and research work
   (spec research). These scenarios verify 2026 calibration and R&D spending,
   agents automating research before general office work, research output
   growth and downstream technology progress, post-automation stability,
-  slow retraining into open research jobs, and loading legacy saves from
+  slow retraining into better-paid research, and loading legacy saves from
   before researchers were added.
 
   Scenario: Researchers start with calibrated 2026 shares and do mental research work
@@ -39,14 +39,14 @@ Feature: Researchers and research work
     Then researcher wages stay finite and positive and employment stays within 0 to 100% through 2050 in every region
     And the worldwide researcher workforce shrinks by 2050 after research automates
 
-  Scenario: Jobless workers do not retrain into research without open jobs
+  Scenario: Knowledge workers do not retrain into research that pays no more than its usual premium
     Given 100 jobless "knowledge_work" workers
-    When there are 0 unfilled "research_work" jobs
+    When "research_work" pays 0% more than its 2026 premium over "knowledge_work"
     Then 0 workers retrain from "knowledge_work" into "research_work"
 
-  Scenario: Jobless knowledge workers retrain slowly into open research jobs
+  Scenario: Jobless knowledge workers retrain slowly into better-paid research
     Given 100 jobless "knowledge_work" workers
-    When there are 10 unfilled "research_work" jobs
+    When "research_work" pays 100% more than its 2026 premium over "knowledge_work"
     Then research has the slowest retraining entry rate of all worker pops
     And fewer than 10 workers retrain from "knowledge_work" into "research_work" in a week at the research retraining rate
 

@@ -27,19 +27,19 @@ Tick phase: the investment plan in the owners' budget step (`World._invest_plan`
    ```
    `normal_use[b]` is each building type's need ÷ capacity in the first week of 2026. "Full" means *as full as in 2026*, in the same way margins and returns are measured against normal ([decision 4](../design/decisions.md)). A factory adds up the needs of its lines.
 
-4. **Target robots.** The robots that could be deployed profitably on automatable physical work at planned output (the labor step's deployable robots, which include the deployment ramp).
+4. **Target robots.** The robots that could be deployed profitably on automatable physical work at planned output (the labor step's deployable robots: work where a robot earns more than its running cost).
 
-   **Target warehouses** ([spec stockpiling](stockpiling.md)). Warehouses make nothing, so their target is the storage owners' stocks need: enough warehouses for commercial storage to be `warehouse_target_fill` (75%) full, after the on-site storage of other buildings. Their return for ranking and the hurdle is the fill-rate return of that spec.
+   **Target warehouses** ([spec stockpiling](stockpiling.md)). Warehouses make nothing, so their target is the storage owners' stocks need, the whole robot fleet included ([spec gig-labor-market](gig-labor-market.md)): enough warehouses for commercial storage to be `warehouse_target_fill` (75%) full, after the on-site storage of other buildings. Their return for ranking and the hurdle is the fill-rate return of that spec.
 
 5. **Gaps and wanted spending.**
    ```
    gap[o]   = max(target[o] − stock[o], 0)        buildings: operational + under construction; robots: robot count
    want[b]  = gap_close_per_week · gap[b] · construction points per building · price
-   want[R]  = (retire_rate · robots + gap_close_per_week · gap[R]) · body cost · price
+   want[R]  = min(retire_rate · robots + gap_close_per_week · gap[R], free storage room in bodies + retire_rate · robots) · body cost · price
    ```
    The CP bought for a building type repair its derelicts first, as before (spec buildings).
 
-6. **Hurdle.** Wanted spending is scaled by `clip((roi_s − roi0) / hurdle_band + 1, 0, 1)`: full at or above the option's normal return, fading to zero `hurdle_band` below it, so there is no knife-edge. `roi_s` is the smoothed return already computed, and `roi0` the return at calibration (robots: the capital-weighted average building return). Robots' return is what a robot earns at its best work after the automation tax, minus running cost, per body bought.
+6. **Hurdle.** Wanted spending is scaled by `clip((roi_s − roi0) / hurdle_band + 1, 0, 1)`: full at or above the option's normal return, fading to zero `hurdle_band` below it, so there is no knife-edge. `roi_s` is the smoothed return already computed, and `roi0` the return at calibration (robots: the capital-weighted average building return). Robots' return is what a robot earns at its best work after the automation tax, minus running cost and **rent** for its storage space, per body bought. Rent = body units × warehouse cost per unit of space × (warehouse depreciation + the warehouses' normal return a week), so robots are bought where they pay for their housing too ([spec gig-labor-market](gig-labor-market.md)).
 
 7. **Funding: best return first.** Options are sorted by smoothed return, highest first. Each is funded up to its wanted spending until `M` runs out; the last one is funded in part. This is the **best-first plan**.
 

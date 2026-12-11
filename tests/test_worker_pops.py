@@ -73,17 +73,18 @@ def world_with_extra_pop(extra_pop_world, ctx):
     ctx["world"] = extra_pop_world
 
 
-@given("two worker pops with jobless pools and open job gaps across two regions")
+@given("two worker pops with people looking for work and roster incomes across two regions")
 def two_pop_retraining_inputs(ctx):
-    ctx["jobless"] = np.array([[5.0, 2.0], [0.0, 3.0]])
-    ctx["gap"] = np.array([[1.0, 4.0], [2.0, 0.0]])
+    ctx["looking"] = np.array([[5.0, 2.0], [4.0, 3.0]])
+    ctx["income"] = np.array([[100.0, 150.0], [300.0, 100.0]])     # region 0: pop 1 pays 50% more; region 1: pop 0 pays 200% more
     ctx["rate"] = np.array([0.003, 0.02])
 
 
-@given("three worker pops where only the second pop has open jobs")
+@given("three worker pops whose roster incomes and 2026 premiums differ")
 def three_pop_retraining_inputs(ctx):
-    ctx["jobless"] = np.array([[10.0, 4.0, 6.0]])
-    ctx["gap"] = np.array([[0.0, 3.0, 0.0]])
+    ctx["looking"] = np.array([[10.0, 4.0, 6.0]])
+    ctx["income"] = np.array([[200.0, 120.0, 500.0]])   # office, manual, research now
+    ctx["premium"] = np.array([[200.0, 100.0, 400.0]])  # their 2026 full-week wages
     ctx["rate"] = np.array([0.003, 0.02, 0.0005])
 
 
@@ -118,14 +119,14 @@ def extra_pop_world_ran(ctx, weeks):
 
 @when("weekly retraining is computed")
 def compute_retraining(ctx):
-    ctx["rt"] = retraining(ctx["jobless"], ctx["gap"], ctx["rate"])
+    ctx["rt"] = retraining(ctx["looking"], ctx["income"], ctx["rate"])
 
 
-@when(parsers.parse("weekly retraining is computed with a boost of {boost:g}"))
+@when(parsers.parse("weekly retraining is computed with the 2026 premiums and a boost of {boost:g}"))
 def compute_retraining_boosted(ctx, boost):
     ctx["boost"] = boost
-    ctx["rt_unboosted"] = retraining(ctx["jobless"], ctx["gap"], ctx["rate"])
-    ctx["rt"] = retraining(ctx["jobless"], ctx["gap"], ctx["rate"], boost=np.array([boost]))
+    ctx["rt_unboosted"] = retraining(ctx["looking"], ctx["income"], ctx["rate"], premium=ctx["premium"])
+    ctx["rt"] = retraining(ctx["looking"], ctx["income"], ctx["rate"], boost=np.array([boost]), premium=ctx["premium"])
 
 
 @when("agent capability is evaluated across tech levels")
@@ -200,12 +201,11 @@ def employment_and_pop_bounds(ctx):
     assert (w.emp <= w.N + 1e-9).all() and (w.N >= 0).all()
 
 
-@then("flows between the two pops equal each target's rate times the minimum of its gap and the other pop's jobless count")
+@then("people move only to the pop that pays more, at the gap times the destination's rate, capped at the whole gap")
 def two_pop_retraining_rule(ctx):
-    rt, gap, jobless, rate = ctx["rt"], ctx["gap"], ctx["jobless"], ctx["rate"]
-    for r in range(2):
-        assert np.isclose(rt[r, 1, 0], rate[0] * min(gap[r, 0], jobless[r, 1]))
-        assert np.isclose(rt[r, 0, 1], rate[1] * min(gap[r, 1], jobless[r, 0]))
+    rt, looking, inc, rate = ctx["rt"], ctx["looking"], ctx["income"], ctx["rate"]
+    assert np.isclose(rt[0, 0, 1], looking[0, 0] * 0.5 * rate[1]) and rt[0, 1, 0] == 0
+    assert np.isclose(rt[1, 1, 0], looking[1, 1] * 1.0 * rate[0]) and rt[1, 0, 1] == 0    # a 200% gap counts as 100%
 
 
 @then("no workers retrain into their own pop")
@@ -213,22 +213,34 @@ def no_self_retraining(ctx):
     assert (np.diagonal(ctx["rt"], axis1=1, axis2=2) == 0).all()
 
 
-@then("nobody retrains into pops without open jobs")
-def no_retraining_without_open_jobs(ctx):
-    assert ctx["rt"][0, :, [0, 2]].sum() == 0
+@then("nobody moves up to a pop that pays no more than its usual premium")
+def no_move_up_within_premium(ctx):
+    # office pays 200 / 120 = 1.67x manual, below its 2x premium
+    assert ctx["rt"][0, 1, 0] == 0
 
 
-@then(parsers.parse("total inflow into the second pop reflects the {boost:g} boost and stays within its boosted rate times its job gap"))
-def inflow_within_boosted_rate(ctx, boost):
-    rt, rt0, rate, gap = ctx["rt"], ctx["rt_unboosted"], ctx["rate"], ctx["gap"]
-    assert rt[0, :, 1].sum() > rt0[0, :, 1].sum()
-    assert np.isclose(rt[0, :, 1].sum(), boost * rate[1] * gap[0, 1])
+@then("people move up at the gap beyond the premium")
+def move_up_beyond_premium(ctx):
+    rt, looking, rate, boost = ctx["rt"], ctx["looking"], ctx["rate"], ctx["boost"]
+    # research pays 500 / 200 = 2.5x office against a 2x premium: a 25% gap
+    assert np.isclose(rt[0, 0, 2], looking[0, 0] * 0.25 * rate[2] * boost)
+    # and 500 / 120 = 4.17x manual against a 4x premium
+    assert np.isclose(rt[0, 1, 2], looking[0, 1] * (500 / 120 / 4 - 1) * rate[2] * boost)
 
 
-@then("inflows from the other pops are proportional to their jobless counts")
-def inflows_proportional(ctx):
-    rt, jobless = ctx["rt"], ctx["jobless"]
-    assert np.isclose(rt[0, 0, 1] / rt[0, 2, 1], jobless[0, 0] / jobless[0, 2])
+@then("people move down to a pop that pays more at the raw income gap")
+def move_down_raw(ctx):
+    rt, looking, inc, rate, boost = ctx["rt"], ctx["looking"], ctx["income"], ctx["rate"], ctx["boost"]
+    assert rt[0, 0, 1] == 0                                  # manual pays less than office now
+    assert rt[0, 2, 0] == 0                                  # office pays less than research now
+    ctx["income"] = np.array([[200.0, 250.0, 500.0]])        # manual now pays more than office
+    rt2 = retraining(ctx["looking"], ctx["income"], rate, boost=np.array([boost]), premium=ctx["premium"])
+    assert np.isclose(rt2[0, 0, 1], looking[0, 0] * 0.25 * rate[1] * boost)
+
+
+@then("the boost doubles every flow")
+def boost_doubles(ctx):
+    np.testing.assert_allclose(ctx["rt"], ctx["boost"] * ctx["rt_unboosted"])
 
 
 @then(parsers.parse("capability with difficulty {easy:g} exceeds capability with difficulty {base:g} across tech levels"))
