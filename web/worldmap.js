@@ -1,5 +1,5 @@
 // World map drawn with WebGL2: a relief texture on a latitude/longitude mesh that is a flat map
-// (Natural Earth projection) when zoomed in and curls into a globe when zoomed out past the whole world.
+// (Mercator projection) when zoomed in and curls into a globe when zoomed out past the whole world.
 //
 // Textures (web/map/, built by tools/worldmap/): relief.webp (equirectangular relief, ocean and borders)
 // and regions.png (region id x 32 per pixel, ids in REGION_ORDER). Tints, hover, the selected outline and
@@ -12,7 +12,7 @@ const LABEL_AT = {          // [longitude, latitude] of each region's label
   north_america: [-100, 50], latin_america: [-60, -10], europe: [32, 57], middle_east: [22, 28],
   africa: [22, 2], south_asia: [78, 22], east_asia: [110, 36],
 };
-const LAT_TOP = 84, LAT_BOTTOM = -58;      // the flat map's crop
+const LAT_TOP = 82, LAT_BOTTOM = -58;      // the flat map's crop
 const Z_MIN = 0.4, Z_MAX = 4;              // zoom: 1 = the whole flat map fits
 const Z_GLOBE = 0.72;                      // at and below this the map is a globe; between it and 1 it morphs
 const GLOBE_FILL = 0.9;                    // globe diameter at Z_GLOBE, as a share of the pane's smaller side
@@ -21,17 +21,18 @@ const rad = d => d * Math.PI / 180;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const smooth = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const wrapPi = a => a - 2 * Math.PI * Math.floor((a + Math.PI) / (2 * Math.PI));
-// Natural Earth projection (Šavrič et al.); the GLSL copy below must match.
-const fx = p => { const p2 = p * p, p4 = p2 * p2; return 0.870700 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4)); };
-const fy = p => { const p2 = p * p, p4 = p2 * p2; return p * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4))); };
-const dfy = p => { const p2 = p * p, p4 = p2 * p2; return 1.007226 + p2 * (3 * 0.015085 + p4 * (7 * -0.044475 + 9 * 0.028874 * p2 - 11 * 0.005916 * p4)); };
-function invY(y) { let p = y; for (let i = 0; i < 12; i++) p -= (fy(p) - y) / dfy(p); return clamp(p, -Math.PI / 2, Math.PI / 2); }
+// Mercator projection, written as x = lon * fx(lat), y = fy(lat) so another projection can be swapped in;
+// latitudes are capped at MERC_MAX, where Mercator runs off to infinity. The GLSL copy below must match.
+const MERC_MAX = rad(85);
+const fx = () => 1;
+const fy = p => Math.log(Math.tan(Math.PI / 4 + clamp(p, -MERC_MAX, MERC_MAX) / 2));
+const invY = y => 2 * Math.atan(Math.exp(y)) - Math.PI / 2;
 const WF = 2 * Math.PI * fx(0), Y_TOP = fy(rad(LAT_TOP)), Y_BOT = fy(rad(LAT_BOTTOM)), HF = Y_TOP - Y_BOT;
 const LAT_MID = invY((Y_TOP + Y_BOT) / 2);
 
 const GLSL_PROJ = `
-float fx(float p) { float p2 = p * p, p4 = p2 * p2; return 0.870700 - 0.131979 * p2 + p4 * (-0.013791 + p4 * (0.003971 * p2 - 0.001529 * p4)); }
-float fy(float p) { float p2 = p * p, p4 = p2 * p2; return p * (1.007226 + p2 * (0.015085 + p4 * (-0.044475 + 0.028874 * p2 - 0.005916 * p4))); }`;
+float fx(float p) { return 1.0; }
+float fy(float p) { return log(tan(0.78539816 + clamp(p, -1.48352986, 1.48352986) * 0.5)); }`;
 
 const VS_MAP = `#version 300 es
 in vec2 a_ll;                       // longitude relative to the view centre, latitude (radians)
@@ -277,7 +278,7 @@ class WorldMap {
     const f = this.frame(), v = this.view;
     if (f.t < 0.5) {
       v.lon0 = wrapPi(v.lon0 - dx / (f.k * fx(f.lat)));
-      v.lat = invY(clamp(f.yc + dy / f.k, fy(-Math.PI / 2), fy(Math.PI / 2)));
+      v.lat = invY(clamp(f.yc + dy / f.k, fy(-MERC_MAX), fy(MERC_MAX)));
     } else {
       v.lon0 = wrapPi(v.lon0 - dx / (f.k * f.R));
       v.lat = clamp(f.lat + dy / (f.k * f.R), rad(-85), rad(85));
@@ -292,7 +293,7 @@ class WorldMap {
     if (f.t < 0.5 && mx != null) {
       const shrink = 1 - v.z / z2, wx = (mx - f.cw / 2) / f.k, wy = -(my - f.ch / 2) / f.k;
       v.lon0 = wrapPi(v.lon0 + wx * shrink / fx(f.lat));
-      v.lat = invY(clamp(f.yc + wy * shrink, fy(-Math.PI / 2), fy(Math.PI / 2)));
+      v.lat = invY(clamp(f.yc + wy * shrink, fy(-MERC_MAX), fy(MERC_MAX)));
     }
     v.z = z2;
     this.clampFlat();
