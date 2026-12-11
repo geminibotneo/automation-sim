@@ -82,7 +82,7 @@ people:
   famine_birth_cut: 0.5       # people with less than half of their basic needs have this much fewer children
   health_care_effect: 0.3     # death rates x (health care per person / 2026) ^ -this
 
-# One rule for every weekly move, human or machine (spec gig-labor-market): the share of a pool that
+# One rule for every weekly move, human or machine (spec worker-pops): the share of a pool that
 # moves is min(sensitivity x relative gain, max_share). Quitting (benefit over wage), rejoining (wage over
 # benefit), retraining (income gap x retrain_in), robots and agents entering and leaving service
 # (earnings over running cost) and agents moving to better placements.

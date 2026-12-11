@@ -785,7 +785,7 @@ def then_transfers_keep_real_value(ctx, lo, hi, tol):
     cpi_ratio = shocked.latest("cpi") / base.latest("cpi")
     assert 1.0 + lo / 100.0 < cpi_ratio < 1.0 + hi / 100.0
     # the benefit for jobless workers (both worlds start with the same jobless); the benefit for idle
-    # time also depends on how much work there was, which the wage shock changes (spec underemployment)
+    # time also depends on how much work there was, which the wage shock changes (spec worker-pops)
     jobless_ben = lambda w: (w.last["ben_p"][:, w.cfg.WI] - w.last["ben_idle_p"]).sum()
     ben_ratio = jobless_ben(shocked) / jobless_ben(base)
     ubi_ratio = shocked.last["ubi"].sum() / base.last["ubi"].sum()

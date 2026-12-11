@@ -28,7 +28,7 @@ Owners add agents (up to 2% more a week) while their agents earn more **after th
 - **Maintenance** of operational buildings comes next ([spec buildings](../specs/buildings.md)).
 - The rest is spent on **gaps to target stocks** ([spec owner-investment](../specs/owner-investment.md)):
     - **Target per building type:** the capacity its demand needs, as full as in 2026, plus six months of the demand's growth. Demand is the larger of two signals: unmet demand (demand ÷ supply of what it makes) and demand held back by high prices (the utilization owners would choose at today's margin, without the 100% ceiling, at most twice today's capacity).
-    - **Target for robots:** the robots that could be deployed profitably on automatable physical work at planned output. A robot's return counts the rent of its storage space, and owners buy only robots that fit in the free storage ([spec gig-labor-market](../specs/gig-labor-market.md)).
+    - **Target for robots:** the robots that could be deployed profitably on automatable physical work at planned output. A robot's return counts the rent of its storage space, and owners buy only robots that fit in the free storage ([spec stockpiling](../specs/stockpiling.md)).
     - **Target for warehouses:** enough for commercial storage, the robot fleet included, to be 75% full ([Buildings](buildings.md#storage-and-warehouses)). Warehouses are funded first, right after maintenance, outside the ranking.
     - Owners want to close **4% of each gap a week** (and replace retiring robots).
     - **Best return first:** options are ranked by smoothed return and funded in that order until the money runs out. An option is funded fully at or above its normal (2026) return, and not at all 3 points below it.

@@ -40,7 +40,7 @@ metrics:
     world: sum
   robots_unhoused:
     group: Machines
-    description: Robots without commercial storage (every robot body takes storage, in service or idle); they wear out at robots.unhoused_wear a week (spec gig-labor-market).
+    description: Robots without commercial storage (every robot body takes storage, in service or idle); they wear out at robots.unhoused_wear a week (spec stockpiling).
     unit: millions
     world: sum
   machines.*:
@@ -92,37 +92,37 @@ metrics:
     world: sum
   unemployed:
     group: People and jobs
-    description: People in worker pops without work (including dependents) — everyone off a roster plus the idle roster time counted in full-time people (spec gig-labor-market).
+    description: People in worker pops without work (including dependents) — everyone off a roster plus the idle roster time counted in full-time people (spec worker-pops).
     unit: millions of people
     world: sum
   unemployment_rate:
     group: People and jobs
-    description: Share of worker-pop people without work — off a roster, or idle roster time counted in full-time people (spec gig-labor-market).
+    description: Share of worker-pop people without work — off a roster, or idle roster time counted in full-time people (spec worker-pops).
     unit: share
     world: total without work / total
   employment_rate.*:
     group: People and jobs
-    description: Share of the pop's people on a roster (taking hours when there is work; spec gig-labor-market).
+    description: Share of the pop's people on a roster (taking hours when there is work; spec worker-pops).
     unit: share
     world: total employed / total
   underemployment.*:
     group: People and jobs
-    description: Share of the roster's working time that was idle this week. The unemployment benefit pays for it (spec underemployment).
+    description: Share of the roster's working time that was idle this week. The unemployment benefit pays for it (spec worker-pops).
     unit: share
     world: total idle time / total working time on the rosters
   quits.*:
     group: People and jobs
-    description: People whose household quit its roster this week (including dependents), because the unemployment benefit pays more than a full week's wage after tax (spec gig-labor-market).
+    description: People whose household quit its roster this week (including dependents), because the unemployment benefit pays more than a full week's wage after tax (spec worker-pops).
     unit: millions of people / week
     world: sum
   rejoins.*:
     group: People and jobs
-    description: People whose household rejoined the pop's roster this week (including dependents), because a full week's wage after tax beats the benefit (spec gig-labor-market).
+    description: People whose household rejoined the pop's roster this week (including dependents), because a full week's wage after tax beats the benefit (spec worker-pops).
     unit: millions of people / week
     world: sum
   retrains.*:
     group: People and jobs
-    description: People who retrained into the pop this week (including dependents), from pops where they earned less (spec gig-labor-market).
+    description: People who retrained into the pop this week (including dependents), from pops where they earned less (spec worker-pops).
     unit: millions of people / week
     world: sum
 

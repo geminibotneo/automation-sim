@@ -29,7 +29,7 @@ Per-region commercial and household stockpiles—backed by built-in storage on e
      - It is built from `construction_points`.
      - It follows the same maintenance, wear, derelict, repair and decay rules as every other building ([buildings.md](buildings.md)).
    - Owners fund the warehouses commercial storage needs **first, right after maintenance**, outside the ranking by return and without a hurdle ([owner-investment](owner-investment.md)). The target is enough warehouses for commercial storage to sit at `warehouse_target_fill`; owners close `gap_close_per_week` of the gap a week, like any other gap.
-   - Their normal return `roi0[r, warehouse]` (the region's capital-weighted average return on its production buildings in the first week) only prices the space a robot takes (rent, [gig-labor-market](gig-labor-market.md)) and keeps their share of investment in the settle-in.
+   - Their normal return `roi0[r, warehouse]` (the region's capital-weighted average return on its production buildings in the first week) only prices the space a robot takes (rent, [owner-investment](owner-investment.md)) and keeps their share of investment in the settle-in.
    - **As built (2026-12-12):** warehouses first ranked against other options on a fill-rate return, `roi0 + warehouse_roi_slope × (fill − warehouse_target_fill)`. That return could never be much above normal, so in a capital-starved economy warehouses lost the ranking: from 2036 commercial storage in the rich regions was full 40–100% of weeks, warehouses got 0–12% of what they wanted, goods buffers were scaled down and robot purchases blocked. Storage is rarely what limits growth in a real economy, so it is no longer an investment decision. With warehouses first, storage is full in at most 2% of weeks.
 
 4. **Commercial stocks (target buffers, local-first release).**
@@ -66,7 +66,7 @@ Per-region commercial and household stockpiles—backed by built-in storage on e
 6. **Robot bodies in the stock system.**
    - The fleet `robots[r]` (millions) is every robot body a region owns.
      - Robots at work are the *Robotic worker* pops.
-     - The whole fleet is owners' stock: `stock_comm[r, robot_bodies] = robots × body cost` in units. **Robots live in storage** like people need housing ([spec gig-labor-market](gig-labor-market.md)): every robot uses `robots.storage_per_robot` of commercial storage, in service or idle (not its body units).
+     - The whole fleet is owners' stock: `stock_comm[r, robot_bodies] = robots × body cost` in units. **Robots live in storage** like people need housing: every robot uses `robots.storage_per_robot` of commercial storage, in service or idle (not its body units).
    - New bodies bought join the fleet and enter service gradually while profitable ([worker-pops](worker-pops.md) step 3). Owners buy only what fits in the free room (plus the place of the robots wearing out), and that room is reserved before goods restocking: robots keep their place and goods deposits wait.
    - Unsold `robot_bodies` output a region made joins its owners' idle fleet while there is free room, instead of being lost.
    - **Wear:**
@@ -134,4 +134,6 @@ Per-region commercial and household stockpiles—backed by built-in storage on e
 - **Baseline stability:** the default 2026–2050 run remains free of inventory-cycle blowups and passes all run-report checks.
 
 ## Open questions
-- Future follow-up: government strategic reserves (policy lever for state food/energy stockpiles) once the government sector expands.
+- **Government strategic reserves:** policy lever for state food/energy stockpiles once the government sector expands.
+- **Storage priority:** when robots and goods compete for room, robots keep their place and goods deposits wait; review if goods storage gets tight.
+- **Storage rent (set aside 2026-12-11):** a regional price for commercial storage was drafted when robots took their body cost in space, then set aside once `robots.storage_per_robot` removed the bottleneck. Trial runs showed a goods-style moving rent oscillates against slow warehouse construction, whereas a direct fill curve `(space wanted / target)^4` kept big regions 60–100% full. Revisit if goods storage gets tight or when savers own separate assets.

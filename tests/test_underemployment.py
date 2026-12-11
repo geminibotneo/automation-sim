@@ -1,4 +1,4 @@
-"""Step definitions for tests/features/underemployment.feature (pytest-bdd, spec underemployment)."""
+"""Step definitions for tests/features/underemployment.feature (pytest-bdd, spec worker-pops)."""
 import copy
 
 import numpy as np

@@ -41,7 +41,6 @@ Each region's government taxes, delivers public services, pays transfers, funds 
 - **Automation tax bites:** `automation_tax` reduces robot deployment; raising `automation_tax.agents` in one region steers agents to other regions while the work region collects the tax.
 - **Real indexation:** doubling prices doubles the minimum wage; raising prices 50% while average wages fall 50% leaves real benefit purchasing power unchanged (`tests/test_sim.py`).
 - **Accounting and limits:** budgets reconcile per region every week; debt and reserve-loan flows reconcile against both parties; treasury cash stays nonnegative and borrowing stays within liquidity and debt-ceiling limits even under falling GDP, arrears, or extreme basic income; `money_check` stays near zero (`tests/test_fiscal.py`).
-- **Price stability:** in the default run, 2050 CPI stays within `[0.5, 3.0]` (2026 = 1).
 
 ## Open questions
 - Should treasury surpluses keep going to owners as reserve loans by default, given who receives the cash and who bears loan losses?

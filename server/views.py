@@ -392,7 +392,7 @@ def goods_stock(w: World, ix) -> list:
                              "unhoused_wear_per_week": r(c.tech["robots"]["unhoused_wear"]),
                              "note": "Every robot body lives in commercial storage, in service or idle. Robots in service are the "
                                      "robotic worker pops and pay running costs; idle bodies are switched off and cost nothing to "
-                                     "run. Robots without room wear out faster (spec gig-labor-market)."}
+                                     "run. Robots without room wear out faster (spec stockpiling)."}
         out.append(rec)
     return out
 

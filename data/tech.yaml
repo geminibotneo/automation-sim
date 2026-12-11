@@ -44,7 +44,7 @@ robots:
   body_cost_exp: -0.6
   retire_rate: 0.002
   storage_per_robot: 1000  # commercial storage one robot takes, units (a humanoid ~0.5 m3; a unit ~ a 2026 credit of bulk goods)
-  unhoused_wear: 0.02     # share of robots without commercial storage retired a week (spec gig-labor-market)
+  unhoused_wear: 0.02     # share of robots without commercial storage retired a week (spec stockpiling)
   phi_max: 1.0
   phi_half: 3.88
   phi_k: 2.70
