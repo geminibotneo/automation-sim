@@ -58,6 +58,11 @@ class Config:
         self.gi = {g: i for i, g in enumerate(self.goods)}
         self.is_global = np.array([g["scope"] == "global" for g in goods])
         self.good_kind = [g["kind"] for g in goods]
+        # spec stockpiling: physical goods that can be held in stock, and their weekly spoilage
+        self.storable = np.array([bool(g.get("storable", False)) for g in goods])
+        self.spoilage = np.array([float(g.get("spoilage", 0.0)) if g.get("storable") else 0.0 for g in goods])
+        # storable consumer goods: the ones households keep in their pantries
+        self.pantry = self.storable & np.array([k == "consumer" for k in self.good_kind])
         self.prod_share = np.zeros((self.G, self.R))
         for i, g in enumerate(goods):
             if g["scope"] == "global":
@@ -73,6 +78,11 @@ class Config:
         self.unit_capacity = np.array([b[x]["unit_capacity"] for x in self.buildings], float)
         self.unit_build_cost = self.unit_capacity * self.build_cost
         self.depreciation = np.array([b[x]["depreciation"] for x in self.buildings], float)
+        # spec stockpiling: storage each operational building provides; houses hold households' pantries
+        self.storage_per_building = np.array([float(b[x].get("storage_per_building", 0.0)) for x in self.buildings])
+        self.house_b = self.buildings.index("house") if "house" in self.buildings else None
+        self.warehouse_b = self.buildings.index("warehouse") if "warehouse" in self.buildings else None
+        self.is_house = np.array([x == "house" for x in self.buildings])
         self.lines: list[tuple[str, str]] = []
         rows = []
         tmax_rows = []
@@ -92,6 +102,7 @@ class Config:
         self.line_building = np.array([self.buildings.index(bn) for bn, _ in self.lines])
         self.line_output = np.array([self.gi[g] for _, g in self.lines])
         self.multi_output = np.array([len(b[bn]["outputs"]) > 1 for bn, _ in self.lines])
+        self.has_lines = np.array([len(b[x]["outputs"]) > 0 for x in self.buildings])   # warehouses make nothing
         # Which lines produce each good
         self.producers = {g: [l for l in range(self.L) if self.line_output[l] == g] for g in range(self.G)}
 
@@ -138,6 +149,34 @@ class Config:
         self.rd_support = self.works.index(inv["rd_support_work"])   # the support work it buys (spec researchers)
         self.rd_gdp_share = np.array(inv["rd_gdp_share"], float)   # 2026 R&D spending / GDP, per region
         self._check_pop_keys(n)
+        self._load_stockpiling()
+
+    def _load_stockpiling(self):
+        """Stock parameters (spec stockpiling): per-good weeks become arrays over goods (0 elsewhere)."""
+        sp = dict(self.params.get("stockpiling") or {})
+        self.stock_on = bool(sp.get("enabled", False))
+        self.stock = sp
+
+        def weeks(key, mask):
+            v = sp.get(key, 0.0)
+            out = np.zeros(self.G)
+            if isinstance(v, dict):
+                for g, x in v.items():
+                    assert mask[self.gi[g]], f"stockpiling.{key}: {g} can't be held there"
+                    out[self.gi[g]] = float(x)
+            else:
+                out[mask] = float(v)
+            return out
+        self.comm_goods = self.storable.copy()            # owners hold every storable good
+        self.rb_good = self.gi.get("robot_bodies")
+        trade = self.storable.copy()                      # goods owners restock and sell from stock
+        if self.rb_good is not None:
+            trade[self.rb_good] = False                   # idle robot bodies are the robot fleet's reserve
+        self.stock_trade = trade
+        self.target_weeks_comm = weeks("target_weeks_comm", trade)
+        self.init_weeks_comm = weeks("init_weeks_comm", trade)
+        self.target_weeks_hh = weeks("target_weeks_hh", self.pantry)
+        self.init_weeks_hh = weeks("init_weeks_hh", self.pantry)
 
     def _load_workers(self, raw):
         """Worker pops, each selling one kind of work (spec worker-pops)."""

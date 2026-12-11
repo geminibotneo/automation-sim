@@ -58,7 +58,7 @@ Today each region's buildings are a single continuous capacity float that grows 
   - **New `Buildings` tab** placed right after `Pops` (`Overview` · `Pops` · `Buildings` · `Industry` · `Charts` · `Markets` · `Budget` · `Policy` · `Events`).
   - *Region selected:* Displays each building type's operational count, under-construction progress bar, derelict count (and repair progress when active), maintenance warning if under-maintained, capacity, tech efficiency / throughput, utilization, jobs, margin, and factory output mix.
   - *World selected:* Regional breakdown by building type showing operational counts, under construction, and derelicts across all regions (including housing).
-  - **`Industry` tab** ([industry-and-trade-view.md](industry-and-trade-view.md)): Keeps the output treemap, trade treemaps (exports/imports), and `Capital held`, removing the duplicated building cards.
+  - **`Industry` tab** ([industry-and-trade-view.md](industry-and-trade-view.md)): Keeps the output treemap and trade treemaps (exports/imports), removing the duplicated building cards (idle robot bodies are in the `Goods` tab, [spec stockpiling](stockpiling.md)).
   - Map overlay chips are unchanged.
 
 ### Saves

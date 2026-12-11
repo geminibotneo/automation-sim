@@ -7,17 +7,24 @@
 #            knowledge_work / manual_work are labor inputs; the calibration
 #            rescales them per region so the start matches each region's workforce.
 #   A building with several outputs (factory) chooses its output mix.
+#   storage_per_building: storage (bn units of any storable good) each operational building
+#            provides (spec stockpiling). Houses give household storage (pantries); every other
+#            building gives commercial storage (owners' stocks): on-site stores of a few weeks of
+#            output, and warehouses, which make nothing and only store.
+#            A warehouse's unit_capacity is its storage, and its build_cost is per unit of storage.
 buildings:
   farm:
     build_cost: 150
     unit_capacity: 0.12
     depreciation: 0.00068
+    storage_per_building: 0.25
     outputs:
       food: {manual_work: 0.30, knowledge_work: 0.03, energy: 0.08, machines: 0.07, raw_materials: 0.08}
   mine:
     build_cost: 150
     unit_capacity: 0.3
     depreciation: 0.00068
+    storage_per_building: 0.6
     throughput_max: 1.5
     outputs:
       raw_materials: {manual_work: 0.25, knowledge_work: 0.03, energy: 0.15, machines: 0.10}
@@ -25,6 +32,7 @@ buildings:
     build_cost: 300
     unit_capacity: 0.25
     depreciation: 0.00050
+    storage_per_building: 0.1
     throughput_max: 1.5
     outputs:
       energy: {raw_materials: 0.30, manual_work: 0.12, knowledge_work: 0.04, machines: 0.06}
@@ -32,6 +40,7 @@ buildings:
     build_cost: 250
     unit_capacity: 0.15
     depreciation: 0.0010
+    storage_per_building: 0.3
     throughput_max: 1.5
     outputs:
       chips: {raw_materials: 0.10, energy: 0.10, knowledge_work: 0.20, manual_work: 0.10, machines: 0.15}
@@ -39,6 +48,7 @@ buildings:
     build_cost: 150
     unit_capacity: 0.15
     depreciation: 0.0012
+    storage_per_building: 0.05
     throughput_max: 1.5
     outputs:
       compute: {energy: 0.20, chips: 0.25, knowledge_work: 0.08, manual_work: 0.02, machines: 0.02}
@@ -46,6 +56,7 @@ buildings:
     build_cost: 100
     unit_capacity: 0.5
     depreciation: 0.00068
+    storage_per_building: 1.0
     throughput_max: {machines: 1.5}
     outputs:
       clothing: {raw_materials: 0.25, energy: 0.05, manual_work: 0.30, knowledge_work: 0.05, machines: 0.05}
@@ -57,6 +68,7 @@ buildings:
     build_cost: 150
     unit_capacity: 0.35
     depreciation: 0.00068
+    storage_per_building: 0.1
     outputs:
       health_care: {knowledge_work: 0.35, manual_work: 0.20, energy: 0.03, household_goods: 0.07, electronics: 0.03, compute: 0.02}
   # Not in the original sector list: retail, hospitality, finance, education...
@@ -65,12 +77,14 @@ buildings:
     build_cost: 80
     unit_capacity: 0.7
     depreciation: 0.00068
+    storage_per_building: 0.1
     outputs:
       services: {knowledge_work: 0.30, manual_work: 0.30, energy: 0.03, household_goods: 0.04, compute: 0.03, electronics: 0.02}
   construction_yard:
     build_cost: 60
     unit_capacity: 0.4
     depreciation: 0.00068
+    storage_per_building: 0.2
     throughput_max: 1.5
     outputs:
       construction_points: {raw_materials: 0.30, machines: 0.10, energy: 0.05, manual_work: 0.30, knowledge_work: 0.05}
@@ -78,5 +92,12 @@ buildings:
     build_cost: 700
     unit_capacity: 0.4
     depreciation: 0.0003
+    storage_per_building: 2.0
     outputs:
       housing: {raw_materials: 0.03, energy: 0.02, manual_work: 0.03}
+  warehouse:
+    build_cost: 0.5
+    unit_capacity: 20
+    depreciation: 0.0005
+    storage_per_building: 20
+    outputs: {}
