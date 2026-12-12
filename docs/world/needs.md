@@ -6,7 +6,7 @@ Each person has weekly needs for the reference living standard (North America), 
 
 1. **Basic:** 🍞 food, 🏠 housing, 🏥 health_care, ⚡ energy, 👕 clothing.
 2. **Everyday:** 🧺 household_goods (electronics included), 🏬 services, 🖥️ compute.
-3. **Luxury:** whatever money is left after tier 2, spent by fixed weights on 💎 luxury_goods, 🏬 services and 🏠 housing ([spec consumer-goods](../specs/consumer-goods.md)). Ordinary goods are bought only up to the needs above, so a rich household doesn't buy mountains of clothing.
+3. **Comfort, then luxury** ([spec consumer-goods](../specs/consumer-goods.md)): the first 2× the needs basket above needs buys more and better ordinary things (mostly 🏬 services, 🧺 household goods and 🏠 housing); whatever is left after that buys 💎 luxury_goods, 🏬 services and 🏠 housing. Ordinary goods are bought only up to needs plus comfort, so a rich household doesn't buy mountains of clothing.
 
 **Public services** (health care and services bought by the [government](government.md#public-services-reach-people)) count first: each person's share is taken off their needs before they shop.
 

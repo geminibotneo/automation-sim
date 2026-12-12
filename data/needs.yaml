@@ -13,8 +13,19 @@ tiers:
     household_goods: 37      # includes electronics (spec consumer-goods)
     services: 95
     compute: 6
-# Spec consumer-goods: ordinary goods are bought only up to the needs above; luxury money buys
-# luxury goods, services (experiences) and some housing (bigger homes).
+# Spec consumer-goods: above their needs, households first spend up to `multiple` x their needs
+# basket on comfort (more and better ordinary things: eating out, travel, a bigger flat, gadgets),
+# then everything beyond on luxury. Ordinary goods are bought only up to needs + comfort.
+comfort:
+  multiple: 2.0     # tuned so 2026 luxury goods are ~2% of world GDP (personal luxury goods + luxury cars)
+  weights:
+    services: 0.40
+    household_goods: 0.22
+    housing: 0.15
+    health_care: 0.10
+    clothing: 0.08
+    compute: 0.05
+# Luxury goods, services (experiences) and some housing (bigger homes).
 luxury:
   luxury_goods: 0.50
   services: 0.35

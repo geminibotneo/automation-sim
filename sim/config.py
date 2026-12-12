@@ -130,6 +130,16 @@ class Config:
         for g, v in n["luxury"].items():
             self.luxury[self.gi[g]] = v
         self.luxury /= self.luxury.sum()
+        # comfort (spec consumer-goods): the first `multiple` x the needs basket above needs buys
+        # more of ordinary goods; only spending beyond it buys the luxury mix
+        cf = n.get("comfort") or {"multiple": 0.0, "weights": {}}
+        self.comfort_multiple = float(cf["multiple"])
+        self.comfort = np.zeros(self.G)
+        for g, v in cf["weights"].items():
+            self.comfort[self.gi[g]] = v
+        if self.comfort.sum() > 0:
+            self.comfort /= self.comfort.sum()
+        assert self.comfort_multiple == 0 or self.comfort.sum() > 0, "comfort needs weights"
         self.class_mult = np.array([n["class_multiplier"][t] for t in self.pop_types], float)
         self.wb_weights = n["wellbeing_weights"]
 

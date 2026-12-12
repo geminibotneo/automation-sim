@@ -57,30 +57,31 @@ def luxury_recipe(ctx):
     assert craft == row.max() and craft >= 0.35
 
 
-@when("owners' consumption budget is multiplied by 100")
+@when("owners' consumption budget is multiplied by 100 and then by 1000")
 def rich_owners(ctx):
     w = ctx["world"]
     budget = np.maximum(w.inc_s, 0) * 0.3
     pb = w._seller_prices()
-    q0, *_ = w._consume(budget, pb, w.prov_pp)
-    budget2 = budget.copy()
-    budget2[:, CAP] *= 100
-    q1, *_ = w._consume(budget2, pb, w.prov_pp)
-    ctx["q"] = (q0, q1)
+    qs = []
+    for f in (100, 1000):
+        b = budget.copy()
+        b[:, CAP] *= f
+        qs.append(w._consume(b, pb, w.prov_pp)[0])
+    ctx["q"] = tuple(qs)
 
 
-@then("owners buy the same food, clothing, household goods, health care, energy and compute as before")
+@then("owners buy the same food, clothing, household goods, health care, energy and compute at both budgets")
 def same_ordinary(ctx):
     w = ctx["world"]
     cfg = w.cfg
     q0, q1 = ctx["q"]
     for g in ("food", "clothing", "household_goods", "health_care", "energy", "compute"):
         j = cfg.gi[g]
-        # owners can already afford their needs in 2026, so more money buys (almost) no more of these
-        assert np.allclose(q1[:, CAP, j], q0[:, CAP, j], rtol=1e-2), g   # the income spread leaves a few owner households short (100x money buys < 1% more)
+        # 100x owners are past needs and comfort, so 10x more money buys (almost) no more of these
+        assert np.allclose(q1[:, CAP, j], q0[:, CAP, j], rtol=1e-2), g   # the income spread leaves a few households short (10x money buys < 1% more)
 
 
-@then("owners buy more luxury goods, services and housing than before")
+@then("owners buy more luxury goods, services and housing at the larger budget")
 def more_luxury(ctx):
     w = ctx["world"]
     cfg = w.cfg

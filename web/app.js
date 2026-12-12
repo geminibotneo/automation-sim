@@ -1425,7 +1425,7 @@ function popDetail(p, d) {
     const labels = { basic: 'Basic', everyday: 'Everyday', luxury: 'Luxury', running: 'Running' };
     h += `<h4>${human ? 'Needs met' : 'Able to run (compute available)'}</h4>${Object.entries(p.needs).map(([k, v]) => `<div class="needRow"><span>${labels[k]}</span>
       <div class="meter"><span style="width:${100 * v}%;background:${mixColor(PALETTES.good, v)}"></span></div><span>${pct(v)}</span></div>`).join('')}`;
-    if (human) h += `<p class="muted" style="font-size:12px">Basic: food, housing, health care, energy, clothing. Everyday: household goods, services, compute. Luxury: whatever is left over, spent on luxury goods, services and housing.</p>`;
+    if (human) h += `<p class="muted" style="font-size:12px">Basic: food, housing, health care, energy, clothing. Everyday: household goods, services, compute. Comfort: up to twice the needs again, on more and better ordinary things. Luxury: whatever is left, on luxury goods, services and housing.</p>`;
   }
   if (p.goods) {
     const mx = Math.max(...p.goods.map(g => Math.max((g.bought_per_person || 0) + (g.provided_per_person || 0), g.need_per_person || 0)), 1e-9);

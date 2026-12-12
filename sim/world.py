@@ -565,7 +565,11 @@ class World:
         c1, c2 = nd["c1"][:, :, None], nd["c2"][:, :, None]
         s1 = _spent_up_to(m, d1, sig)
         s12 = _spent_up_to(m, d1 + d2, sig)
-        s_lux = np.maximum(m - s12, 0)
+        # comfort, then luxury (spec consumer-goods): the first comfort_multiple x the needs basket
+        # above needs buys more ordinary goods; only what is left buys the luxury mix
+        kc = c.comfort_multiple * (c1 + c2)
+        s_cf = _spent_up_to(m, d1 + d2 + kc, sig) if c.comfort_multiple > 0 else s12
+        s_lux = np.maximum(m - s_cf, 0)
         lux_fill = (_spent_up_to(m, d1 + d2 + c1 + c2, sig) - s12) / np.maximum(c1 + c2, 1e-300)
         npk = people * K
         f1 = (npk * s1).sum(-1) / np.maximum(nd["d1"] * self.N * K, 1e-300)           # share of the rest of basic needs bought
@@ -574,6 +578,7 @@ class World:
         f2 = np.where(nd["d2"] > 0, f2, 1.0)
         NK = (self.N * K)[:, :, None]
         q = nd["m1"] * NK * f1[:, :, None] + nd["m2"] * NK * f2[:, :, None]
+        q += c.comfort[None, None, :] * (npk * (s_cf - s12)).sum(-1)[:, :, None] / pb[:, None, :]
         q += c.luxury[None, None, :] * (npk * s_lux).sum(-1)[:, :, None] / pb[:, None, :]
         used = (nd["p1"] + nd["p2"]) * NK
         cc1, cc2 = np.maximum(nd["c1"], 1e-300), np.maximum(nd["c2"], 1e-300)

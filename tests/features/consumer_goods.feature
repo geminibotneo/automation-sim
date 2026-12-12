@@ -9,8 +9,8 @@ Feature: Consumer goods line up with the needs tiers
     And the luxury tier weights are luxury goods 0.50, services 0.35 and housing 0.15
     And factories make luxury goods with craft work as the largest input
 
-  Scenario: A rich household buys ordinary goods only up to its needs
+  Scenario: A rich household buys ordinary goods only up to its needs plus comfort
     Given a new world starting in 2026
-    When owners' consumption budget is multiplied by 100
-    Then owners buy the same food, clothing, household goods, health care, energy and compute as before
-    And owners buy more luxury goods, services and housing than before
+    When owners' consumption budget is multiplied by 100 and then by 1000
+    Then owners buy the same food, clothing, household goods, health care, energy and compute at both budgets
+    And owners buy more luxury goods, services and housing at the larger budget
