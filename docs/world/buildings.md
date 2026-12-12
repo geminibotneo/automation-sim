@@ -9,7 +9,7 @@ Buildings are defined in `data/buildings.yaml`; every recipe is on the [building
 | ⚡ [power_plant](../reference/buildings.md#power_plant) | ⚡ energy |
 | 💽 [chip_fab](../reference/buildings.md#chip_fab) | 💾 chips |
 | 🖥️ [data_centre](../reference/buildings.md#data_centre) | 🖥️ compute |
-| 🏭 [**factory**](../reference/buildings.md#factory) | 👕 clothing, 📱 electronics, 🧺 household_goods, ⚙️ machines, 🦾 robot_bodies: it chooses its mix |
+| 🏭 [**factory**](../reference/buildings.md#factory) | 👕 clothing, 🧺 household_goods, 💎 luxury_goods, ⚙️ machines, 🦾 robot_bodies: it chooses its mix |
 | 🏥 [medical_centre](../reference/buildings.md#medical_centre) | 🏥 health_care |
 | 🏬 [service_hub](../reference/buildings.md#service_hub) | 🏬 services |
 | 🏗️ [construction_yard](../reference/buildings.md#construction_yard) | 🏗️ construction_points |

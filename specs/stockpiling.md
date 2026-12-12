@@ -11,7 +11,7 @@ Per-region commercial and household stockpiles—backed by built-in storage on e
 ### Model
 1. **Storable goods (8 physical traded goods).**
    - Storable goods are marked `storable: true` in `data/goods.yaml`:
-     - **Consumer goods (4):** `food`, `clothing`, `electronics`, `household_goods` (held by owners and households).
+     - **Consumer goods (4):** `food`, `clothing`, `household_goods`, `luxury_goods` (held by owners and households).
      - **Input & capital goods (4):** `raw_materials`, `chips`, `machines`, `robot_bodies` (held by owners).
    - Non-storable goods: `energy`, `compute`, all regional goods (`services`, `health_care`, `housing`, `construction_points`), and all kinds of work. Their stocks are always `0`.
 
@@ -77,8 +77,8 @@ Per-region commercial and household stockpiles—backed by built-in storage on e
 7. **Spoilage.**
    - Each week a per-good `spoilage` share of `stock_comm` and `stock_hh` is lost (`data/goods.yaml`):
      - food 0.025;
-     - clothing and household goods 0.003;
-     - electronics and chips 0.004;
+     - clothing, household goods and luxury goods 0.003;
+     - chips 0.004;
      - raw materials, machines and robot bodies 0.
    - Spoilage removes units only; no money is created or destroyed.
 

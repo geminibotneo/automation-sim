@@ -4,7 +4,7 @@ Goods are defined in `data/goods.yaml`; see the [goods reference](../reference/g
 
 | Goods | Market | Used for |
 |---|---|---|
-| 🍞 food, ⚡ energy, 🪨 raw_materials, 💾 chips, 🖥️ compute, 👕 clothing, 📱 electronics, 🧺 household_goods, ⚙️ machines, 🦾 robot_bodies | **global**: one world price | consumption, production inputs, agent and robot running costs, investment |
+| 🍞 food, ⚡ energy, 🪨 raw_materials, 💾 chips, 🖥️ compute, 👕 clothing, 🧺 household_goods, 💎 luxury_goods, ⚙️ machines, 🦾 robot_bodies | **global**: one world price | consumption, production inputs, agent and robot running costs, investment |
 | 🏬 services, 🏥 health_care, 🏠 housing, 🏗️ construction_points | **regional**: a price per region | consumption, public spending, investment (construction) |
 | 💼 knowledge_work, 🔧 manual_work, 🔬 research_work | a **wage** per region | labor inputs (see [Labor](labor.md)) |
 
@@ -18,7 +18,7 @@ Demand for a good is the sum of households' baskets, production inputs, public s
 The `producer_fill.<good>` indicators show how much of producers' needs was met; below 1, that good is a bottleneck.
 
 ## Stocks and storage
-Eight goods are **storable** (`storable: true` in `data/goods.yaml`): food, clothing, electronics, household goods, raw materials, chips, machines and robot bodies ([spec stockpiling](../specs/stockpiling.md)). Everything else is made and used in the same week.
+Eight goods are **storable** (`storable: true` in `data/goods.yaml`): food, clothing, household goods, luxury goods, raw materials, chips, machines and robot bodies ([spec stockpiling](../specs/stockpiling.md)). Everything else is made and used in the same week.
 
 - **Storage.** Each region has two pools of storage, counted in units of any storable good:
     - *commercial* storage: warehouses, plus on-site storage at its other buildings;
@@ -34,7 +34,7 @@ Eight goods are **storable** (`storable: true` in `data/goods.yaml`): food, clot
     - When the world market is short of a good, each region draws its stock, below target too, to cover its own buyers' share of the shortage.
     - Stock still above target is then offered to the world.
   Stock sold is ordinary supply at the market price, so it counts in `net_exports.<good>`.
-- **Household pantries** (`stock_hh.<good>`, food, clothing, electronics and household goods):
+- **Household pantries** (`stock_hh.<good>`, food, clothing, household goods and luxury goods):
     - Each pop keeps a few weeks of its normal consumption (`target_weeks_hh`). It refills its pantry out of its budget only while it isn't short.
     - It draws on the pantry when the shops run short or its budget falls below its normal consumption (lost hours, a price rise). The pantry softens hardship for a few weeks.
 - **Spoilage.** A share of every stock is lost each week (`spoilage`): food 2.5%, manufactured goods 0.3–0.4%, raw materials, machines and robot bodies nothing.
@@ -61,7 +61,7 @@ p · (1 + 0.03 · import share · average distance)
 where the import share is how much of the region's demand it doesn't produce itself, and the distance comes from `data/regions.yaml`. The surcharge is income for the importing region's owners (logistics), so no money disappears ([decision 7](../design/decisions.md)).
 
 ## Trade
-Ten goods are traded on one world market (`scope: global` in `data/goods.yaml`): food, energy, raw materials, chips, compute, clothing, electronics, household goods, machines and robot bodies. Services, health care, housing and construction stay in their region.
+Ten goods are traded on one world market (`scope: global` in `data/goods.yaml`): food, energy, raw materials, chips, compute, clothing, household goods, luxury goods, machines and robot bodies. Services, health care, housing and construction stay in their region.
 
 A region's **trade** in a good is what it sells to the world market minus what it receives from it ([spec industry-and-trade-view](../specs/industry-and-trade-view.md)): more sold, it **exports** the difference; less, it **imports** it. Values are at world prices; imports also pay the surcharge above. The world market is one pool, so only **net** trade is known: a region either exports or imports each good, never both. Indicators: `exports`, `imports`, `trade_balance` and `net_exports.<good>`. In 2026 every region's trade balances within about 6% (owners' stocks are traded too).
 

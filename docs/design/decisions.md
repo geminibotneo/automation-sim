@@ -2,6 +2,11 @@
 
 Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them; headings name the spec as it is now called.
 
+## Consumer goods line up with the needs tiers (spec [consumer-goods](../specs/consumer-goods.md), 2026-12-12)
+88. **The luxury tier buys luxury goods, services and housing (50/35/15), not ordinary goods.** It was a fixed mix of everything (services 40%, housing 15%, household goods 12%, health care 10%, electronics 10%, clothing 8%, compute 5%) with no limit per good, so North American owners bought ~21,000 credits of clothing a week each by 2044. Ordinary goods are now bought only up to each pop's needs. Housing keeps its 15% (bigger homes are real rich-household spending); whether that still bids housing up is left to [spec owner-spending](../specs/owner-spending.md).
+89. **Clothing is a basic need, and electronics is part of household goods.** Factory goods then line up with the tiers (clothing basic, household goods everyday, luxury goods luxury). The merged household goods recipe is the 25:12 cost blend of the two old recipes, so consumer demand for chips stays.
+90. **Luxury goods are craft-heavy** (half of the inputs are craft work, 0.35 of the price). Until artisans exist, the craft share is manual work.
+
 ## No saved games, leaner tests (2026-12-11)
 86. **Saving and loading games was removed.** Nobody used it, and every spec added code to migrate older saves plus tests for it (twelve migrations in five days). A game now lasts as long as the server process; batch runs and run reports keep results. If saves come back, they should refuse saves from other code versions rather than migrate them.
 87. **Tests that check the baseline's story are tagged `@calibration`** (when automation takes off, frontier capability dates, the range of hardship deaths, research output, the phased policy run). They record where the tuned baseline lands, not rules that must hold, so they are expected to change when the model is rebalanced. Other tests take their expected numbers from `data/` instead of repeating them.

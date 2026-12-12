@@ -52,7 +52,7 @@ BUILDING_COLORS = {
 }
 GOOD_ICONS = {
     "food": "🍞", "energy": "⚡", "raw_materials": "🪨", "chips": "💾",
-    "compute": "🖥️", "clothing": "👕", "electronics": "📱",
+    "compute": "🖥️", "clothing": "👕", "luxury_goods": "💎",
     "household_goods": "🧺", "machines": "⚙️", "robot_bodies": "🦾",
     "services": "🏬", "health_care": "🏥", "housing": "🏠",
     "construction_points": "🏗️", "knowledge_work": "💼",

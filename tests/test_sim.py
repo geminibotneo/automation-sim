@@ -383,11 +383,12 @@ def then_provisional_week_zero(ctx):
     assert w.events == []
 
 
-@then("history still has 1 row with GDP within 2% of the provisional start")
+@then("history still has 1 row with GDP within 2.5% of the provisional start")
 def then_first_step_replaces_row(ctx):
     w = ctx["world"]
     assert len(w.history["gdp"]) == 1
-    assert abs(w.latest("gdp") / ctx["start_gdp"] - 1) < 0.02
+    # the provisional row spends all investment; from week 1 only maintenance and gaps are funded (spec owner-investment)
+    assert abs(w.latest("gdp") / ctx["start_gdp"] - 1) < 0.025
 
 
 @then(parsers.parse("history has {count:d} rows"))

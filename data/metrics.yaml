@@ -576,7 +576,7 @@ metrics:
     world: sum
   stock_hh.*:
     group: Stocks
-    description: Households' pantries of a storable consumer good (food, clothing, electronics, household goods), all pops together.
+    description: Households' pantries of a storable consumer good (food, clothing, household goods, luxury goods), all pops together.
     unit: bn units
     world: sum
   stock_weeks.*:

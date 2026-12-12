@@ -8,20 +8,17 @@ tiers:
     housing: 80
     health_care: 60
     energy: 25
-  everyday:
     clothing: 12
-    household_goods: 25
-    electronics: 12
+  everyday:
+    household_goods: 37      # includes electronics (spec consumer-goods)
     services: 95
     compute: 6
+# Spec consumer-goods: ordinary goods are bought only up to the needs above; luxury money buys
+# luxury goods, services (experiences) and some housing (bigger homes).
 luxury:
-  services: 0.40
+  luxury_goods: 0.50
+  services: 0.35
   housing: 0.15
-  health_care: 0.10
-  electronics: 0.10
-  clothing: 0.08
-  household_goods: 0.12
-  compute: 0.05
 
 # Multiplier on the tier quantities per pop type.
 class_multiplier:

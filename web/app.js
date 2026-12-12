@@ -800,7 +800,7 @@ async function worldBuildings() {
 }
 
 // ---------------------------------------------------------------- goods (spec stockpiling)
-const GOOD_ICONS = { food: '🍞', clothing: '👕', electronics: '📱', household_goods: '🧺', raw_materials: '🪨', chips: '💾', machines: '⚙️', robot_bodies: '🦾' };
+const GOOD_ICONS = { food: '🍞', clothing: '👕', household_goods: '🧺', luxury_goods: '💎', raw_materials: '🪨', chips: '💾', machines: '⚙️', robot_bodies: '🦾' };
 const GOOD_GROUPS = [['consumer', 'Consumer goods'], ['input', 'Inputs'], ['capital', 'Capital goods']];
 const weeks = v => v == null ? '–' : v > 999 ? '999+' : Number(v).toFixed(1);
 
@@ -987,7 +987,7 @@ const chartDefs = () => { const wp = workerPops(); return [
     n: `${workName(w.work)} work by ${w.kind === 'mental' ? 'agents' : 'robots'}`, c: popColor(w.pop) })) },
   { title: 'Prices (2026 = 1, log scale)', log: true, fmt: f2, series: [{ m: 'cpi', n: 'consumer prices', c: '#ffffff' },
     { m: 'price.food', n: 'food', c: '#5fd08a' }, { m: 'price.housing', n: 'housing', c: '#e083c6' }, { m: 'price.services', n: 'services', c: '#6fb3ff' },
-    { m: 'price.electronics', n: 'electronics', c: '#ffc14d' }, { m: 'price.compute', n: 'compute', c: '#b98cff' }] },
+    { m: 'price.luxury_goods', n: 'luxury goods', c: '#ffc14d' }, { m: 'price.compute', n: 'compute', c: '#b98cff' }] },
   { title: 'Inflation (yearly; below 0 = deflation)', fmt: v => (v >= 0 ? '+' : '') + (100 * v).toFixed(0) + '%', zero: true,
     series: [{ m: 'inflation', n: 'consumer prices vs. a year ago', c: '#ffc14d' }] },
 ]; };
@@ -1425,7 +1425,7 @@ function popDetail(p, d) {
     const labels = { basic: 'Basic', everyday: 'Everyday', luxury: 'Luxury', running: 'Running' };
     h += `<h4>${human ? 'Needs met' : 'Able to run (compute available)'}</h4>${Object.entries(p.needs).map(([k, v]) => `<div class="needRow"><span>${labels[k]}</span>
       <div class="meter"><span style="width:${100 * v}%;background:${mixColor(PALETTES.good, v)}"></span></div><span>${pct(v)}</span></div>`).join('')}`;
-    if (human) h += `<p class="muted" style="font-size:12px">Basic: food, housing, health care, energy. Everyday: clothing, household goods, electronics, services, compute. Luxury: whatever is left over, spent mostly on services and housing.</p>`;
+    if (human) h += `<p class="muted" style="font-size:12px">Basic: food, housing, health care, energy, clothing. Everyday: household goods, services, compute. Luxury: whatever is left over, spent on luxury goods, services and housing.</p>`;
   }
   if (p.goods) {
     const mx = Math.max(...p.goods.map(g => Math.max((g.bought_per_person || 0) + (g.provided_per_person || 0), g.need_per_person || 0)), 1e-9);

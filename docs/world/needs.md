@@ -4,9 +4,9 @@ Needs are defined in `data/needs.yaml`; the numbers are on the [needs reference 
 
 Each person has weekly needs for the reference living standard (North America), scaled per region by manual workers' output per worker / 850. Owners need 3× the basket.
 
-1. **Basic:** 🍞 food, 🏠 housing, 🏥 health_care, ⚡ energy.
-2. **Everyday:** 👕 clothing, 🧺 household_goods, 📱 electronics, 🏬 services, 🖥️ compute.
-3. **Luxury:** whatever money is left after tier 2, spent by fixed weights (mostly 🏬 services and 🏠 housing).
+1. **Basic:** 🍞 food, 🏠 housing, 🏥 health_care, ⚡ energy, 👕 clothing.
+2. **Everyday:** 🧺 household_goods (electronics included), 🏬 services, 🖥️ compute.
+3. **Luxury:** whatever money is left after tier 2, spent by fixed weights on 💎 luxury_goods, 🏬 services and 🏠 housing ([spec consumer-goods](../specs/consumer-goods.md)). Ordinary goods are bought only up to the needs above, so a rich household doesn't buy mountains of clothing.
 
 **Public services** (health care and services bought by the [government](government.md#public-services-reach-people)) count first: each person's share is taken off their needs before they shop.
 

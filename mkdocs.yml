@@ -80,10 +80,13 @@ nav:
   - Specs:
       - specs/index.md
       - "Buildings and production": specs/buildings.md
+      - "Consumer goods and luxury": specs/consumer-goods.md
       - "Government": specs/government.md
+      - "Human-only work": specs/human-only-work.md
       - "Industry and trade view": specs/industry-and-trade-view.md
       - "Labor and worker pops": specs/worker-pops.md
       - "Owner investment": specs/owner-investment.md
+      - "Owner spending, saving and giving": specs/owner-spending.md
       - "Population and hardship": specs/population.md
       - "Research": specs/research.md
       - "Run report": specs/run-report.md

@@ -65,7 +65,7 @@ Feature: Core simulation invariants and dynamics
     Given a new world starting in 2026
     Then before stepping tick is 0 with 1 provisional history row, real GDP within 5% of nominal GDP, and no events
     When the world steps once
-    Then history still has 1 row with GDP within 2% of the provisional start
+    Then history still has 1 row with GDP within 2.5% of the provisional start
     When the world steps once more
     Then history has 2 rows
 
