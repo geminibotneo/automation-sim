@@ -262,6 +262,8 @@ class World:
         c = self.cfg
         self.phi_w = np.where(c.mental[None, :], _logistic_phi(Ta[:, None], a, c.difficulty[None, :]),
                               _logistic_phi(Tr[:, None], r, c.difficulty[None, :]))
+        if (c.phi_cap != 1).any():          # per machine pop ceiling (spec human-only-work)
+            self.phi_w = self.phi_w * c.phi_cap[None, :]
 
     def _rd_base(self) -> np.ndarray:
         """2026 split of research over the tracks (agent, robot, production)."""
@@ -1107,8 +1109,10 @@ class World:
         Mi, Pi = np.where(c.mental)[0], np.where(~c.mental)[0]
         sh = c.worker_share
         Mw = np.zeros((R, NW))
-        Mw[:, Mi] = (self.agents * self.qa)[:, None] * c.prod_w[:, Mi] * K * sh[:, Mi] / np.maximum(sh[:, Mi].sum(1, keepdims=True), 1e-300)
-        Mw[:, Pi] = (self.robots * self.qr)[:, None] * c.prod_w[:, Pi] * K * sh[:, Pi] / np.maximum(sh[:, Pi].sum(1, keepdims=True), 1e-300)
+        shM = sh[:, Mi] * (c.phi_cap[Mi] > 0)[None, :]
+        Mw[:, Mi] = (self.agents * self.qa)[:, None] * c.prod_w[:, Mi] * K * shM / np.maximum(shM.sum(1, keepdims=True), 1e-300)
+        shP = sh[:, Pi] * (c.phi_cap[Pi] > 0)[None, :]      # never on human-only work (spec human-only-work)
+        Mw[:, Pi] = (self.robots * self.qr)[:, None] * c.prod_w[:, Pi] * K * shP / np.maximum(shP.sum(1, keepdims=True), 1e-300)
         hh = P["households"]
         ci = hh["owner_consumption"] + hh["owner_investment"]
         # Owner income is pinned to a share of wages (capital share of value added);

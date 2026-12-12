@@ -37,6 +37,8 @@ class_multiplier:
   knowledge_workers: 1.0
   researchers: 1.0
   manual_workers: 1.0
+  service_workers: 1.0
+  artisans: 1.0
 
 # Wellbeing weights for tier fulfilment.
 wellbeing_weights: {basic: 0.6, everyday: 0.3, luxury: 0.1}

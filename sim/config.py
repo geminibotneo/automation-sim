@@ -223,6 +223,16 @@ class Config:
         assert np.allclose(share.sum(1), 1.0) and (share >= 0).all(), "worker shares add up to 1"
         self.worker_share = share
         self.difficulty = np.array([float(wk[p].get("difficulty", 1.0)) for p in self.worker_pops])
+        # ceiling of machine capability per machine pop (spec human-only-work): tech.<machine>.phi_max_by_pop
+        # names worker pops whose work machines can do only up to that share (0 = human-only work)
+        self.phi_cap = np.ones(self.NW)
+        for m, mach in ((True, "agents"), (False, "robots")):
+            d = raw["tech"][mach]
+            for pop, v in (d.get("phi_max_by_pop") or {}).items():
+                assert pop in self.worker_pops, f"tech.{mach}.phi_max_by_pop: unknown pop {pop}"
+                j = self.worker_pops.index(pop)
+                assert self.mental[j] == m, f"tech.{mach}.phi_max_by_pop: {pop} is not done by {mach}"
+                self.phi_cap[j] = float(v) / d["phi_max"]
         self.retrain_in = np.array([float(wk[p]["retrain_in"]) for p in self.worker_pops])
 
     def _check_pop_keys(self, needs):

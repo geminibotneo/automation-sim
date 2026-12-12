@@ -3,11 +3,11 @@
 levers:
   income_tax:
     description: Tax on the income of a human pop (owners are taxed on profit).
-    keys: [capitalists, knowledge_workers, manual_workers, researchers]
+    keys: [capitalists, knowledge_workers, manual_workers, researchers, service_workers, artisans]
     min: 0.0
     max: 0.9
     unit: share
-    default: {capitalists: 0.30, knowledge_workers: 0.22, manual_workers: 0.15, researchers: 0.22}
+    default: {capitalists: 0.30, knowledge_workers: 0.22, manual_workers: 0.15, researchers: 0.22, service_workers: 0.17, artisans: 0.15}
   automation_tax:
     description: Tax on what agents / robots earn, before it reaches their owners. Agents are taxed in the region where they work; owners count the tax when deciding where and whether to deploy or build machines.
     keys: [agents, robots]

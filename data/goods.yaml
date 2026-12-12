@@ -96,3 +96,11 @@ goods:
     storable: false
     kind: labor
     scope: regional
+  - id: service_work       # spec human-only-work: serving customers in health care and services
+    storable: false
+    kind: labor
+    scope: regional
+  - id: artisan_work       # spec human-only-work: craft work in luxury goods
+    storable: false
+    kind: labor
+    scope: regional

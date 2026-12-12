@@ -57,6 +57,7 @@ GOOD_ICONS = {
     "services": "🏬", "health_care": "🏥", "housing": "🏠",
     "construction_points": "🏗️", "knowledge_work": "💼",
     "manual_work": "🔧", "research_work": "🔬",
+    "service_work": "🤝", "artisan_work": "🪡",
 }
 KIND_COLORS = {
     "consumer": "#5fd08a", "input": "#ffc14d", "capital": "#b98cff", "labor": "#6fb3ff",
@@ -64,17 +65,20 @@ KIND_COLORS = {
 POP_COLORS = {
     "capitalists": "#5fd08a", "knowledge_workers": "#6fb3ff",
     "manual_workers": "#3f7fd0", "researchers": "#4fd1c5",
+    "service_workers": "#e083c6", "artisans": "#ff9f4d",
     "agents": "#b98cff", "robots": "#ffc14d",
     "agentic_knowledge_workers": "#b98cff", "agentic_researchers": "#dcc6ff",
-    "robotic_manual_workers": "#ffc14d",
+    "robotic_manual_workers": "#ffc14d", "robotic_service_workers": "#ffe09e",
 }
 POP_NAMES = {
     "capitalists": "Owners", "knowledge_workers": "Knowledge workers",
     "manual_workers": "Manual workers", "researchers": "Researchers",
+    "service_workers": "Service workers", "artisans": "Artisans",
     "agents": "Agents", "robots": "Robots",
     "agentic_knowledge_workers": "Agentic knowledge workers",
     "agentic_researchers": "Agentic researchers",
     "robotic_manual_workers": "Robotic manual workers",
+    "robotic_service_workers": "Robotic service workers",
 }
 POP_PORTRAITS = {
     "capitalists": "capitalists.webp",

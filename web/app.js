@@ -92,7 +92,7 @@ const IND_COLORS = { farm: '#5fd08a', mine: '#c99a6b', power_plant: '#ffc14d', c
 const KIND_COLORS = { consumer: '#5fd08a', input: '#ffc14d', capital: '#b98cff' };
 const KIND_NAMES = { consumer: 'consumer goods', input: 'inputs', capital: 'capital goods' };
 const REGION_COLORS = ['#6fb3ff', '#3f7fd0', '#5fd08a', '#ffc14d', '#ff7a66', '#b98cff', '#e083c6'];
-const POP_COLORS = { capitalists: '#5fd08a', knowledge_workers: '#6fb3ff', manual_workers: '#3f7fd0', agents: '#b98cff', robots: '#ffc14d',
+const POP_COLORS = { capitalists: '#5fd08a', knowledge_workers: '#6fb3ff', manual_workers: '#3f7fd0', service_workers: '#e083c6', artisans: '#ff9f4d', agents: '#b98cff', robots: '#ffc14d',
  };
 // machine pops by role (agentic_<pop>, robotic_<pop>): shades of the agent and robot colors
 const MACHINE_SHADES = { agentic_: ['#b98cff', '#dcc6ff', '#8a5ce6', '#c9a3ff'], robotic_: ['#ffc14d', '#ffe09e', '#d99a26', '#ffd070'] };

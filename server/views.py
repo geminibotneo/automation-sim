@@ -741,6 +741,8 @@ def pops(w: World, region: str | None = None) -> dict:
     if by_role:                         # otherwise (no machine-pop history yet) one record per kind
         last_of = lambda k: np.asarray(hist[k][-1], float)[: c.R][ix]
         for j, name in enumerate(c.machine_pops):
+            if c.phi_cap[j] == 0:       # human-only work has no machine pop (spec human-only-work)
+                continue
             label = ("Agentic " if c.mental[j] else "Robotic ") + pop_label(c.worker_pops[j]).lower()
             size = last_of(f"machines.{name}")
             share = hist.get(f"machine_working_share.{name}")

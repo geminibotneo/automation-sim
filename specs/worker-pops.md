@@ -31,6 +31,7 @@ Per region and worker pop (`pw` = work units one person does in a full week; `s`
    ```
    φ[work] = φ_max / (1 + exp(−k · (ln T − ln(phi_half · difficulty[work]))))
    ```
+   A machine pop can have its own ceiling instead of `φ_max` (`phi_max_by_pop` in `data/tech.yaml`, spec [human-only-work](human-only-work.md)); 0 makes the work human-only.
    Output per machine (`q`), compute, and energy remain per machine. Where agents from multiple owners work on the same kind of work in a region, the most capable sets `φ`.
 8. **Wages and price pass-through.** Work is priced like any good: each week, wages move with `(planned work − supply) / supply` — where supply is the machines' work plus willing roster hours `roster hours × (1 − unwilling share)` — plus `wages.price_link × ΔCPI/CPI` (default `0.7`), floored at the indexed minimum wage (`minimum_wage × 2026 regional average wage × CPI`, [government](government.md)).
 9. **Retraining by income gap.** Each roster pays `income = worked share × full-week wage after tax + idle share × benefit` (off the roster: the benefit). People looking for other work (`looking[a]` = idle roster time in full-time equivalents plus people off the roster not between jobs) move from pop `a` to pop `b` at:

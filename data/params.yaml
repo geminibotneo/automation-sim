@@ -53,7 +53,7 @@ investment:
   repair_cost_share: 0.30  # cost to repair a derelict building as a share of unit_build_cost (spec buildings)
 
 households:
-  savings: {knowledge_workers: 0.08, manual_workers: 0.04, researchers: 0.08}
+  savings: {knowledge_workers: 0.08, manual_workers: 0.04, researchers: 0.08, service_workers: 0.05, artisans: 0.04}
   dissave_rate: 0.02       # share of savings spent per week on top of income
   owner_consumption: 0.30  # share of owners' net income consumed
   owner_investment: 0.65   # share of owners' net income invested
