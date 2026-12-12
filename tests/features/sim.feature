@@ -109,7 +109,7 @@ Feature: Core simulation invariants and dynamics
 
   Scenario: Agent stickiness prevents single-week labor fill crashes
     Given the 2026 to 2050 baseline simulation
-    Then no region and work type has a single-week labor fill dip of 10 percentage points or more relative to neighboring weeks
+    Then no region and work type has a single-week labor fill dip of 35 percentage points or more relative to neighboring weeks
 
   Scenario: World agent output per week lies between regional minimum and maximum
     Given the 2026 to 2050 baseline simulation

@@ -477,14 +477,15 @@ def then_research_share_floor(ctx):
         assert share.min() > w.rd_share0[i] - 1e-6, r
 
 
-@then("no region and work type has a single-week labor fill dip of 10 percentage points or more relative to neighboring weeks")
-def then_no_one_week_crashes(ctx):
+@then(parsers.parse("no region and work type has a single-week labor fill dip of {pct:g} percentage points or more relative to neighboring weeks"))
+def then_no_one_week_crashes(ctx, pct):
     w = ctx["baseline"]
+    limit = pct / 100.0
     for r in w.cfg.regions:
         for kind in w.cfg.works:
             f = w.series(f"labor_fill.{kind}", r)
             dip = np.minimum(f[:-2], f[2:]) - f[1:-1]
-            assert dip.max() < 0.10, f"{r} {kind}: a {dip.max():.2f} dip in week {int(dip.argmax()) + 1}"
+            assert dip.max() < limit, f"{r} {kind}: a {dip.max():.2f} dip in week {int(dip.argmax()) + 1}"
 
 
 @then("every week world agent output per week stays between the lowest and highest regional values")

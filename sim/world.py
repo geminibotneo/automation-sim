@@ -202,6 +202,7 @@ class World:
         self.bill_s = None              # smoothed bills research could cut (mental work, physical work, inputs)
         self.bill0 = None               # the same in 2026
         self.dep_prev = None            # last week's agent placement, owner x work region x mental work (agents stay put)
+        self.avail_prev = None          # last week's available agents per owner
         self.auto_share_prev = np.zeros((R, NW))  # last week's share of each work done by machines (spec buildings)
         self.prod_last = np.ones((R, L))         # effective throughput per unit of capacity (spec buildings)
         # Households with and without a job (spec going-without): smoothed net income per person,
@@ -731,7 +732,9 @@ class World:
             # in service: where they worked last week (fewer if the fleet shrank)
             prev = self.dep_prev.sum((1, 2))
             stay = self.dep_prev * np.where(prev > avail, avail / np.maximum(prev, 1e-300), 1.0)[:, None, None]
-            idle = np.maximum(avail - stay.sum((1, 2)), 0)
+            prev_avail = avail if self.avail_prev is None else self.avail_prev
+            new_a = np.maximum(avail - prev_avail, 0.0)
+            idle = np.maximum(avail - stay.sum((1, 2)) - new_a, 0.0)
             stay = stay * (1 - switch_share(-mrg, sens, cap))         # unprofitable placements: some leave service
             # agents keep their placement while the work is there, best-earning placements first
             for idx in order:
@@ -751,9 +754,10 @@ class World:
             moved = dep_oj * switch_share(gain, sens, cap)
             dep_oj = dep_oj - moved
             used -= (moved * per).sum(0)
-            # idle agents enter service at the margin of the best placement they can get
+            # idle agents enter service at the margin of the best placement they can get;
+            # newly added agents enter the pool directly
             enter = switch_share(better / np.maximum(cost_a, 1e-12) - 1, sens, cap) * idle
-            pool = displaced + moved.sum((1, 2)) + enter
+            pool = displaced + moved.sum((1, 2)) + enter + new_a
         rem = pool.copy()
         marg = 0.0
         for idx in order:
@@ -1385,7 +1389,7 @@ class World:
             m = np.clip((self.agent_best_v - cost_a) / np.maximum(cost_a, 1e-12), 0.0, 1.0)
             room = float(self.agent_room)       # unfilled profitable work vs work done, minus idle agents
             if room > 0:
-                g = ga * m * min(1.0, room / 0.10)
+                g = ga * m * min(1.0, room / 0.005)
             else:       # idle agents: owners trim their reserve slowly
                 g = np.full(R, max(-c.tech["agents"]["idle_trim_max"], 0.1 * room))
             self.agents = np.maximum(self.agents * (1 + g), 1e-3)
@@ -1624,6 +1628,7 @@ class World:
             else:
                 scale[short] *= 0.98 * funds[short] / primary[short]
         self.dep_prev = lab["dep_oj"]
+        self.avail_prev = pl["avail"]
         self.rob_on = lab["robots_dep"].copy()      # robots in service: those at work (spec worker-pops)
         self.D_want = lab_plan["D"].copy()          # work wanted: next week's machines are placed against it
         if not frozen:
