@@ -76,7 +76,7 @@ def _idx(w: World, region: str | None) -> int:
 
 def clock_info(w: World) -> dict:
     return {"tick": w.tick, "date": w.date.isoformat(), "end_date": w.cfg.end_date.isoformat(),
-            "finished": w.finished}
+            "finished": w.finished, "scenario": w.cfg.scenario}
 
 
 def budget(w: World, region: str | None = None) -> dict:
@@ -488,6 +488,8 @@ def regions_summary(w: World) -> dict:
     workers = [{"pop": name, "label": pop_label(name), "work": c.works[j], "kind": "mental" if c.mental[j] else "physical"}
                for j, name in enumerate(c.worker_pops)]
     return {**clock_info(w), "regions": rows, "world": world, "map_metrics": MAP_METRICS, "worker_pops": workers,
+            "scenarios": [{"id": k, "label": v.get("label", k), "description": v.get("description", "")}
+                          for k, v in w.cfg.scenarios.items()],
             "storage_per_building": {b: r(c.storage_per_building[j]) for j, b in enumerate(c.buildings)}}
 
 
@@ -644,6 +646,7 @@ def pops(w: World, region: str | None = None) -> dict:
             else:
                 j = k - 1                   # worker pop k sells work j (spec worker-pops)
                 inc = [("Wages", L["gross"][:, j]), ("Unemployment benefit", L["ben_p"][:, k]), ("Basic income", L["ubi"][:, j]),
+                       ("Philanthropy (owners' gifts)", L["gift"][:, j] if "gift" in L else 0.0),
                        ("Income tax", -L["tax_w"][:, j])]
             in_kind = (L["qprov"][ix, k] * L["pb"][ix]).sum(1) if "qprov" in L else np.zeros(len(ix))
             rec["income"] = [{"source": s, "per_person_week": _pp(S(v), n)} for s, v in inc if abs(S(v)) > 1e-12]

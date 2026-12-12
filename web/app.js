@@ -1261,13 +1261,19 @@ function bindControls() {
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
   $('#worldBtn').onclick = () => selectRegion(null);
 
-  $('#menuBtn').onclick = openMenu;
+  $('#menuBtn').onclick = () => {           // start-of-game scenarios (spec owner-spending)
+    const sel = $('#scenario');
+    if (sel && S.map && S.map.scenarios && sel.options.length === 1)
+      S.map.scenarios.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.label; o.title = s.description; sel.appendChild(o); });
+    if (sel && S.map) sel.value = S.map.scenario || '';
+    openMenu();
+  };
   $('#closeModal').onclick = () => $('#modal').classList.add('hidden');
   $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') $('#modal').classList.add('hidden'); });
   $('#newGame').onclick = async () => {
     if (!confirm('Restart the simulation from 2026? The current game is lost.')) return;
     $('#menuMsg').textContent = 'Starting a new game…';
-    await api('/api/new', { seed: Number($('#seed').value) || 1 });
+    await api('/api/new', { seed: Number($('#seed').value) || 1, scenario: $('#scenario').value || null });
     $('#menuMsg').textContent = '';
     $('#modal').classList.add('hidden');
     selectRegion(null);

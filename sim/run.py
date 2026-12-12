@@ -43,8 +43,9 @@ def load_policy(path: str | None, cfg: Config) -> dict[int, list[LeverChange]]:
     return out
 
 
-def run(until_year: int = 2050, policy: str | None = None, seed: int = 1, cfg: Config | None = None) -> World:
-    cfg = cfg or Config()
+def run(until_year: int = 2050, policy: str | None = None, seed: int = 1, cfg: Config | None = None,
+        scenario: str | None = None) -> World:
+    cfg = cfg or Config(scenario=scenario)
     plan = load_policy(policy, cfg)
     w = World(cfg, seed=seed)
     end = min(cfg.end_tick, (dt.date(until_year, 12, 31) - cfg.start_date).days // 7)
@@ -133,13 +134,14 @@ def main():
     ap.add_argument("--until", type=int, default=2050)
     ap.add_argument("--policy")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--scenario", help="start-of-game scenario from data/params.yaml `scenarios` (spec owner-spending)")
     ap.add_argument("--out", default="out/run")
     ap.add_argument("--no-plot", action="store_true")
     ap.add_argument("--report", action="store_true", help="also write report.md and report.json (spec run-report)")
     ap.add_argument("--resolution", default="year", help="report resolution: year, quarter, month or week")
     a = ap.parse_args()
     t0 = time.time()
-    w = run(a.until, a.policy, a.seed)
+    w = run(a.until, a.policy, a.seed, scenario=a.scenario)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     write_csv(w, out / "indicators.csv")

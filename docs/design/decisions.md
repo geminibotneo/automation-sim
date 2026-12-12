@@ -2,6 +2,12 @@
 
 Why the model is the way it is. Each entry records a decision made while building, and the problem it solved. New entries are added with the spec or fix that makes them; headings name the spec as it is now called.
 
+## Owners satiate, hoard and give (spec [owner-spending](../specs/owner-spending.md), 2026-12-12)
+95. **Owners' spending grows with their real income per owner to the power 0.7; this replaces the fixed 30% share.** With a fixed share, owners' spending grew with profits (11× in North America by 2044) and hid the demand problem: in 2034 owners already spent more than all North American workers. 0.7 is the elasticity of consumption to lifetime income in US data (Straub 2019). It applies to owners' whole consumption (their needs are a small part of it), in real terms (deflated by their region's consumer prices), and never exceeds their income.
+96. **Cash never funds owners' consumption; it only backs investment** (replaces the consumption part of decision 7). The weekly 2% draw on cash, a third of it consumed, sent all owner money back into demand sooner or later. Now only its investment share is spent; the rest stays as idle cash.
+97. **Owners give 10% of their weekly surplus, paid like basic income in their region.** The surplus is what they would add to their cash this week; today's charity is already in the 2026 data as services and health care demand, so giving starts near zero.
+98. **Owners' behaviour is a start-of-game scenario, not a lever** (`scenarios` in `data/params.yaml`): it is an assumption about people, not a policy, so it stays fixed for the game.
+
 ## Human-only work (spec [human-only-work](../specs/human-only-work.md), 2026-12-12)
 91. **Two pops sell work machines can do only partly or not at all.** Every kind of work could be fully automated, so a fully automated world had no human jobs. Service workers (everyone serving customers in medical centres and service hubs) can be replaced by robots up to 80%; artisans (craft work in luxury goods) never. Their wages then depend on who buys services, health care and luxury goods.
 92. **The ceiling is per machine pop** (`phi_max_by_pop` in `data/tech.yaml`), not a new kind of work: one setting covers "partly automatable" and "human-only" (0), and any pop can get one later.

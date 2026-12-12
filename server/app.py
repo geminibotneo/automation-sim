@@ -214,11 +214,14 @@ async def time_action(body: TimeAction):
 # ------------------------------------------------------------------ sessions
 class NewGame(BaseModel):
     seed: int = 1
+    scenario: str | None = None     # spec owner-spending: a key of params.yaml `scenarios`, or none for the default
 
 
 @app.post("/api/new")
 async def new_game(body: NewGame):
-    return await game.new_game(body.seed)
+    if body.scenario and body.scenario not in game.cfg.scenarios:
+        raise HTTPException(400, f"unknown scenario {body.scenario}")
+    return await game.new_game(body.seed, body.scenario)
 
 
 # ------------------------------------------------------------------ server

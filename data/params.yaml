@@ -55,9 +55,11 @@ investment:
 households:
   savings: {knowledge_workers: 0.08, manual_workers: 0.04, researchers: 0.08, service_workers: 0.05, artisans: 0.04}
   dissave_rate: 0.02       # share of savings spent per week on top of income
-  owner_consumption: 0.30  # share of owners' net income consumed
+  owner_consumption: 0.30  # share of owners' net income consumed in 2026 (spec owner-spending: sets their 2026 spending)
   owner_investment: 0.65   # share of owners' net income invested
-  owner_balance_draw: 0.02  # share of owners' cash spent per week on top of income
+  owner_balance_draw: 0.02  # share of owners' cash drawn per week; only its investment share is spent (cash never funds consumption)
+  owner_luxury_eta: 0.7    # owners' spending grows with (real income per owner / 2026)^eta (Straub 2019: ~0.7); 1 = no satiation
+  owner_giving_share: 0.10 # share of owners' weekly surplus (what they would add to cash) given away as basic income in their region
   income_smoothing: 0.15
   wellbeing_smoothing: 0.05
 
@@ -111,3 +113,19 @@ stockpiling:
   init_weeks_hh: {food: 1.8, clothing: 3.6, household_goods: 3.6, luxury_goods: 3.6}
   init_fill: 0.70            # 2026: warehouses are sized so commercial storage starts this full
   idle_robot_wear: 0.0       # share of idle robot bodies retired a week (active robots: robots.retire_rate)
+
+# Start-of-game scenarios (spec owner-spending): assumptions about owners' behaviour, chosen when a
+# game starts (`sim.run --scenario`, `POST /api/new {scenario}`) and fixed for the game. Not levers.
+scenarios:
+  owners_hoard:
+    label: Owners hoard
+    description: Owners never spend more than in 2026 and give nothing away; everything else piles up as cash.
+    params: {households: {owner_luxury_eta: 0.0, owner_giving_share: 0.0}}
+  insatiable_owners:
+    label: Owners never tire of luxury
+    description: Owners' spending grows as fast as their income (no satiation).
+    params: {households: {owner_luxury_eta: 1.0}}
+  benevolent_owners:
+    label: Benevolent owners
+    description: Owners give away everything they would otherwise add to their cash.
+    params: {households: {owner_giving_share: 1.0}}

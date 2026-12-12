@@ -28,13 +28,21 @@ class Config:
 
     FILES = ["regions", "goods", "buildings", "pops", "needs", "tech", "levers", "params", "events"]
 
-    def __init__(self, data_dir: Path | str = DATA_DIR):
+    def __init__(self, data_dir: Path | str = DATA_DIR, scenario: str | None = None):
         data_dir = Path(data_dir)
         raw = {name: _load(data_dir / f"{name}.yaml") for name in self.FILES}
         self.raw = raw
         h = hashlib.sha256()
         for name in self.FILES:
             h.update((data_dir / f"{name}.yaml").read_bytes())
+        # start-of-game scenarios (spec owner-spending): named overrides of params, fixed for the game
+        self.scenarios = raw["params"].get("scenarios") or {}
+        self.scenario = scenario or None
+        if self.scenario:
+            assert self.scenario in self.scenarios, f"unknown scenario {self.scenario}; known: {sorted(self.scenarios)}"
+            for section, vals in self.scenarios[self.scenario]["params"].items():
+                raw["params"][section].update(vals)
+            h.update(self.scenario.encode())
         self.data_hash = h.hexdigest()[:16]
 
         # Regions

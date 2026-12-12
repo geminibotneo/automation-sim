@@ -1237,6 +1237,8 @@ class World:
         self.M_pop = np.where(s[None, :] > 0, s[None, :] * net / hh["dissave_rate"], 0.0)
         self.M_pop[:, CAP] = 0
         self.M_cap = np.maximum(net[:, CAP], 0) * (1 - ci) / hh["owner_balance_draw"]
+        # 2026 income per owner, real (spec owner-spending): owners' spending follows it with satiation
+        self.own_y0 = np.maximum(net[:, CAP], 1e-12) / np.maximum(self.N[:, CAP] * K, 1e-300) / self._cpi(pb)
         self.gov_rev_s = rev.copy()
         self.transfers_s = ben.copy()
         self.avg_wage = aw.copy()
@@ -1409,7 +1411,15 @@ class World:
         inc_cap = np.maximum(self.inc_s[:, CAP], 0)
         draw = hh["owner_balance_draw"] * np.maximum(self.M_cap, 0)
         ci = hh["owner_consumption"] + hh["owner_investment"]
-        budget[:, CAP] = hh["owner_consumption"] * inc_cap + draw * hh["owner_consumption"] / ci
+        # Owners' spending follows their real income per owner with satiation (spec owner-spending):
+        # c = c0 · (y / y0)^eta, c0 their 2026 spending (the old steady state, income plus the cash draw's
+        # consumption share). Never more than income; cash is never drawn into consumption.
+        cpi = self._cpi(pb)
+        n_own = np.maximum(self.N[:, CAP] * K, 1e-300)
+        ratio = inc_cap / n_own / cpi / self.own_y0
+        own_c = hh["owner_consumption"] / ci * self.own_y0 * ratio ** hh["owner_luxury_eta"] * cpi * n_own
+        budget[:, CAP] = np.minimum(own_c, inc_cap)
+        # cash backs investment only: the investment share of the draw (unspent money stays as cash)
         invest = hh["owner_investment"] * inc_cap + draw * hh["owner_investment"] / ci
         # investment plan
         ip = P["investment"]
@@ -1643,14 +1653,22 @@ class World:
         if not frozen:
             self.auto_share_prev = lab["M"] / np.maximum(lab["D"], 1e-12)
         self.prod_last = auto_throughput
+        # Philanthropy (spec owner-spending): owners give a share of what they would add to their cash,
+        # paid like basic income to working-age people in their region
+        own_surplus = np.maximum(owner_change, 0)
+        give = hh["owner_giving_share"] * own_surplus
+        owner_change = owner_change - give
+        wa = self.part[:, WI] * self.N[:, WI]
+        gift = give[:, None] * wa / np.maximum(wa.sum(1, keepdims=True), 1e-300)
+        ubi_all = ubi + gift
         net = np.zeros((R, NP))
         net[:, CAP] = net_cap
-        net[:, WI] = gross - tax_w + ben_p[:, WI] + ubi
+        net[:, WI] = gross - tax_w + ben_p[:, WI] + ubi_all
         # net income per person in households with and without a job (spec going-without)
         share_e = np.where(self.N > 0, self.emp / np.maximum(self.N, 1e-300), 0.0)
         net_hh = np.zeros((R, NP, 2))
-        net_hh[:, WI] = np.stack([gross - tax_w + ben_idle_p + ubi * share_e[:, WI],
-                                  ben_p[:, WI] - ben_idle_p + ubi * (1 - share_e[:, WI])], -1)
+        net_hh[:, WI] = np.stack([gross - tax_w + ben_idle_p + ubi_all * share_e[:, WI],
+                                  ben_p[:, WI] - ben_idle_p + ubi_all * (1 - share_e[:, WI])], -1)
         net_hh[:, CAP, 0] = net_cap
         people_hh = hh_groups["people"]
         pp = np.where(people_hh > 0, net_hh / np.maximum(people_hh * K, 1e-300), self.inc_pp_s)
@@ -1866,7 +1884,7 @@ class World:
         self._track_demand(Q, D, S, productivity, mrel, mrel_ref)
         # 10 indicators and events -------------------------------------------
         self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rd_w", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "trade_q", "trade_p", "trade_sur", "op",
-                                                                     "qc", "qprov", "tiers", "stock_flows", "rel", "demo_out", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross", "tax_w", "tax_cap", "tax_auto", "ben", "ben_p", "ubi", "ben_idle_p", "ben_lead", "quits", "rejoins", "rt_in", "rt_out", "idle_p", "worked", "wage_lead", "free")}
+                                                                     "qc", "qprov", "tiers", "stock_flows", "rel", "demo_out", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross", "tax_w", "tax_cap", "tax_auto", "ben", "ben_p", "ubi", "gift", "give", "ben_idle_p", "ben_lead", "quits", "rejoins", "rt_in", "rt_out", "idle_p", "worked", "wage_lead", "free")}
         if self.tick >= 0:
             self._record(locals())
         elif self.tick == -1:
@@ -1974,6 +1992,9 @@ class World:
         net = v["net"]
         netp = np.maximum(net, 0)
         put("owner_income_share", netp[:, CAP] / np.maximum(netp.sum(1), 1e-12), netp[:, CAP].sum() / max(netp.sum(), 1e-12))
+        put("owner_cash", np.maximum(self.M_cap, 0))                    # spec owner-spending
+        put("owner_cash_to_gdp", np.maximum(self.M_cap, 0) / np.maximum(gdp, 1e-12), max(self.M_cap.clip(0).sum(), 0) / max(gdp.sum(), 1e-12))
+        put("owner_spending", cons[:, CAP])
         # Gini over pop groups (per-capita net income, person weighted), per region and world
         def gini(inc, w):
             o = np.argsort(inc)
@@ -2118,6 +2139,8 @@ class World:
             put("invest_use.buildings", plan["funded"][:, : c.B].sum(1))
             put("invest_use.robots", plan["funded"][:, c.B])
             put("invest_use.unspent", plan["unspent"])
+            put("owner_surplus", v["own_surplus"])
+            put("philanthropy", v["give"])
         else:       # settle-in rule (the provisional week 0): targets are today's stock, nothing unspent
             for b, name in enumerate(c.buildings):
                 put(f"target.{name}", self.buildings[:, b] + self.build_progress[:, b])
@@ -2129,6 +2152,8 @@ class World:
             put("invest_use.buildings", cp - maint)
             put("invest_use.robots", v["rb_val"])
             put("invest_use.unspent", np.zeros(R))
+            put("owner_surplus", v["own_surplus"])
+            put("philanthropy", v["give"])
         # stocks and storage (spec stockpiling)
         st = self._storage()
         held = self.stock_comm + self.stock_hh.sum(1)
