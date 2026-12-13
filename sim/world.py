@@ -505,6 +505,10 @@ class World:
         basket = self.cfg.need_basic + self.cfg.need_everyday
         return (pb * basket).sum(1) / basket.sum()
 
+    def _owner_cpi(self, pb: np.ndarray) -> np.ndarray:
+        """Price index of owners' luxury-tier basket (2026 ≈ 1; spec owner-spending)."""
+        return (pb * self.cfg.luxury).sum(1)
+
     def workers(self):
         """Employed workers (millions) of each worker pop (R, NW)."""
         WI = self.cfg.WI
@@ -704,7 +708,7 @@ class World:
         rd_w[:, c.rd_support] += credits * (1 - s) / prices[:, c.WG[c.rd_support]]
         return rd_w
 
-    def _place_machines(self, D, pb, pol):
+    def _place_machines(self, D, pb, pol, active_agents=None, active_robots=None):
         """Where agents and robots are in service this week (spec worker-pops): decided once per
         week against D (R, NW), the work wanted last week, from last week's placement and the
         switching rule; every labor pass of the week uses this placement."""
@@ -718,7 +722,7 @@ class World:
         # agents: owned by a region and carrying its agent technology; each owner's agents
         # work wherever in the world, and on whichever mental work, they earn most after the
         # work region's tax (specs research, government, worker-pops). Arrays: owner x work region x mental work.
-        avail = self.agents * self.compute_fill
+        avail = (self.agents if active_agents is None else active_agents) * self.compute_fill
         cost_a = self.ca * self.pg[c.gi["compute"]] + self.ea * self.pg[c.gi["energy"]]   # per owner
         ta = pol["automation_tax.agents"]                                                 # by work region
         v = self.qa[:, None, None] * (prod[:, Mi] * wage[:, Mi])[None, :, :]   # gross value of one agent
@@ -793,7 +797,7 @@ class World:
                 used[j, m] += take * per[o, j, m]
         # robots: regional, on the physical work that pays best (owners count automation_tax.robots
         # in deployment and returns, spec government)
-        avail_r = self.robots * self.compute_fill
+        avail_r = (self.robots if active_robots is None else active_robots) * self.compute_fill
         tr = pol["automation_tax.robots"]
         vr = self.qr[:, None] * prod[:, Pi] * wage[:, Pi]
         vr_net = vr * (1.0 - tr[:, None])
@@ -878,7 +882,7 @@ class World:
         phi_m[:, Pi] = np.where(depR > 0, self.phi_w[:, Pi], 0.0)
         mr_, cost_r, avail_r = pl["mr_"], pl["cost_r"], pl["avail_r"]
         vr_net = pl["vr_net"]
-        best_r = vr_net.max(1)
+        best_r = np.where(c.phi_cap[Pi] > 0, vr_net, 0.0).max(1)
         # the next robot bought: the best work with room left; with no room it would sit idle and earn nothing
         open_w = (capR - depR > 1e-9) & (mr_ > 0)
         next_r = np.where(open_w, vr_net, 0.0).max(1)
@@ -1044,11 +1048,12 @@ class World:
                     unspent=np.maximum(money - funded.sum(1), 0.0))
         return cp_val, rb_val, plan
 
-    def _upkeep(self, lab):
+    def _upkeep(self, lab, active_agents=None):
         """Machines' running needs (R, G): every agent, idle ones too (owners keep them as a reserve
-        and pay for it), and only robots at work (an idle robot body is switched off; spec worker-pops)."""
+        and pay for it), and only robots in service. A funding trial may temporarily switch off
+        unaffordable machines (spec owner-spending)."""
         c = self.cfg
-        a = self.agents
+        a = self.agents if active_agents is None else active_agents
         rb = lab["robots_dep"]
         q = np.zeros((c.R, c.G))
         q[:, c.gi["compute"]] = (a * self.ca + rb * self.cr) * K
@@ -1238,13 +1243,13 @@ class World:
         self.M_pop[:, CAP] = 0
         self.M_cap = np.maximum(net[:, CAP], 0) * (1 - ci) / hh["owner_balance_draw"]
         # 2026 income per owner, real (spec owner-spending): owners' spending follows it with satiation
-        self.own_y0 = np.maximum(net[:, CAP], 1e-12) / np.maximum(self.N[:, CAP] * K, 1e-300) / self._cpi(pb)
+        self.own_y0 = np.maximum(net[:, CAP], 1e-12) / np.maximum(self.N[:, CAP] * K, 1e-300) / self._owner_cpi(pb)
         self.gov_rev_s = rev.copy()
         self.transfers_s = ben.copy()
         self.avg_wage = aw.copy()
         self.calib_profit = profit
         self.prov_pp = prov
-        self.rob_marg = self.qr * c.prod_w[:, Pi].max(1)
+        self.rob_marg = self.qr * np.where(c.phi_cap[Pi] > 0, c.prod_w[:, Pi], 0.0).max(1)
         if c.stock_on:
             self._calibrate_stocks(dem, q)
 
@@ -1328,6 +1333,36 @@ class World:
         return np.mean(rows, axis=0)[:self.cfg.R] * 52 if rows else np.zeros(self.cfg.R)
 
     # ------------------------------------------------------------------- tick
+    def set_tax_auto(self, auto: bool, region: str | None = None):
+        """Explicitly switch regional or global income taxation between automatic
+        (laissez-faire balanced budget) and manual mode (spec government)."""
+        if region is not None:
+            if region not in self.cfg.ri:
+                raise LeverError(f"unknown region '{region}'")
+            i = self.cfg.ri[region]
+            self.tax_auto[i] = bool(auto)
+            if not auto:
+                self.tax_scale[i] = 1.0
+        else:
+            self.tax_auto[:] = bool(auto)
+            if not auto:
+                self.tax_scale[:] = 1.0
+
+    def describe_levers(self) -> list[dict]:
+        """Lever definitions with effective income-tax rates and automatic-taxation state."""
+        items = self.levers.describe()
+        eff = self.levers.resolved()
+        fiscal.apply_tax_scale(self, eff)
+        for item in items:
+            if item["lever"] == "income_tax":
+                item["tax_auto"] = {r: bool(self.tax_auto[i]) for i, r in enumerate(self.cfg.regions)}
+                item["tax_scale"] = {r: round(float(self.tax_scale[i]), 4) for i, r in enumerate(self.cfg.regions)}
+                item["effective"] = {
+                    r: {k: round(float(eff[f"income_tax.{k}"][i]), 4) for k in item["keys"]}
+                    for i, r in enumerate(self.cfg.regions)
+                }
+        return items
+
     def apply_changes(self, changes):
         for ch in changes:
             if isinstance(ch, dict):
@@ -1345,6 +1380,8 @@ class World:
         if changes:
             self.apply_changes(changes)
         pol = self.levers.resolved()
+        if not frozen:
+            fiscal.apply_tax_scale(self, pol)
         # 2 technology
         if not frozen and self.rd_units_last.sum() > 0:
             if self.rd0 is None:        # the 2026 leader advances at the old world speed
@@ -1409,18 +1446,23 @@ class World:
         s = c.savings
         budget = (1 - s[None, :]) * self.inc_s + hh["dissave_rate"] * np.maximum(self.M_pop, 0)
         inc_cap = np.maximum(self.inc_s[:, CAP], 0)
-        draw = hh["owner_balance_draw"] * np.maximum(self.M_cap, 0)
         ci = hh["owner_consumption"] + hh["owner_investment"]
         # Owners' spending follows their real income per owner with satiation (spec owner-spending):
         # c = c0 · (y / y0)^eta, c0 their 2026 spending (the old steady state, income plus the cash draw's
-        # consumption share). Never more than income; cash is never drawn into consumption.
-        cpi = self._cpi(pb)
+        # consumption share). Deflated by owners' luxury-tier price index; never more than income.
+        own_p = self._owner_cpi(pb)
         n_own = np.maximum(self.N[:, CAP] * K, 1e-300)
-        ratio = inc_cap / n_own / cpi / self.own_y0
-        own_c = hh["owner_consumption"] / ci * self.own_y0 * ratio ** hh["owner_luxury_eta"] * cpi * n_own
+        ratio = inc_cap / n_own / own_p / self.own_y0
+        own_c = hh["owner_consumption"] / ci * self.own_y0 * ratio ** hh["owner_luxury_eta"] * own_p * n_own
         budget[:, CAP] = np.minimum(own_c, inc_cap)
-        # cash backs investment only: the investment share of the draw (unspent money stays as cash)
-        invest = hh["owner_investment"] * inc_cap + draw * hh["owner_investment"] / ci
+        # Investment and R&D come from income (matching 2026 steady state); idle cash is not pushed into
+        # investment or R&D, and only backstops building maintenance (above the liquidity buffer) in a slump.
+        if frozen:
+            draw = hh["owner_balance_draw"] * np.maximum(self.M_cap, 0)
+            invest = hh["owner_investment"] * inc_cap + draw * hh["owner_investment"] / ci
+        else:
+            invest = np.minimum(hh["owner_investment"] / ci * inc_cap,
+                                np.maximum(inc_cap - budget[:, CAP], 0))
         # investment plan
         ip = P["investment"]
         # Research follows the bills it could cut (spec research): mental work -> agent research,
@@ -1497,24 +1539,19 @@ class World:
                 cp_val[r] = (spend - rb_val[r]) * w[: c.B] / max(w[: c.B].sum(), 1e-12)
             self.inv_plan = None
         else:
+            # Cash above the liquidity buffer backstops maintenance in a slump, and up to
+            # owner_invest_draw of remaining spare cash can fund profitable projects (not R&D).
+            maint_short = np.maximum(maint_val.sum(1) - rest, 0.0)
+            avail_cash = np.maximum(self.M_cap - inc_cap * P["fiscal"]["owner_buffer_weeks"], 0.0)
+            maint_draw = np.minimum(maint_short, avail_cash)
+            spare_cash = np.maximum(avail_cash - maint_draw, 0.0)
+            inv_draw = hh.get("owner_invest_draw", 0.0) * spare_cash
+            rest = rest + maint_draw + inv_draw
+            opening_alloc = None if self.alloc_s is None else self.alloc_s.copy()
             cp_val, rb_val, self.inv_plan = self._invest_plan(rest, maint_val, roi, pb)
         # Government's requested primary spending at this week's prices.
         rd_requested = pol["rd_funding"] * np.maximum(self.gov_rev_s, 0)
         kshare = ip["rd_work_share"]
-        stk = q_restock = hhp = None
-        if c.stock_on:
-            # Stocks (spec stockpiling): pops fill their pantries out of their budgets, owners
-            # restock towards their targets; both buy on the markets like everyone else.
-            qc_full = self._consume(budget, pb, self.prov_pp)[0]     # what pops would buy to consume
-            hhp = self._pantry_plan(budget, pb, frozen, qc_full)
-            qc_eat, tiers, qprov, hh_groups = self._consume(budget - hhp["cost"], pb, self.prov_pp)
-            qc = qc_eat + hhp["q"]
-            cplan = self._comm_plan(frozen, rb_val / pb[:, grb] * self._space_factor()[:, grb])
-            q_restock = cplan["restock"]
-            stk = dict(avail=self.stock_comm.copy(), target=cplan["target"], own=q_restock + hhp["q"].sum(1))
-        else:
-            qc, tiers, qprov, hh_groups = self._consume(budget, pb, self.prov_pp)
-        private_demand = qc.sum(1)
         gs, gh = c.gi["services"], c.gi["health_care"]
         gc, ge, gm = c.gi["compute"], c.gi["energy"], c.gi["machines"]
         q_pub_requested = np.zeros((R, G))
@@ -1543,8 +1580,29 @@ class World:
 
         # Clear trial orders before committing any payments. Tax receipts and
         # actual fills from a trial can fund only that same trial's outlays.
-        max_trials = 12
+        line_scale = np.ones((R, L))
+        mach_scale = np.ones(R)
+        operating_scale = np.ones(R)
+        restock_scale = np.ones(R)
+        max_trials = 64
+        # Reserve enough final passes for a funding failure to propagate through
+        # all regions: suspend unfunded orders/operations rather than overdrawing.
+        fallback_trial = max_trials - 2 * R - 4
         for attempt in range(max_trials):
+            stk = q_restock = hhp = None
+            if c.stock_on:
+                # Stocks (spec stockpiling): pops fill their pantries out of their budgets, owners
+                # restock towards their targets; both buy on the markets like everyone else.
+                qc_full = self._consume(budget, pb, self.prov_pp)[0]     # what pops would buy to consume
+                hhp = self._pantry_plan(budget, pb, frozen, qc_full)
+                qc_eat, tiers, qprov, hh_groups = self._consume(budget - hhp["cost"], pb, self.prov_pp)
+                qc = qc_eat + hhp["q"]
+                cplan = self._comm_plan(frozen, rb_val / pb[:, grb] * self._space_factor()[:, grb])
+                q_restock = cplan["restock"] * restock_scale[:, None]
+                stk = dict(avail=self.stock_comm.copy(), target=cplan["target"], own=q_restock + hhp["q"].sum(1))
+            else:
+                qc, tiers, qprov, hh_groups = self._consume(budget, pb, self.prov_pp)
+            private_demand = qc.sum(1)
             rd_gov = rd_requested * scale
             rd_val = rd_cap + rd_gov
             rd_w = self._rd_work(rd_val * kshare, self.preg)       # work research buys (units)
@@ -1555,7 +1613,8 @@ class World:
             if q_restock is not None:
                 fixed = fixed + q_restock
             # 4/5 labor, goods, production (a few passes so input shortages limit output)
-            Q0 = self.cap[:, c.line_building] * self.util * self.mix * productivity
+            Q0 = self.cap[:, c.line_building] * self.util * self.mix * productivity * line_scale
+            active_agents = self.agents * mach_scale
             Q = Q0
             need = A > 0
             # The scarcest input limits output. Goods: limit from the latest pass. Labor: its supply
@@ -1564,10 +1623,10 @@ class World:
             lab_lim = np.ones_like(Q0)
             # machines are placed once a week, against the work wanted last week (spec worker-pops)
             D_ref = self.D_want if self.D_want is not None else self._work_demand(Q0, A) + rd_w
-            pl = self._place_machines(D_ref, pb, pol)
+            pl = self._place_machines(D_ref, pb, pol, active_agents, self.robots * mach_scale)
             for _ in range(3):
                 lab = self._labor(Q, A, rd_w, pb, pol, pl)
-                q_up = self._upkeep(lab)
+                q_up = self._upkeep(lab, active_agents)
                 D, Din, S, F, SR, Fin, rel = self._clear(Q, A, fixed, q_up, stk)
                 Fg = np.where(c.is_labor[None, :], 1.0, Fin)
                 Fl = np.ones_like(F)
@@ -1579,7 +1638,7 @@ class World:
             # labor wanted if only goods (not workers) limited output: sets vacancies
             lab_plan = self._labor(Q0 * lim_g, A, rd_w, pb, pol, pl)
             lab = self._labor(Q, A, rd_w, pb, pol, pl)
-            q_up = self._upkeep(lab)
+            q_up = self._upkeep(lab, active_agents)
             D, Din, S, F, SR, Fin, rel = self._clear(Q, A, fixed, q_up, stk)
             fw = lab["f"]
             wage = self.preg[:, c.WG]
@@ -1630,22 +1689,94 @@ class World:
             primary = transfers + rd_spent_gov + pub_spent
             gov_rev = tax_w.sum(1) + tax_cap + tax_auto
             owner_change = net_cap - cons[:, CAP] - inv_spent_cp - inv_spent_rb - rd_spent_cap
+            restock_spent = np.zeros(R)
             if q_restock is not None:       # owners pay for restocking out of their cash (spec stockpiling)
                 restock_spent = (q_restock * F * pb)[:, nonlab].sum(1)
                 owner_change = owner_change - restock_spent
+            # All owner purchases share one cash constraint. Re-clear reduced orders,
+            # rather than clipping the cash ledger after goods have been delivered.
+            if not frozen:
+                purchases = cons[:, CAP] + inv_spent_cp + inv_spent_rb + rd_spent_cap
+                if q_restock is not None:
+                    purchases += restock_spent
+                funds_owner = np.maximum(self.M_cap + net_cap, 0)
+                short_owner = purchases > funds_owner + 1e-10
+                if short_owner.any():
+                    if attempt == max_trials - 1:
+                        raise RuntimeError("Owner funding trials did not converge")
+                    cut = np.ones(R)
+                    cut[short_owner] = 0.95 * funds_owner[short_owner] / purchases[short_owner]
+                    if attempt >= fallback_trial:
+                        cut[short_owner] = 0
+                    budget[:, CAP] *= cut
+                    rd_cap *= cut
+                    restock_scale *= cut
+                    rest *= cut
+                    # Re-plan against the smaller budget, preserving maintenance priority
+                    # and applying investment steering only once for this week.
+                    self.alloc_s = opening_alloc
+                    cp_val, rb_val, self.inv_plan = self._invest_plan(rest, maint_val, roi, pb)
+                    q_inv[:, gcp] = cp_val.sum(1) / pb[:, gcp]
+                    q_inv[:, grb] = rb_val / pb[:, grb]
+                insolvent = self.M_cap + net_cap < -1e-8
+                if insolvent.any():
+                    if attempt == max_trials - 1:
+                        raise RuntimeError("Owner operating funding trials did not converge")
+                    # Curtail only loss-making production lines and loss-making machine operations
+                    # so profitable lines keep running while owners stay solvent.
+                    lo = c.line_output
+                    in_unit = (A[:, :, nonlab] * (Fin[:, nonlab] * pb[:, nonlab])[:, None, :]).sum(-1)
+                    lab_unit = (A[:, :, c.WG] * (fw * wage)[:, None, :]).sum(-1)
+                    line_net = Q * (SR[:, lo] * ps[:, lo] - in_unit - lab_unit)
+                    mach_net = lab["agent_rev_net_owner"] + robot_rev - tax_robots - upkeep
+                    for r in np.flatnonzero(insolvent):
+                        deficit = -(self.M_cap[r] + net_cap[r])
+                        loss_lines = line_net[r] < -1e-12
+                        loss_mach = mach_net[r] < -1e-12
+                        tot_loss = (-line_net[r, loss_lines]).sum() + (-mach_net[r] if loss_mach else 0.0)
+                        if attempt >= fallback_trial:
+                            if tot_loss > 1e-12:
+                                line_scale[r, loss_lines] = 0.0
+                                if loss_mach:
+                                    mach_scale[r] = 0.0
+                            else:
+                                line_scale[r] = 0.0
+                                mach_scale[r] = 0.0
+                        elif tot_loss > 1e-12:
+                            cut_r = float(np.clip(1.0 - 1.05 * deficit / tot_loss, 0.0, 0.8))
+                            line_scale[r, loss_lines] *= cut_r
+                            if loss_mach:
+                                mach_scale[r] *= cut_r
+                        else:
+                            cut_r = float(np.minimum(0.8, 0.95 * max(self.M_cap[r], 0.0) / max(-net_cap[r], 1e-12)))
+                            line_scale[r] *= cut_r
+                            mach_scale[r] *= cut_r
+                    operating_scale = np.minimum(line_scale.min(1), mach_scale)
+                if short_owner.any() or insolvent.any():
+                    continue
+            # Philanthropy (spec owner-spending): owners give a share of their weekly surplus
+            # plus an optional annual share of spare cash above the liquidity buffer (deducted before credit check).
+            own_surplus = np.maximum(owner_change, 0)
+            give = hh["owner_giving_share"] * own_surplus
+            w_give = hh.get("owner_wealth_giving", 0.0)
+            if not frozen and w_give > 0:
+                spare_give = np.maximum(self.M_cap + owner_change - give - inc_cap * P["fiscal"]["owner_buffer_weeks"], 0.0)
+                give = give + (w_give / 52.0) * spare_give
             if not financed:
                 break
-            credit = np.minimum(opening_credit, fiscal.credit_available(self, annual_gdp, self.M_cap + owner_change))
+            credit = np.minimum(opening_credit, fiscal.credit_available(self, annual_gdp, self.M_cap + owner_change - give))
             funds = np.maximum(self.M_gov + gov_rev + credit - self.interest_arrears - interest_due, 0)
             short = primary > funds + 1e-12
             if not short.any():
                 break
-            if attempt == max_trials - 2:
+            if attempt >= fallback_trial:
                 # A cut in one region can reduce another's receipts. This
                 # fallback commits no primary outlays if trials don't converge.
                 scale[:] = 0
             else:
                 scale[short] *= 0.98 * funds[short] / primary[short]
+        else:
+            raise RuntimeError("Private/public funding trials did not converge")
         self.dep_prev = lab["dep_oj"]
         self.avail_prev = pl["avail"]
         self.rob_on = lab["robots_dep"].copy()      # robots in service: those at work (spec worker-pops)
@@ -1653,13 +1784,12 @@ class World:
         if not frozen:
             self.auto_share_prev = lab["M"] / np.maximum(lab["D"], 1e-12)
         self.prod_last = auto_throughput
-        # Philanthropy (spec owner-spending): owners give a share of what they would add to their cash,
-        # paid like basic income to working-age people in their region
-        own_surplus = np.maximum(owner_change, 0)
-        give = hh["owner_giving_share"] * own_surplus
         owner_change = owner_change - give
         wa = self.part[:, WI] * self.N[:, WI]
-        gift = give[:, None] * wa / np.maximum(wa.sum(1, keepdims=True), 1e-300)
+        g_share = float(np.clip(hh.get("owner_giving_global_share", 0.0), 0.0, 1.0))
+        gift_home = ((1.0 - g_share) * give)[:, None] * wa / np.maximum(wa.sum(1, keepdims=True), 1e-300)
+        gift_global = (g_share * give.sum()) * wa / max(float(wa.sum()), 1e-300)
+        gift = gift_home + gift_global
         ubi_all = ubi + gift
         net = np.zeros((R, NP))
         net[:, CAP] = net_cap
@@ -1679,6 +1809,8 @@ class World:
             financing = None
         else:
             financing = fiscal.settle(self, annual_gdp, credit, interest_due, gov_rev, primary)
+            fiscal.update_tax_scale(self, gov_rev, sum(requested.values()), interest_due,
+                                    financing["reserve_interest"])
         gov_spend = primary + (interest_due if financed else 0)
         actual = dict(zip(fiscal.SPENDING, (pub_spent, rd_spent_gov, ben, ubi.sum(1))))
         g = c.is_global
@@ -1883,7 +2015,7 @@ class World:
             self.stock_comm[:, c.rb_good] = self.robots * self.body_cost * K
         self._track_demand(Q, D, S, productivity, mrel, mrel_ref)
         # 10 indicators and events -------------------------------------------
-        self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rd_w", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "trade_q", "trade_p", "trade_sur", "op",
+        self.last = {k: v for k, v in locals().items() if k in ("lab", "lab_plan", "D", "S", "F", "Fin", "Din", "SR", "Q", "Q0", "mrel", "budget", "invest", "cons", "inv_spent_cp", "inv_spent_rb", "rd_spent_cap", "restock_spent", "operating_scale", "attempt", "fallback_trial", "net_cap", "rd_cap", "cp_val", "rb_val", "q_pub", "q_inv", "q_rd", "q_up", "rd_w", "line_rev", "line_inputs", "line_labor", "agent_rev", "robot_rev", "upkeep", "logistics", "trade_q", "trade_p", "trade_sur", "op",
                                                                      "qc", "qprov", "tiers", "stock_flows", "rel", "demo_out", "hh_groups", "hh_without", "hh_severe", "net_hh", "fill_basic", "fill_every", "pb", "net", "gross", "tax_w", "tax_cap", "tax_auto", "ben", "ben_p", "ubi", "gift", "give", "ben_idle_p", "ben_lead", "quits", "rejoins", "rt_in", "rt_out", "idle_p", "worked", "wage_lead", "free")}
         if self.tick >= 0:
             self._record(locals())
@@ -1992,8 +2124,8 @@ class World:
         net = v["net"]
         netp = np.maximum(net, 0)
         put("owner_income_share", netp[:, CAP] / np.maximum(netp.sum(1), 1e-12), netp[:, CAP].sum() / max(netp.sum(), 1e-12))
-        put("owner_cash", np.maximum(self.M_cap, 0))                    # spec owner-spending
-        put("owner_cash_to_gdp", np.maximum(self.M_cap, 0) / np.maximum(gdp, 1e-12), max(self.M_cap.clip(0).sum(), 0) / max(gdp.sum(), 1e-12))
+        put("owner_cash", self.M_cap)                    # spec owner-spending
+        put("owner_cash_to_gdp", self.M_cap / np.maximum(gdp, 1e-12), self.M_cap.sum() / max(gdp.sum(), 1e-12))
         put("owner_spending", cons[:, CAP])
         # Gini over pop groups (per-capita net income, person weighted), per region and world
         def gini(inc, w):
@@ -2063,7 +2195,7 @@ class World:
             financing = dict.fromkeys((*fiscal.FLOWS, *fiscal.STOCKS), np.zeros(R))
             annual_gdp = gdp * 52 if provisional else v["annual_gdp"]
             financing.update(treasury_cash=np.maximum(self.M_gov, 0), legacy_debt=self.legacy_debt,
-                             annual_gdp=annual_gdp)
+                             annual_gdp=annual_gdp, tax_scale=self.tax_scale.copy())
             if self.fiscal_active:
                 financing["borrowing_headroom"] = fiscal.credit_available(self, annual_gdp, self.M_cap)
         revenue = v["gov_rev"] + financing["reserve_interest"]
@@ -2080,7 +2212,10 @@ class World:
         financing["primary_balance"] = revenue - v["primary"]
         financing["funding_reduction"] = sum(v["requested"].values()) * (1 - v["scale"])
         for name, value in financing.items():
-            put(f"gov_{name}", value)
+            if name == "tax_scale":
+                put("gov_tax_scale", value, (value * gdp).sum() / max(gdp.sum(), 1e-12))
+            else:
+                put(f"gov_{name}", value)
         # public services people received (spec government), and their share of basic + everyday needs
         prov_val = (v["qprov"] * v["pb"][:, None, :]).sum((1, 2))
         need = (c.need_basic + c.need_everyday)[None, None, :] * self.N[:, :, None] * c.living_standard[:, None, None] \

@@ -179,15 +179,28 @@ class LeverChanges(BaseModel):
     changes: list[dict]
 
 
+class TaxMode(BaseModel):
+    auto: bool
+    region: str | None = None
+
+
 @app.get("/api/levers")
 async def get_levers():
-    return game.world.levers.describe()
+    return game.world.describe_levers()
 
 
 @app.post("/api/levers")
 async def set_levers(body: LeverChanges):
     try:
         return await game.set_levers(body.changes)
+    except (GameError, LeverError) as e:
+        _err(e)
+
+
+@app.post("/api/tax_mode")
+async def set_tax_mode(body: TaxMode):
+    try:
+        return await game.set_tax_mode(body.auto, body.region)
     except (GameError, LeverError) as e:
         _err(e)
 

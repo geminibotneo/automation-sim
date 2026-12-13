@@ -520,17 +520,33 @@ const TABS = {
     S.levers = ls;
     const reg = S.region;
     const regName = reg ? S.map.regions.find(r => r.region === reg).name : null;
+    const itax = ls.find(l => l.lever === 'income_tax');
+    const taxAuto = itax && itax.tax_auto ? (reg ? itax.tax_auto[reg] : Object.values(itax.tax_auto).some(Boolean)) : false;
+    const taxScale = itax && itax.tax_scale ? (reg ? itax.tax_scale[reg] : avg(Object.values(itax.tax_scale))) : 1;
+    const taxBar = itax && itax.tax_auto ? `<div class="lever" style="margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border)">
+      <div class="ln"><b>Income taxation mode${reg ? ' · ' + esc(regName) : ' (all regions)'}</b>
+        <small>${taxAuto ? `Automatic balanced-budget scaling (×${f2(taxScale)})` : 'Manual fixed rates (×1.00)'}</small></div>
+      <span style="grid-column:span 3;text-align:right">
+        <button class="${taxAuto ? 'primary' : 'ghost'} small" data-tax-auto="true">Automatic</button>
+        <button class="${!taxAuto ? 'primary' : 'ghost'} small" data-tax-auto="false">Manual</button>
+      </span></div>` : '';
     const rows = ls.flatMap(l => (l.keys || [null]).map(k => {
       const gv = k ? l.global[k] : l.global;
       const ov = reg && l.overrides[reg] != null ? (k ? l.overrides[reg][k] : l.overrides[reg]) : undefined;
+      let effNote = '';
+      if (l.lever === 'income_tax' && l.effective && k) {
+        const ev = reg ? l.effective[reg][k] : avg(Object.values(l.effective).map(m => m[k]));
+        effNote = ` · <b>effective${reg ? '' : ' avg'}: ${(100 * ev).toFixed(1)}%</b>`;
+      }
       return `<div class="lever" title="${esc(l.description)}">
-        <div class="ln"><b>${pretty(l.lever)}${k ? ' · ' + pretty(k) : ''}</b><small>${esc(l.unit)}, ${l.min}–${l.max}</small></div>
+        <div class="ln"><b>${pretty(l.lever)}${k ? ' · ' + pretty(k) : ''}</b><small>${esc(l.unit)}, ${l.min}–${l.max}${effNote}</small></div>
         <input type="number" step="0.01" min="${l.min}" max="${l.max}" value="${gv}" data-l="${l.lever}" data-k="${k || ''}">
         ${reg ? `<input type="number" step="0.01" min="${l.min}" max="${l.max}" value="${ov ?? ''}" placeholder="${gv}" class="${ov != null ? 'ovr' : ''}" data-l="${l.lever}" data-k="${k || ''}" data-r="${reg}">
           <button class="ghost small" title="remove override" data-clear="${l.lever}|${k || ''}" ${ov == null ? 'disabled style="opacity:.3"' : ''}>✕</button>` : '<span></span><span></span>'}
       </div>`;
     })).join('');
     return `<p class="summary">Levers apply worldwide. ${reg ? `Values in the second column override them for ${esc(regName)} only.` : 'Select a region on the map to set regional overrides.'} Changes take effect at the next week.</p>
+      ${taxBar}
       <div class="leverHead"><span>Lever</span><span style="text-align:right">World</span><span style="text-align:right">${reg ? 'Region' : ''}</span><span></span></div>${rows}`;
   },
 
@@ -1044,6 +1060,12 @@ const AFTER = {
       catch { /* toast shown */ }
       refreshTab();
     }));
+    document.querySelectorAll('#tabBody [data-tax-auto]').forEach(b => b.onclick = async () => {
+      const auto = b.dataset.taxAuto === 'true';
+      await api('/api/tax_mode', { auto, region: S.region || null });
+      toast(`Income taxation ${S.region ? '(' + S.region.replace('_', ' ') + ') ' : ''}→ ${auto ? 'Automatic' : 'Manual'}`);
+      refreshTab();
+    });
     document.querySelectorAll('#tabBody [data-clear]').forEach(b => b.onclick = async () => {
       const [lever, key] = b.dataset.clear.split('|');
       const ch = { lever, value: null, region: S.region };

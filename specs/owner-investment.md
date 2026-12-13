@@ -13,7 +13,7 @@ Owners now invest the way firms plan capacity. Each option has a **target stock*
 ### Model
 Tick phase: the investment plan in the owners' budget step (`World._invest_plan`), from 2026. Each week, for each region:
 
-1. **Budget (unchanged).** Owners' investment money is `owner_investment` (65%) of their smoothed net income plus the investment share of their cash draw. **R&D** is taken first (spec research) and **maintenance** of operational buildings second (spec buildings). What remains is the money for new capital, `M`.
+1. **Budget (unchanged).** Owners' investment money is `owner_investment` (65%) of their smoothed net income, capped by what remains after planned consumption. Cash above the liquidity buffer can backstop maintenance; the pre-game settle-in retains its cash-draw calibration rule. All orders also obey the shared actual-income/cash constraint in [owner spending](owner-spending.md). **R&D** is taken first (spec research) and **maintenance** of operational buildings second (spec buildings). What remains is the money for new capital, `M`.
 
 2. **Options.** Every building type, plus robots.
 

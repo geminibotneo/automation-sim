@@ -96,7 +96,14 @@ class Game:
             self.world.apply_changes(parsed)
         msg = {"type": "levers", "tick": self.world.tick, "changes": [c.to_dict() for c in parsed]}
         self._publish(msg)
-        return {"ok": True, "takes_effect_at_tick": self.world.tick, "levers": self.world.levers.describe()}
+        return {"ok": True, "takes_effect_at_tick": self.world.tick, "levers": self.world.describe_levers()}
+
+    async def set_tax_mode(self, auto: bool, region: str | None = None) -> dict:
+        async with self.lock:
+            self.world.set_tax_auto(auto, region)
+        msg = {"type": "tax_mode", "tick": self.world.tick, "auto": bool(auto), "region": region}
+        self._publish(msg)
+        return {"ok": True, "takes_effect_at_tick": self.world.tick, "levers": self.world.describe_levers()}
 
     # ------------------------------------------------------------ sessions
     async def new_game(self, seed: int = 1, scenario: str | None = None) -> dict:

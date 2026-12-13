@@ -57,9 +57,12 @@ households:
   dissave_rate: 0.02       # share of savings spent per week on top of income
   owner_consumption: 0.30  # share of owners' net income consumed in 2026 (spec owner-spending: sets their 2026 spending)
   owner_investment: 0.65   # share of owners' net income invested
-  owner_balance_draw: 0.02  # share of owners' cash drawn per week; only its investment share is spent (cash never funds consumption)
+  owner_balance_draw: 0.02  # sets owners' 2026 opening cash
+  owner_invest_draw: 0.02   # share of spare cash above buffer offered to profitable projects each week (never consumption or R&D)
   owner_luxury_eta: 0.7    # owners' spending grows with (real income per owner / 2026)^eta (Straub 2019: ~0.7); 1 = no satiation
-  owner_giving_share: 0.10 # share of owners' weekly surplus (what they would add to cash) given away as basic income in their region
+  owner_giving_share: 0.10 # share of owners' weekly surplus (what they would add to cash) given away as basic income
+  owner_wealth_giving: 0.0 # annual share of spare cash above buffer given away as basic income (0.10 for philanthropists)
+  owner_giving_global_share: 0.0  # share of gifts distributed globally by working-age population (rest stays in home region)
   income_smoothing: 0.15
   wellbeing_smoothing: 0.05
 
@@ -72,8 +75,15 @@ fiscal:
   reserve_rate: 0.01
   reserve_term_weeks: 1040
   reserve_limit_income_weeks: 520
-  cb_speed: 0.15             # central bank liquidity response to log(cpi0 / cpi)
+  cb_speed: 0.0             # disabled by default; opt-in liquidity response to log(cpi0 / cpi)
   cb_max_weekly_rate: 0.05   # max weekly liquidity change as a share of weekly nominal GDP
+  auto_balance: true         # laissez-faire balanced-budget rule (spec government): scale income_tax toward outlays
+  auto_balance_speed: 0.10   # weekly adjustment speed of tax_scale
+  auto_balance_max_step: 0.25 # cap on relative revenue gap per week
+  auto_balance_debt_paydown: 0.005  # weekly correction of net assets toward target reserve
+  auto_balance_reserve_weeks: 1.0  # target net assets in weeks of requested primary spending
+  auto_balance_min_scale: 0.05
+  auto_balance_max_scale: 3.0
 
 # People are born, age and die (spec population). Rates per year.
 people:
@@ -117,15 +127,15 @@ stockpiling:
 # Start-of-game scenarios (spec owner-spending): assumptions about owners' behaviour, chosen when a
 # game starts (`sim.run --scenario`, `POST /api/new {scenario}`) and fixed for the game. Not levers.
 scenarios:
-  owners_hoard:
-    label: Owners hoard
-    description: Owners never spend more than in 2026 and give nothing away; everything else piles up as cash.
-    params: {households: {owner_luxury_eta: 0.0, owner_giving_share: 0.0}}
+  empire_builders:
+    label: Empire builders
+    description: Owners keep their own spending at 2026 levels, give nothing away, and pour spare cash into building more.
+    params: {households: {owner_luxury_eta: 0.0, owner_giving_share: 0.0, owner_wealth_giving: 0.0, owner_invest_draw: 0.02}}
+  philanthropists:
+    label: Philanthropists
+    description: Owners give away their weekly surplus plus 10% of spare cash per year as basic income, split between their home region and the world.
+    params: {households: {owner_giving_share: 1.0, owner_wealth_giving: 0.10, owner_giving_global_share: 0.5}}
   insatiable_owners:
     label: Owners never tire of luxury
     description: Owners' spending grows as fast as their income (no satiation).
     params: {households: {owner_luxury_eta: 1.0}}
-  benevolent_owners:
-    label: Benevolent owners
-    description: Owners give away everything they would otherwise add to their cash.
-    params: {households: {owner_giving_share: 1.0}}

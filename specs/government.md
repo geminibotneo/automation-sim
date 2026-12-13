@@ -22,14 +22,26 @@ Each region's government taxes, delivers public services, pays transfers, funds 
    - **Weekly settlement:** trial orders clear first. Interest and arrears are paid first; if funds fall short, the four primary spending lines scale by a common factor and the market clears again (bounded retries; if infeasible, zero primary outlays that week). Requested settings are preserved, actual outlays are shown, and unpaid interest accrues as arrears.
    - **Surpluses:** treasury cash above a working buffer repays principal first, then is lent to the region's owners as interest-bearing **reserve loans** within a cash-flow limit. Excess stays in the treasury.
    - `fiscal.enabled: false` restores the legacy signed-cash account.
-5. **Regional central-bank liquidity.** Each week, regional central banks adjust owners' cash in proportion to `log(cpi0 / cpi)` and weekly nominal GDP (capped at `cb_max_weekly_rate`), preventing real growth from causing runaway deflation. Tightening never pulls owner cash below its liquidity buffer. Net issuance is tracked in `cb_money` so `money_check` remains exact.
+5. **Optional regional central-bank liquidity (disabled by default).** `fiscal.cb_speed: 0` disables both issuance and withdrawal without disabling fiscal financing. When explicitly enabled, each week, regional central banks adjust liquidity in proportion to `log(cpi0 / cpi)` and weekly nominal GDP (capped at `cb_max_weekly_rate`), targeting the 2026 regional price level. This is a direct-transfer experiment, not a banking or interest-rate transmission model. Positive issuance (easing) goes to worker households' savings (`M_pop`, split by population) so it circulates even when owners hoard; negative issuance (tightening) withdraws from owners' cash above its liquidity buffer first, then from worker savings (`M_pop`) proportionally. Net issuance is tracked in `cb_money` so `money_check` remains exact.
+6. **Laissez-faire balanced-budget rule (minimalist government AI).** By default (`fiscal.auto_balance: true`), each region's government keeps spending at its lean baseline and adjusts its income tax rates proportionally via a regional `tax_scale` (starting at `1.0` in 2026) toward covering requested outlays and interest, while gradually restoring a target net financial reserve:
+   ```
+   debt = bonds + legacy_debt + interest_arrears
+   net_assets = treasury_cash + reserve_loans - debt
+   target_reserve = auto_balance_reserve_weeks × requested_primary
+   target_tax_revenue = max(requested_primary + interest_due
+       + auto_balance_debt_paydown × (target_reserve - net_assets) - reserve_interest, 0)
+   ```
+   The default reserve target is one week of requested spending; 0.5% of the gap enters the weekly revenue target. Interest received reduces required taxes; principal repayments are asset exchanges, not revenue. Stocks are measured after settlement. Reserve loans count at face value but are not immediately spendable: actual outlays still obey treasury liquidity and borrowing limits. Requested services remain the spending target even when deliveries fall short, so a temporary shortage does not permanently lower the service commitment.
+   - **Surplus** (revenue > target): cut `tax_scale` gradually so the government returns excess tax revenue to the private sector instead of hoarding surpluses in reserve loans.
+   - **Deficit** (revenue < target): raise `tax_scale` gradually to cover its bills.
+   - **Player control:** the rule leaves `levers` untouched and is toggled explicitly between **Automatic** and **Manual** per region or worldwide (`World.set_tax_auto`, `POST /api/tax_mode`). Editing `income_tax` while in Automatic mode changes relative base weights without resetting `tax_scale`; switching to Manual resets `tax_scale = 1.0`. `GET /api/levers` and the Policy tab display effective tax rates alongside the configured rates.
 
 ### Data / parameters
 - `data/levers.yaml`: `income_tax`, `automation_tax`, `public_spending`, `unemployment_benefit`, `basic_income`, `minimum_wage`, `rd_funding`.
-- `data/params.yaml`, `fiscal`: `enabled`, bond rate (3%/yr), debt ceiling (15% of trailing annual GDP), owner liquidity buffer, treasury buffer, reserve loan rate/repayment/cap, `cb_speed`, `cb_max_weekly_rate`.
+- `data/params.yaml`, `fiscal`: `enabled`, bond rate (3%/yr), debt ceiling (15% of trailing annual GDP), owner liquidity buffer, treasury buffer, reserve loan rate/repayment/cap, `cb_speed`, `cb_max_weekly_rate`, `auto_balance` (`auto_balance_speed`, `auto_balance_max_step`, `auto_balance_debt_paydown`, `auto_balance_reserve_weeks`, `auto_balance_min_scale`, `auto_balance_max_scale`).
 
 ### Indicators / API / dashboard
-- `public_provision_per_person`, `public_share_of_needs`, plus budget receipts, outlays, primary/overall balance, interest/arrears, debt, headroom, treasury cash, and reserve loans in `/api/metrics`.
+- `public_provision_per_person`, `public_share_of_needs`, `gov_tax_scale`, plus budget receipts, outlays, primary/overall balance, interest/arrears, debt, headroom, treasury cash, and reserve loans in `/api/metrics`.
 - **Pop pages:** in-kind public services income line; goods rows separate provided vs. bought.
 - **Budget view** (per region and world): requested vs. actual outlays, receipts by tax, balances, debt/headroom, treasury cash, reserve loans, and any financing shortfall reason. World ratios are computed from summed regional amounts.
 
@@ -43,5 +55,6 @@ Each region's government taxes, delivers public services, pays transfers, funds 
 - **Accounting and limits:** budgets reconcile per region every week; debt and reserve-loan flows reconcile against both parties; treasury cash stays nonnegative and borrowing stays within liquidity and debt-ceiling limits even under falling GDP, arrears, or extreme basic income; `money_check` stays near zero (`tests/test_fiscal.py`).
 
 ## Open questions
+- **Full government decision-making (future iteration):** replace or extend the minimalist laissez-faire `auto_balance` rule with richer government regimes (e.g. social-democratic / welfare expansion on surplus, austerity vs. tax hikes on deficit, political feedback from discontent / hardship, and regional divergence).
 - Should treasury surpluses keep going to owners as reserve loans by default, given who receives the cash and who bears loan losses?
 - Should public services remain equal per person, or be weighted toward lower-income households?

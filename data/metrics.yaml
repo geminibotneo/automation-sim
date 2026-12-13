@@ -189,7 +189,7 @@ metrics:
     world: sum
   owner_cash:
     group: Output and income
-    description: Owners' idle cash. Money owners neither spend, invest nor give away stays here; it only backs investment. A growing pile is money taken out of demand.
+    description: Owners' actual cash ledger. Unspent money stays here; it can fund maintenance, stock purchases and operating shortfalls. A growing pile is money taken out of demand.
     unit: bn credits
     world: sum
   owner_cash_to_gdp:
@@ -481,7 +481,7 @@ metrics:
     world: sum
   "gov_cb_issuance":
     group: Government
-    description: Weekly central bank liquidity added to (positive) or withdrawn from (negative) regional owner cash to keep consumer prices near 2026 levels.
+    description: Weekly central bank liquidity added to worker households' savings (positive) or withdrawn from regional owner cash (negative) to keep consumer prices near 2026 levels.
     unit: bn credits / week
     world: sum
   "gov_cb_money":
@@ -489,6 +489,11 @@ metrics:
     description: Cumulative net liquidity issued by the regional central bank (counterpart liability in monetary conservation).
     unit: bn credits
     world: sum
+  "gov_tax_scale":
+    group: Government
+    description: Multiplier on regional income tax rates set by the laissez-faire balanced-budget rule (1.0 in 2026; cut on surplus, raised on deficit; fixed at 1.0 once the player sets income_tax manually).
+    unit: ratio
+    world: GDP-weighted mean
   "gov_requested.*":
     group: Government
     description: Primary spending requested by current policies, before funding limits and market shortages.
