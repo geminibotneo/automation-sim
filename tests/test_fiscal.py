@@ -134,6 +134,7 @@ def deflation_and_settle(ctx, pct):
     w.pg *= factor
     w.preg *= factor
     ctx["cap_before"] = w.M_cap.copy()
+    ctx["pop_before"] = w.M_pop[:, w.cfg.WI].sum(1).copy()
     annual_gdp = np.full(w.cfg.R, 5200.0)
     zeros = np.zeros(w.cfg.R)
     ctx["flows"] = fiscal.settle(w, annual_gdp, zeros, zeros, zeros, zeros)
@@ -222,7 +223,7 @@ def check_funding_reduction_positive(ctx):
 
 @then("the government borrows during the run")
 def check_borrowing_occurred(ctx):
-    assert (ctx["world"].series("gov_borrowing")[1:] > 0).any()
+    assert (ctx["world"].series("gov_borrowing") > 0).any()
 
 
 @then("money is conserved on every tick")
@@ -288,7 +289,7 @@ def check_reserve_principal_repaid(ctx):
     assert (ctx["flows"]["reserve_principal_repaid"] > 0).all()
 
 
-@then("the central bank issues positive liquidity into owner cash")
+@then("the central bank issues positive liquidity into worker savings")
 def check_cb_positive_issuance(ctx):
     assert (ctx["flows"]["cb_issuance"] > 0).all()
 
@@ -298,13 +299,17 @@ def check_cb_money_matches(ctx):
     np.testing.assert_allclose(ctx["world"].cb_money, ctx["flows"]["cb_issuance"])
 
 
-@then("owner cash reflects issuance and reserve loan flows")
+@then("worker savings reflect issuance and owner cash reflects reserve loan flows")
 def check_owner_cash_flows(ctx):
     flows = ctx["flows"]
+    w = ctx["world"]
     np.testing.assert_allclose(
-        ctx["world"].M_cap - ctx["cap_before"],
-        flows["cb_issuance"] + flows["reserve_lent"]
-        - flows["reserve_principal_repaid"] - flows["reserve_interest"],
+        w.M_pop[:, w.cfg.WI].sum(1) - ctx["pop_before"],
+        flows["cb_issuance"],
+    )
+    np.testing.assert_allclose(
+        w.M_cap - ctx["cap_before"],
+        flows["reserve_lent"] - flows["reserve_principal_repaid"] - flows["reserve_interest"],
     )
 
 
@@ -327,14 +332,14 @@ def check_owner_cash_above_buffer(ctx):
 @then("cumulative central bank liquidity issuance is positive")
 def check_cumulative_cb_positive(ctx):
     w = ctx["world"]
-    assert w.series("gov_cb_issuance")[1:].sum() > 0
+    assert w.series("gov_cb_issuance").sum() > 0
     assert w.latest("gov_cb_money") > 0
 
 
 @then("cumulative central bank liquidity issuance is negative")
 def check_cumulative_cb_negative(ctx):
     w = ctx["world"]
-    assert w.series("gov_cb_issuance")[1:].sum() < 0
+    assert w.series("gov_cb_issuance").sum() < 0
     assert w.latest("gov_cb_money") < 0
 
 
@@ -377,7 +382,7 @@ def check_budget_api_regional_sum(ctx):
     regions = [ctx["client"].get("/api/state/budget", params={"region": region}).json()["metrics"]
                for region in w.cfg.regions]
     for name, value in ctx["world_budget"]["metrics"].items():
-        if name != "debt_to_gdp":
+        if name not in ("debt_to_gdp", "gov_tax_scale"):
             assert value == pytest.approx(sum(row[name] for row in regions))
 
 
@@ -386,3 +391,81 @@ def check_budget_api_debt_to_gdp(ctx):
     m = ctx["world_budget"]["metrics"]
     assert m["debt_to_gdp"] == pytest.approx(m["gov_debt"] / m["gov_annual_gdp"])
 
+
+@when("automatic taxation is switched to manual mode")
+def switch_tax_manual(ctx):
+    ctx["world"].set_tax_auto(False)
+
+
+@when("automatic taxation is switched back to automatic mode")
+def switch_tax_auto(ctx):
+    ctx["world"].set_tax_auto(True)
+
+
+@then("the regional tax scale rises above 1.0 to fund the deficit")
+def check_tax_scale_rises(ctx):
+    assert (ctx["world"].tax_scale > 1.0).all()
+
+
+@then("the regional tax scale resets to 1.0 under manual control")
+def check_tax_scale_resets(ctx):
+    w = ctx["world"]
+    assert not w.tax_auto.any()
+    np.testing.assert_array_equal(w.tax_scale, 1.0)
+
+
+@then("automatic taxation is active again")
+def check_tax_auto_restored(ctx):
+    assert ctx["world"].tax_auto.all()
+
+
+
+@given("monetary intervention is enabled")
+def enable_monetary_intervention(ctx):
+    w = ctx["world"]
+    w.cfg = copy.deepcopy(w.cfg)
+    w.cfg.params["fiscal"]["cb_speed"] = 0.15
+
+
+@pytest.mark.parametrize("price_factor", [0.5, 2.0])
+def test_monetary_intervention_disabled_by_default(make_world, price_factor):
+    w = make_world()
+    w.pg *= price_factor
+    w.preg *= price_factor
+    before = w.total_money()
+    z = np.zeros(w.cfg.R)
+    flows = fiscal.settle(w, w.annual_gdp(), z, z, z, z)
+    np.testing.assert_array_equal(flows["cb_issuance"], 0)
+    np.testing.assert_array_equal(w.cb_money, 0)
+    assert w.total_money() == pytest.approx(before)
+
+
+@pytest.mark.parametrize("cash,loans,bonds,arrears,interest,direction", [
+    (1000, 0, 0, 0, 0, -1),
+    (0, 1000, 0, 0, 0, -1),
+    (0, 0, 1000, 0, 0, 1),
+    (0, 0, 0, 1000, 0, 1),
+    (100, 0, 0, 0, 10, -1),
+    (100, 1000, 1000, 0, 0, 0),
+])
+def test_tax_rule_accounts_for_net_assets(make_world, cash, loans, bonds, arrears, interest, direction):
+    w = make_world()
+    w.M_gov[:] = cash
+    w.reserve_loans[:] = loans
+    w.bonds[:] = bonds
+    w.legacy_debt[:] = 0
+    w.interest_arrears[:] = arrears
+    w.tax_scale[:] = 1
+    fiscal.update_tax_scale(w, np.full(w.cfg.R, 100.), np.full(w.cfg.R, 100.),
+                            np.zeros(w.cfg.R), np.full(w.cfg.R, interest))
+    np.testing.assert_array_equal(np.sign(w.tax_scale - 1), direction)
+
+
+def test_reserve_rich_government_does_not_raise_zero_taxes(make_world):
+    w = make_world()
+    w.M_gov[:] = 1e6
+    w.reserve_loans[:] = 0
+    w.bonds[:] = w.legacy_debt[:] = w.interest_arrears[:] = 0
+    w.tax_scale[:] = 1
+    fiscal.update_tax_scale(w, np.zeros(w.cfg.R), np.ones(w.cfg.R), np.zeros(w.cfg.R))
+    np.testing.assert_array_equal(w.tax_scale, 1)

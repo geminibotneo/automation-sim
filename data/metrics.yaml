@@ -182,6 +182,31 @@ metrics:
     description: Owners' share of all net (after-tax, after-transfer) income.
     unit: share
     world: total / total
+  owner_spending:
+    group: Output and income
+    description: "What owners spend on consumption this week (spec owner-spending): their 2026 spending, growing with their real income per owner to the power owner_luxury_eta (0.7), never more than their income."
+    unit: bn credits / week
+    world: sum
+  owner_cash:
+    group: Output and income
+    description: Owners' actual cash ledger. Unspent money stays here; it can fund maintenance, stock purchases and operating shortfalls. A growing pile is money taken out of demand.
+    unit: bn credits
+    world: sum
+  owner_cash_to_gdp:
+    group: Output and income
+    description: Owners' idle cash in weeks of GDP, the headline measure of the demand gap (spec owner-spending).
+    unit: weeks of GDP
+    world: total / total
+  owner_surplus:
+    group: Output and income
+    description: What owners would add to their cash this week, after spending, investment, research and restocking, before giving.
+    unit: bn credits / week
+    world: sum
+  philanthropy:
+    group: Output and income
+    description: "Owners' gifts this week: owner_giving_share (10%) of their surplus, paid like basic income to working-age people in their region (spec owner-spending)."
+    unit: bn credits / week
+    world: sum
   gini:
     group: Output and income
     description: Gini coefficient of net income per person across the human pops (0 = equal, 1 = one group has everything).
@@ -456,7 +481,7 @@ metrics:
     world: sum
   "gov_cb_issuance":
     group: Government
-    description: Weekly central bank liquidity added to (positive) or withdrawn from (negative) regional owner cash to keep consumer prices near 2026 levels.
+    description: Weekly central bank liquidity added to worker households' savings (positive) or withdrawn from regional owner cash (negative) to keep consumer prices near 2026 levels.
     unit: bn credits / week
     world: sum
   "gov_cb_money":
@@ -464,6 +489,11 @@ metrics:
     description: Cumulative net liquidity issued by the regional central bank (counterpart liability in monetary conservation).
     unit: bn credits
     world: sum
+  "gov_tax_scale":
+    group: Government
+    description: Multiplier on regional income tax rates set by the laissez-faire balanced-budget rule (1.0 in 2026; cut on surplus, raised on deficit; fixed at 1.0 once the player sets income_tax manually).
+    unit: ratio
+    world: GDP-weighted mean
   "gov_requested.*":
     group: Government
     description: Primary spending requested by current policies, before funding limits and market shortages.
@@ -576,7 +606,7 @@ metrics:
     world: sum
   stock_hh.*:
     group: Stocks
-    description: Households' pantries of a storable consumer good (food, clothing, electronics, household goods), all pops together.
+    description: Households' pantries of a storable consumer good (food, clothing, household goods, luxury goods), all pops together.
     unit: bn units
     world: sum
   stock_weeks.*:

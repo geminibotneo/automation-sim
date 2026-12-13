@@ -44,18 +44,18 @@ goods:
     kind: consumer
     scope: global
     initial_production_share: [0.03, 0.06, 0.50, 0.25, 0.06, 0.06, 0.04]
-  - id: electronics
-    storable: true
-    spoilage: 0.004
-    kind: consumer
-    scope: global
-    initial_production_share: [0.07, 0.07, 0.70, 0.08, 0.04, 0.01, 0.03]
-  - id: household_goods
+  - id: household_goods            # includes electronics (phones, appliances): spec consumer-goods
     storable: true
     spoilage: 0.003
     kind: consumer
     scope: global
-    initial_production_share: [0.12, 0.15, 0.45, 0.10, 0.08, 0.05, 0.05]
+    initial_production_share: [0.104, 0.124, 0.53, 0.094, 0.067, 0.037, 0.044]   # 25:12 blend of household goods and electronics
+  - id: luxury_goods               # spec consumer-goods: hand-made items to sports cars; the luxury tier buys them
+    storable: true
+    spoilage: 0.003
+    kind: consumer
+    scope: global
+    initial_production_share: [0.20, 0.45, 0.20, 0.03, 0.04, 0.02, 0.06]   # rough: luxury brands are Europe-heavy
   - id: machines
     storable: true
     spoilage: 0.0
@@ -93,6 +93,14 @@ goods:
     kind: labor
     scope: regional
   - id: research_work      # spec researchers
+    storable: false
+    kind: labor
+    scope: regional
+  - id: service_work       # spec human-only-work: serving customers in health care and services
+    storable: false
+    kind: labor
+    scope: regional
+  - id: artisan_work       # spec human-only-work: craft work in luxury goods
     storable: false
     kind: labor
     scope: regional

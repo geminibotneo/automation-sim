@@ -34,7 +34,7 @@ workers:
   knowledge_workers:
     work: knowledge_work
     kind: mental
-    share: [0.370, 0.321, 0.196, 0.0797, 0.1492, 0.0598, 0.1485]   # 2026 knowledge workers minus researchers
+    share: [0.1409, 0.1320, 0.0808, 0.0290, 0.0523, 0.0202, 0.0514]   # 2026 knowledge workers minus researchers and those now service workers (tools/derive_human_only_pops.py)
     output_per_worker: [1900, 1350, 650, 180, 420, 140, 650]
     difficulty: 1.0
     retrain_in: 0.003
@@ -54,6 +54,21 @@ workers:
     output_per_worker: [2470, 1755, 845, 234, 546, 182, 845]   # 1.3x knowledge workers
     difficulty: 0.45               # agents can do research earlier than office work: ~26% of it in 2026, 96% ~3 years before office work (tuned)
     retrain_in: 0.0005             # the hardest work to enter
+  service_workers:                 # spec human-only-work: everyone serving customers in health care and services
+    work: service_work             # (nurses, carers, shop and hospitality staff; for now also doctors, teachers, lawyers)
+    kind: physical                 # robots can do up to 80% of it (tech.yaml robots.phi_max_by_pop)
+    # carved out of knowledge and manual workers with the work that moved (tools/derive_human_only_pops.py)
+    share: [0.4279, 0.3810, 0.3475, 0.2984, 0.3277, 0.2916, 0.3386]
+    output_per_worker: [1412, 997, 416, 89, 258, 67, 372]   # cost-preserving blend of the wages they bring
+    difficulty: 1.0
+    retrain_in: 0.003              # about as hard to enter as office work
+  artisans:                        # spec human-only-work: craft work in luxury goods, never done by machines
+    work: artisan_work
+    kind: physical
+    share: [0.01724, 0.04711, 0.00781, 0.00437, 0.00640, 0.00384, 0.00794]   # 2026 luxury goods craft work at the manual wage
+    output_per_worker: [850, 650, 300, 70, 190, 55, 260]    # = manual workers
+    difficulty: 1.0
+    retrain_in: 0.003
 
 # The living standard (needs per person) scales with this pop's output per worker / 850.
 living_standard_pop: manual_workers

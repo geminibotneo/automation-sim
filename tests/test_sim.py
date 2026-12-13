@@ -383,11 +383,12 @@ def then_provisional_week_zero(ctx):
     assert w.events == []
 
 
-@then("history still has 1 row with GDP within 2% of the provisional start")
+@then("history still has 1 row with GDP within 2.5% of the provisional start")
 def then_first_step_replaces_row(ctx):
     w = ctx["world"]
     assert len(w.history["gdp"]) == 1
-    assert abs(w.latest("gdp") / ctx["start_gdp"] - 1) < 0.02
+    # the provisional row spends all investment; from week 1 only maintenance and gaps are funded (spec owner-investment)
+    assert abs(w.latest("gdp") / ctx["start_gdp"] - 1) < 0.025
 
 
 @then(parsers.parse("history has {count:d} rows"))
@@ -576,7 +577,8 @@ def then_machine_pops_by_role(ctx, region):
         ix = slice(None) if reg is None else [c.ri[reg]]
         d = pops(baseline, reg)
         mach = [p for p in d["pops"] if p["kind"] != "human"]
-        assert [p["pop"] for p in mach] == c.machine_pops
+        # human-only work has no machine pop (spec human-only-work)
+        assert [p["pop"] for p in mach] == [n for j, n in enumerate(c.machine_pops) if c.phi_cap[j] > 0]
         agents = [p for p in mach if p["kind"] == "agent"]
         assert sum(p["people_m"] for p in agents) == pytest.approx(baseline.agents[ix].sum(), rel=1e-3)
         assert sum(p["machine"]["working_m"] for p in agents) == pytest.approx(lab["dep_oj"][ix].sum(), rel=1e-3)

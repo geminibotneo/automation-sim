@@ -53,11 +53,16 @@ investment:
   repair_cost_share: 0.30  # cost to repair a derelict building as a share of unit_build_cost (spec buildings)
 
 households:
-  savings: {knowledge_workers: 0.08, manual_workers: 0.04, researchers: 0.08}
+  savings: {knowledge_workers: 0.08, manual_workers: 0.04, researchers: 0.08, service_workers: 0.05, artisans: 0.04}
   dissave_rate: 0.02       # share of savings spent per week on top of income
-  owner_consumption: 0.30  # share of owners' net income consumed
+  owner_consumption: 0.30  # share of owners' net income consumed in 2026 (spec owner-spending: sets their 2026 spending)
   owner_investment: 0.65   # share of owners' net income invested
-  owner_balance_draw: 0.02  # share of owners' cash spent per week on top of income
+  owner_balance_draw: 0.02  # sets owners' 2026 opening cash
+  owner_invest_draw: 0.02   # share of spare cash above buffer offered to profitable projects each week (never consumption or R&D)
+  owner_luxury_eta: 0.7    # owners' spending grows with (real income per owner / 2026)^eta (Straub 2019: ~0.7); 1 = no satiation
+  owner_giving_share: 0.10 # share of owners' weekly surplus (what they would add to cash) given away as basic income
+  owner_wealth_giving: 0.0 # annual share of spare cash above buffer given away as basic income (0.10 for philanthropists)
+  owner_giving_global_share: 0.0  # share of gifts distributed globally by working-age population (rest stays in home region)
   income_smoothing: 0.15
   wellbeing_smoothing: 0.05
 
@@ -70,8 +75,15 @@ fiscal:
   reserve_rate: 0.01
   reserve_term_weeks: 1040
   reserve_limit_income_weeks: 520
-  cb_speed: 0.15             # central bank liquidity response to log(cpi0 / cpi)
+  cb_speed: 0.0             # disabled by default; opt-in liquidity response to log(cpi0 / cpi)
   cb_max_weekly_rate: 0.05   # max weekly liquidity change as a share of weekly nominal GDP
+  auto_balance: true         # laissez-faire balanced-budget rule (spec government): scale income_tax toward outlays
+  auto_balance_speed: 0.10   # weekly adjustment speed of tax_scale
+  auto_balance_max_step: 0.25 # cap on relative revenue gap per week
+  auto_balance_debt_paydown: 0.005  # weekly correction of net assets toward target reserve
+  auto_balance_reserve_weeks: 1.0  # target net assets in weeks of requested primary spending
+  auto_balance_min_scale: 0.05
+  auto_balance_max_scale: 3.0
 
 # People are born, age and die (spec population). Rates per year.
 people:
@@ -97,17 +109,33 @@ labor:
 # week of the region's use of the good, household pantries per week of the pop's consumption.
 stockpiling:
   enabled: true
-  target_weeks_comm: {food: 3, clothing: 6, electronics: 5, household_goods: 6, raw_materials: 4, chips: 4, machines: 4}
+  target_weeks_comm: {food: 3, clothing: 6, household_goods: 6, luxury_goods: 6, raw_materials: 4, chips: 4, machines: 4}
   lambda_restock: 0.10       # share of the gap to the target owners buy each week
   lambda_release: 0.10       # share of the stock above target offered to the world each week while it is short
   max_stock_multiple: 2.0    # unsold output is stored only while the stock is below this multiple of its target; the rest is lost
   restock_fill_floor: 0.95   # restocking stops as last week's fill of the good falls to this
   use_smoothing: 0.05        # how fast the region's normal use follows its use
-  target_weeks_hh: {food: 2, clothing: 4, electronics: 4, household_goods: 4}
+  target_weeks_hh: {food: 2, clothing: 4, household_goods: 4, luxury_goods: 4}
   lambda_hh_restock: 0.10
   consumption_smoothing: 0.02   # how fast a pop's normal consumption follows what it consumes
   warehouse_target_fill: 0.75
-  init_weeks_comm: {food: 2.7, clothing: 5.4, electronics: 4.5, household_goods: 5.4, raw_materials: 3.6, chips: 3.6, machines: 3.6}
-  init_weeks_hh: {food: 1.8, clothing: 3.6, electronics: 3.6, household_goods: 3.6}
+  init_weeks_comm: {food: 2.7, clothing: 5.4, household_goods: 5.4, luxury_goods: 5.4, raw_materials: 3.6, chips: 3.6, machines: 3.6}
+  init_weeks_hh: {food: 1.8, clothing: 3.6, household_goods: 3.6, luxury_goods: 3.6}
   init_fill: 0.70            # 2026: warehouses are sized so commercial storage starts this full
   idle_robot_wear: 0.0       # share of idle robot bodies retired a week (active robots: robots.retire_rate)
+
+# Start-of-game scenarios (spec owner-spending): assumptions about owners' behaviour, chosen when a
+# game starts (`sim.run --scenario`, `POST /api/new {scenario}`) and fixed for the game. Not levers.
+scenarios:
+  empire_builders:
+    label: Empire builders
+    description: Owners keep their own spending at 2026 levels, give nothing away, and pour spare cash into building more.
+    params: {households: {owner_luxury_eta: 0.0, owner_giving_share: 0.0, owner_wealth_giving: 0.0, owner_invest_draw: 0.02}}
+  philanthropists:
+    label: Philanthropists
+    description: Owners give away their weekly surplus plus 10% of spare cash per year as basic income, split between their home region and the world.
+    params: {households: {owner_giving_share: 1.0, owner_wealth_giving: 0.10, owner_giving_global_share: 0.5}}
+  insatiable_owners:
+    label: Owners never tire of luxury
+    description: Owners' spending grows as fast as their income (no satiation).
+    params: {households: {owner_luxury_eta: 1.0}}

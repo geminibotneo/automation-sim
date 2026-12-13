@@ -38,11 +38,12 @@ The dashboard and the AI agent use the same HTTP + WebSocket API on port 8080. F
 
 | Endpoint | Body | Does |
 |---|---|---|
-| `GET /api/levers` | | current lever values, ranges and overrides |
+| `GET /api/levers` | | current lever values, ranges and overrides; `income_tax` also has `tax_auto`, `tax_scale` and the `effective` rates actually charged, per region |
 | `POST /api/levers` | `{changes: [{lever, value, key?, region?}]}` | changes levers from next week; `value: null` removes a regional override |
+| `POST /api/tax_mode` | `{auto, region?}` | switches income tax between automatic (the government scales the rates to balance its budget) and manual (the rates you set are charged as they are), for one region or all; see [spec government](../specs/government.md) |
 | `GET /api/time` | | date, week, whether time is running, speed and the available speeds |
 | `POST /api/time` | `{action: pause\|resume\|speed\|advance, value}` | controls the clock |
-| `POST /api/new` | `{seed}` | starts a new game (for everyone) |
+| `POST /api/new` | `{seed, scenario?}` | starts a new game (for everyone); `scenario` is a start-of-game scenario from `data/params.yaml` (`empire_builders`, `philanthropists`, `insatiable_owners`; none = default), see [spec owner-spending](../specs/owner-spending.md) |
 | `GET /api/version` | | the code version this server runs: `commit`, `date`, `modified`, `label` and `started_at`, read when the server started |
 | `POST /api/restart` | | restarts the server process with the code now on disk and a new game from 2026 (for everyone; the game in memory is lost). 409 if uvicorn didn't start the server |
 

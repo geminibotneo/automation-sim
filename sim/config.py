@@ -28,13 +28,21 @@ class Config:
 
     FILES = ["regions", "goods", "buildings", "pops", "needs", "tech", "levers", "params", "events"]
 
-    def __init__(self, data_dir: Path | str = DATA_DIR):
+    def __init__(self, data_dir: Path | str = DATA_DIR, scenario: str | None = None):
         data_dir = Path(data_dir)
         raw = {name: _load(data_dir / f"{name}.yaml") for name in self.FILES}
         self.raw = raw
         h = hashlib.sha256()
         for name in self.FILES:
             h.update((data_dir / f"{name}.yaml").read_bytes())
+        # start-of-game scenarios (spec owner-spending): named overrides of params, fixed for the game
+        self.scenarios = raw["params"].get("scenarios") or {}
+        self.scenario = scenario or None
+        if self.scenario:
+            assert self.scenario in self.scenarios, f"unknown scenario {self.scenario}; known: {sorted(self.scenarios)}"
+            for section, vals in self.scenarios[self.scenario]["params"].items():
+                raw["params"][section].update(vals)
+            h.update(self.scenario.encode())
         self.data_hash = h.hexdigest()[:16]
 
         # Regions
@@ -130,6 +138,16 @@ class Config:
         for g, v in n["luxury"].items():
             self.luxury[self.gi[g]] = v
         self.luxury /= self.luxury.sum()
+        # comfort (spec consumer-goods): the first `multiple` x the needs basket above needs buys
+        # more of ordinary goods; only spending beyond it buys the luxury mix
+        cf = n.get("comfort") or {"multiple": 0.0, "weights": {}}
+        self.comfort_multiple = float(cf["multiple"])
+        self.comfort = np.zeros(self.G)
+        for g, v in cf["weights"].items():
+            self.comfort[self.gi[g]] = v
+        if self.comfort.sum() > 0:
+            self.comfort /= self.comfort.sum()
+        assert self.comfort_multiple == 0 or self.comfort.sum() > 0, "comfort needs weights"
         self.class_mult = np.array([n["class_multiplier"][t] for t in self.pop_types], float)
         self.wb_weights = n["wellbeing_weights"]
 
@@ -213,6 +231,16 @@ class Config:
         assert np.allclose(share.sum(1), 1.0) and (share >= 0).all(), "worker shares add up to 1"
         self.worker_share = share
         self.difficulty = np.array([float(wk[p].get("difficulty", 1.0)) for p in self.worker_pops])
+        # ceiling of machine capability per machine pop (spec human-only-work): tech.<machine>.phi_max_by_pop
+        # names worker pops whose work machines can do only up to that share (0 = human-only work)
+        self.phi_cap = np.ones(self.NW)
+        for m, mach in ((True, "agents"), (False, "robots")):
+            d = raw["tech"][mach]
+            for pop, v in (d.get("phi_max_by_pop") or {}).items():
+                assert pop in self.worker_pops, f"tech.{mach}.phi_max_by_pop: unknown pop {pop}"
+                j = self.worker_pops.index(pop)
+                assert self.mental[j] == m, f"tech.{mach}.phi_max_by_pop: {pop} is not done by {mach}"
+                self.phi_cap[j] = float(v) / d["phi_max"]
         self.retrain_in = np.array([float(wk[p]["retrain_in"]) for p in self.worker_pops])
 
     def _check_pop_keys(self, needs):

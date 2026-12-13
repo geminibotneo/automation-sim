@@ -69,6 +69,8 @@ A **pop** is a group of similar people, or of similar machines, in one region. S
 | <span class="pop-inline" style="--c:#6fb3ff"><img src="../../assets/generated/pops/knowledge_workers.webp" alt="Knowledge workers">**knowledge_workers**</span> | 💼 knowledge work (mental) | wages if employed, unemployment benefit if not, basic income | has an **employment rate** |
 | <span class="pop-inline" style="--c:#3f7fd0"><img src="../../assets/generated/pops/manual_workers.webp" alt="Manual workers">**manual_workers**</span> | 🔧 manual work (physical) | same as knowledge workers | has an **employment rate** |
 | <span class="pop-inline" style="--c:#4fd1c5"><img src="../../assets/generated/pops/researchers.webp" alt="Researchers">**researchers**</span> | 🔬 research work (mental) | same as knowledge workers | about 1% of workers in rich regions, far fewer elsewhere ([spec research](../specs/research.md)) |
+| <span class="pop-inline" style="--c:#e083c6">**service_workers**</span> | 🤝 service work (physical) | same as knowledge workers | everyone serving customers in health care and services; robots can do at most 80% of it ([spec human-only-work](../specs/human-only-work.md)) |
+| <span class="pop-inline" style="--c:#ff9f4d">**artisans**</span> | 🪡 artisan work (physical) | same as knowledge workers | craft work in luxury goods; never done by machines ([spec human-only-work](../specs/human-only-work.md)) |
 | <span class="pop-inline" style="--c:#b98cff"><img src="../../assets/generated/pops/agentic_knowledge_workers.webp" alt="Agents">**agents**</span> | 💼 🔬 mental work × q | earnings go to their owners | one unit = one running AI agent instance |
 | <span class="pop-inline" style="--c:#ffc14d"><img src="../../assets/generated/pops/robotic_manual_workers.webp" alt="Robots">**robots**</span> | 🔧 physical work × q | earnings go to their owners | built from 🦾 `robot_bodies` |
 
@@ -77,7 +79,7 @@ The worker pops are listed in `data/pops.yaml` under `workers` ([spec worker-pop
 
 - `kind`: **mental** work can be done by local humans or by agents from any region; **physical** work by local humans or by robots in the region. This one attribute decides which machines can do the work.
 - `share` of the non-owner population and `output_per_worker` (the 2026 weekly wage) per region;
-- `difficulty`: how hard the work is for machines (it shifts their capability curve, see [Technology](technology.md#capability));
+- `difficulty`: how hard the work is for machines (it shifts their capability curve, see [Technology](technology.md#capability)); a ceiling per machine pop, `phi_max_by_pop` in `data/tech.yaml`, caps the share machines can ever do (0 = human-only work);
 - `retrain_in`: how easily people of other pops looking for work can move into it ([Labor](labor.md#rosters-quitting-and-retraining)).
 
 Owners stay a separate pop in code: they sell no work, aren't hired and don't retrain.
@@ -87,8 +89,12 @@ Owners stay a separate pop in code: they sell no work, aren't hired and don't re
 | knowledge_workers | knowledge work (office work) | mental | 1 | 0.3% |
 | manual_workers | manual work | physical | 1 | 2% |
 | researchers | research work | mental | 0.45 | 0.05% |
+| service_workers | service work | physical (robots at most 80%) | 1 | 0.3% |
+| artisans | artisan work | physical (never machines) | 1 | 0.3% |
 
 **Researchers** ([spec research](../specs/research.md)) were carved out of the knowledge workers in 2026. Their shares come from UNESCO / OECD researchers per 1,000 employed (North America 1%, Europe 0.9%, East Asia 0.4%, the Middle East & North Africa 0.15%, Latin America 0.08%, South Asia 0.03%, Africa 0.02%): about 9 million researchers. They earn 1.3 times what knowledge workers earn. Research is easier for agents than office work (difficulty 0.45, see [Technology](technology.md#capability)) and the hardest work for people to move into.
+
+**Service workers and artisans** ([spec human-only-work](../specs/human-only-work.md)) were carved out of knowledge and manual workers in 2026, with the work that moved (`tools/derive_human_only_pops.py`). Service workers are everyone serving customers in medical centres and service hubs (nurses, carers, shop and hospitality staff, and for now doctors, teachers and lawyers): 29–43% of non-owner people, paid the blend of the wages they brought. Medical centres and service hubs keep only a little knowledge work (administration) and manual work (janitors, repairs). Artisans do the craft work in luxury goods: 0.4–4.7% of non-owner people (Europe the most), paid like manual workers in 2026. Robots can do at most 80% of service work and none of artisans' work, so these are the jobs that remain when everything else is automated, and their wages depend on who buys services, health care and luxury goods.
 
 ## Human pops
 - Each worker pop has `N` (people) and `emp` (people in households whose worker has a job). **Employment rate = emp / N.**

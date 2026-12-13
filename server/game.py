@@ -96,11 +96,20 @@ class Game:
             self.world.apply_changes(parsed)
         msg = {"type": "levers", "tick": self.world.tick, "changes": [c.to_dict() for c in parsed]}
         self._publish(msg)
-        return {"ok": True, "takes_effect_at_tick": self.world.tick, "levers": self.world.levers.describe()}
+        return {"ok": True, "takes_effect_at_tick": self.world.tick, "levers": self.world.describe_levers()}
+
+    async def set_tax_mode(self, auto: bool, region: str | None = None) -> dict:
+        async with self.lock:
+            self.world.set_tax_auto(auto, region)
+        msg = {"type": "tax_mode", "tick": self.world.tick, "auto": bool(auto), "region": region}
+        self._publish(msg)
+        return {"ok": True, "takes_effect_at_tick": self.world.tick, "levers": self.world.describe_levers()}
 
     # ------------------------------------------------------------ sessions
-    async def new_game(self, seed: int = 1) -> dict:
+    async def new_game(self, seed: int = 1, scenario: str | None = None) -> dict:
         async with self.lock:
+            if (scenario or None) != self.cfg.scenario:       # spec owner-spending: scenarios are fixed per game
+                self.cfg = await asyncio.to_thread(Config, scenario=scenario or None)
             self.world = await asyncio.to_thread(World, self.cfg, seed)
             self.running = False
         self._publish(self.time_info("new_game"))

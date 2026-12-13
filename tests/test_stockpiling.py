@@ -111,8 +111,8 @@ def set_fill(cfg, ctx):
 def check_storable(cfg, ctx):
     w = ctx["world"]
     assert sorted(np.array(cfg.goods)[cfg.storable]) == sorted(
-        ["food", "clothing", "electronics", "household_goods", "raw_materials", "chips", "machines", "robot_bodies"])
-    assert sorted(np.array(cfg.goods)[cfg.pantry]) == sorted(["food", "clothing", "electronics", "household_goods"])
+        ["food", "clothing", "household_goods", "luxury_goods", "raw_materials", "chips", "machines", "robot_bodies"])
+    assert sorted(np.array(cfg.goods)[cfg.pantry]) == sorted(["food", "clothing", "household_goods", "luxury_goods"])
     assert (w.stock_comm[:, ~cfg.storable] == 0).all() and (w.stock_hh[:, :, ~cfg.pantry] == 0).all()
     assert (w.stock_comm[:, cfg.stock_trade] > 0).all() and (w.stock_hh[:, :, cfg.pantry].sum(1) > 0).all()
 

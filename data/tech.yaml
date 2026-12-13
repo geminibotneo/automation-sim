@@ -46,6 +46,9 @@ robots:
   storage_per_robot: 1000  # commercial storage one robot takes, units (a humanoid ~0.5 m3; a unit ~ a 2026 credit of bulk goods)
   unhoused_wear: 0.02     # share of robots without commercial storage retired a week (spec stockpiling)
   phi_max: 1.0
+  phi_max_by_pop:          # spec human-only-work: ceilings per machine pop (share of that work robots can ever do)
+    service_workers: 0.8   # 20% of service work stays human
+    artisans: 0.0          # no robotic artisans
   phi_half: 3.88
   phi_k: 2.70
 

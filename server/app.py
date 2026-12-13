@@ -179,15 +179,28 @@ class LeverChanges(BaseModel):
     changes: list[dict]
 
 
+class TaxMode(BaseModel):
+    auto: bool
+    region: str | None = None
+
+
 @app.get("/api/levers")
 async def get_levers():
-    return game.world.levers.describe()
+    return game.world.describe_levers()
 
 
 @app.post("/api/levers")
 async def set_levers(body: LeverChanges):
     try:
         return await game.set_levers(body.changes)
+    except (GameError, LeverError) as e:
+        _err(e)
+
+
+@app.post("/api/tax_mode")
+async def set_tax_mode(body: TaxMode):
+    try:
+        return await game.set_tax_mode(body.auto, body.region)
     except (GameError, LeverError) as e:
         _err(e)
 
@@ -214,11 +227,14 @@ async def time_action(body: TimeAction):
 # ------------------------------------------------------------------ sessions
 class NewGame(BaseModel):
     seed: int = 1
+    scenario: str | None = None     # spec owner-spending: a key of params.yaml `scenarios`, or none for the default
 
 
 @app.post("/api/new")
 async def new_game(body: NewGame):
-    return await game.new_game(body.seed)
+    if body.scenario and body.scenario not in game.cfg.scenarios:
+        raise HTTPException(400, f"unknown scenario {body.scenario}")
+    return await game.new_game(body.seed, body.scenario)
 
 
 # ------------------------------------------------------------------ server

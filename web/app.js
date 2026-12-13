@@ -92,7 +92,7 @@ const IND_COLORS = { farm: '#5fd08a', mine: '#c99a6b', power_plant: '#ffc14d', c
 const KIND_COLORS = { consumer: '#5fd08a', input: '#ffc14d', capital: '#b98cff' };
 const KIND_NAMES = { consumer: 'consumer goods', input: 'inputs', capital: 'capital goods' };
 const REGION_COLORS = ['#6fb3ff', '#3f7fd0', '#5fd08a', '#ffc14d', '#ff7a66', '#b98cff', '#e083c6'];
-const POP_COLORS = { capitalists: '#5fd08a', knowledge_workers: '#6fb3ff', manual_workers: '#3f7fd0', agents: '#b98cff', robots: '#ffc14d',
+const POP_COLORS = { capitalists: '#5fd08a', knowledge_workers: '#6fb3ff', manual_workers: '#3f7fd0', service_workers: '#e083c6', artisans: '#ff9f4d', agents: '#b98cff', robots: '#ffc14d',
  };
 // machine pops by role (agentic_<pop>, robotic_<pop>): shades of the agent and robot colors
 const MACHINE_SHADES = { agentic_: ['#b98cff', '#dcc6ff', '#8a5ce6', '#c9a3ff'], robotic_: ['#ffc14d', '#ffe09e', '#d99a26', '#ffd070'] };
@@ -520,17 +520,33 @@ const TABS = {
     S.levers = ls;
     const reg = S.region;
     const regName = reg ? S.map.regions.find(r => r.region === reg).name : null;
+    const itax = ls.find(l => l.lever === 'income_tax');
+    const taxAuto = itax && itax.tax_auto ? (reg ? itax.tax_auto[reg] : Object.values(itax.tax_auto).some(Boolean)) : false;
+    const taxScale = itax && itax.tax_scale ? (reg ? itax.tax_scale[reg] : avg(Object.values(itax.tax_scale))) : 1;
+    const taxBar = itax && itax.tax_auto ? `<div class="lever" style="margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid var(--border)">
+      <div class="ln"><b>Income taxation mode${reg ? ' · ' + esc(regName) : ' (all regions)'}</b>
+        <small>${taxAuto ? `Automatic balanced-budget scaling (×${f2(taxScale)})` : 'Manual fixed rates (×1.00)'}</small></div>
+      <span style="grid-column:span 3;text-align:right">
+        <button class="${taxAuto ? 'primary' : 'ghost'} small" data-tax-auto="true">Automatic</button>
+        <button class="${!taxAuto ? 'primary' : 'ghost'} small" data-tax-auto="false">Manual</button>
+      </span></div>` : '';
     const rows = ls.flatMap(l => (l.keys || [null]).map(k => {
       const gv = k ? l.global[k] : l.global;
       const ov = reg && l.overrides[reg] != null ? (k ? l.overrides[reg][k] : l.overrides[reg]) : undefined;
+      let effNote = '';
+      if (l.lever === 'income_tax' && l.effective && k) {
+        const ev = reg ? l.effective[reg][k] : avg(Object.values(l.effective).map(m => m[k]));
+        effNote = ` · <b>effective${reg ? '' : ' avg'}: ${(100 * ev).toFixed(1)}%</b>`;
+      }
       return `<div class="lever" title="${esc(l.description)}">
-        <div class="ln"><b>${pretty(l.lever)}${k ? ' · ' + pretty(k) : ''}</b><small>${esc(l.unit)}, ${l.min}–${l.max}</small></div>
+        <div class="ln"><b>${pretty(l.lever)}${k ? ' · ' + pretty(k) : ''}</b><small>${esc(l.unit)}, ${l.min}–${l.max}${effNote}</small></div>
         <input type="number" step="0.01" min="${l.min}" max="${l.max}" value="${gv}" data-l="${l.lever}" data-k="${k || ''}">
         ${reg ? `<input type="number" step="0.01" min="${l.min}" max="${l.max}" value="${ov ?? ''}" placeholder="${gv}" class="${ov != null ? 'ovr' : ''}" data-l="${l.lever}" data-k="${k || ''}" data-r="${reg}">
           <button class="ghost small" title="remove override" data-clear="${l.lever}|${k || ''}" ${ov == null ? 'disabled style="opacity:.3"' : ''}>✕</button>` : '<span></span><span></span>'}
       </div>`;
     })).join('');
     return `<p class="summary">Levers apply worldwide. ${reg ? `Values in the second column override them for ${esc(regName)} only.` : 'Select a region on the map to set regional overrides.'} Changes take effect at the next week.</p>
+      ${taxBar}
       <div class="leverHead"><span>Lever</span><span style="text-align:right">World</span><span style="text-align:right">${reg ? 'Region' : ''}</span><span></span></div>${rows}`;
   },
 
@@ -800,7 +816,7 @@ async function worldBuildings() {
 }
 
 // ---------------------------------------------------------------- goods (spec stockpiling)
-const GOOD_ICONS = { food: '🍞', clothing: '👕', electronics: '📱', household_goods: '🧺', raw_materials: '🪨', chips: '💾', machines: '⚙️', robot_bodies: '🦾' };
+const GOOD_ICONS = { food: '🍞', clothing: '👕', household_goods: '🧺', luxury_goods: '💎', raw_materials: '🪨', chips: '💾', machines: '⚙️', robot_bodies: '🦾' };
 const GOOD_GROUPS = [['consumer', 'Consumer goods'], ['input', 'Inputs'], ['capital', 'Capital goods']];
 const weeks = v => v == null ? '–' : v > 999 ? '999+' : Number(v).toFixed(1);
 
@@ -987,7 +1003,7 @@ const chartDefs = () => { const wp = workerPops(); return [
     n: `${workName(w.work)} work by ${w.kind === 'mental' ? 'agents' : 'robots'}`, c: popColor(w.pop) })) },
   { title: 'Prices (2026 = 1, log scale)', log: true, fmt: f2, series: [{ m: 'cpi', n: 'consumer prices', c: '#ffffff' },
     { m: 'price.food', n: 'food', c: '#5fd08a' }, { m: 'price.housing', n: 'housing', c: '#e083c6' }, { m: 'price.services', n: 'services', c: '#6fb3ff' },
-    { m: 'price.electronics', n: 'electronics', c: '#ffc14d' }, { m: 'price.compute', n: 'compute', c: '#b98cff' }] },
+    { m: 'price.luxury_goods', n: 'luxury goods', c: '#ffc14d' }, { m: 'price.compute', n: 'compute', c: '#b98cff' }] },
   { title: 'Inflation (yearly; below 0 = deflation)', fmt: v => (v >= 0 ? '+' : '') + (100 * v).toFixed(0) + '%', zero: true,
     series: [{ m: 'inflation', n: 'consumer prices vs. a year ago', c: '#ffc14d' }] },
 ]; };
@@ -1044,6 +1060,12 @@ const AFTER = {
       catch { /* toast shown */ }
       refreshTab();
     }));
+    document.querySelectorAll('#tabBody [data-tax-auto]').forEach(b => b.onclick = async () => {
+      const auto = b.dataset.taxAuto === 'true';
+      await api('/api/tax_mode', { auto, region: S.region || null });
+      toast(`Income taxation ${S.region ? '(' + S.region.replace('_', ' ') + ') ' : ''}→ ${auto ? 'Automatic' : 'Manual'}`);
+      refreshTab();
+    });
     document.querySelectorAll('#tabBody [data-clear]').forEach(b => b.onclick = async () => {
       const [lever, key] = b.dataset.clear.split('|');
       const ch = { lever, value: null, region: S.region };
@@ -1261,13 +1283,19 @@ function bindControls() {
   document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
   $('#worldBtn').onclick = () => selectRegion(null);
 
-  $('#menuBtn').onclick = openMenu;
+  $('#menuBtn').onclick = () => {           // start-of-game scenarios (spec owner-spending)
+    const sel = $('#scenario');
+    if (sel && S.map && S.map.scenarios && sel.options.length === 1)
+      S.map.scenarios.forEach(s => { const o = document.createElement('option'); o.value = s.id; o.textContent = s.label; o.title = s.description; sel.appendChild(o); });
+    if (sel && S.map) sel.value = S.map.scenario || '';
+    openMenu();
+  };
   $('#closeModal').onclick = () => $('#modal').classList.add('hidden');
   $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') $('#modal').classList.add('hidden'); });
   $('#newGame').onclick = async () => {
     if (!confirm('Restart the simulation from 2026? The current game is lost.')) return;
     $('#menuMsg').textContent = 'Starting a new game…';
-    await api('/api/new', { seed: Number($('#seed').value) || 1 });
+    await api('/api/new', { seed: Number($('#seed').value) || 1, scenario: $('#scenario').value || null });
     $('#menuMsg').textContent = '';
     $('#modal').classList.add('hidden');
     selectRegion(null);
@@ -1425,7 +1453,7 @@ function popDetail(p, d) {
     const labels = { basic: 'Basic', everyday: 'Everyday', luxury: 'Luxury', running: 'Running' };
     h += `<h4>${human ? 'Needs met' : 'Able to run (compute available)'}</h4>${Object.entries(p.needs).map(([k, v]) => `<div class="needRow"><span>${labels[k]}</span>
       <div class="meter"><span style="width:${100 * v}%;background:${mixColor(PALETTES.good, v)}"></span></div><span>${pct(v)}</span></div>`).join('')}`;
-    if (human) h += `<p class="muted" style="font-size:12px">Basic: food, housing, health care, energy. Everyday: clothing, household goods, electronics, services, compute. Luxury: whatever is left over, spent mostly on services and housing.</p>`;
+    if (human) h += `<p class="muted" style="font-size:12px">Basic: food, housing, health care, energy, clothing. Everyday: household goods, services, compute. Comfort: up to twice the needs again, on more and better ordinary things. Luxury: whatever is left, on luxury goods, services and housing.</p>`;
   }
   if (p.goods) {
     const mx = Math.max(...p.goods.map(g => Math.max((g.bought_per_person || 0) + (g.provided_per_person || 0), g.need_per_person || 0)), 1e-9);

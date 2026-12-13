@@ -48,7 +48,8 @@ def plentiful_maintenance(cfg, ctx):
     maint = (w.buildings * cfg.unit_build_cost[None, :] * cfg.depreciation[None, :]).sum(1) * pb[:, cfg.gi["construction_points"]]
     # Ensure non-R&D investment >= 1.2 * maintenance while staying well below 3x construction capacity.
     need_inv = maint * 1.4
-    w.M_cap[:] = 0.0
+    # Smoothed income is a forecast, not money: fund the orders with actual cash too.
+    w.M_cap[:] = 10 * need_inv
     w.inc_s[:, 0] = need_inv / cfg.params["households"]["owner_investment"]
     w.wear[:] = 0.0
     ctx["derelicts_before"] = w.derelicts.copy()

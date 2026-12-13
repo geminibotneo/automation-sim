@@ -38,14 +38,16 @@ Feature: Government financing, debt, and central-bank liquidity
 
   Scenario: Weekly settlement injects central bank liquidity during deflation while conserving net money
     Given a new world with government financing enabled
+    And monetary intervention is enabled
     When prices fall to 50% of baseline and weekly fiscal settlement runs
-    Then the central bank issues positive liquidity into owner cash
+    Then the central bank issues positive liquidity into worker savings
     And central bank money matches net issuance
-    And owner cash reflects issuance and reserve loan flows
+    And worker savings reflect issuance and owner cash reflects reserve loan flows
     And net money (circulating money minus central bank issuance) matches the starting baseline
 
   Scenario: Weekly settlement withdraws central bank liquidity during inflation without breaching the owner buffer
     Given a new world with government financing enabled
+    And monetary intervention is enabled
     When prices rise to 200% of baseline with owner cash 1 above the liquidity buffer
     And weekly fiscal settlement runs
     Then the central bank withdraws liquidity
@@ -54,6 +56,7 @@ Feature: Government financing, debt, and central-bank liquidity
 
   Scenario: Multi-week simulation stabilizes a deflation shock via central bank liquidity
     Given a new world with government financing enabled
+    And monetary intervention is enabled
     When prices are shocked to 60% of baseline
     And the simulation runs for 26 weeks
     Then cumulative central bank liquidity issuance is positive
@@ -62,6 +65,7 @@ Feature: Government financing, debt, and central-bank liquidity
 
   Scenario: Multi-week simulation stabilizes an inflation shock via central bank tightening
     Given a new world with government financing enabled
+    And monetary intervention is enabled
     When prices are shocked to 180% of baseline
     And the simulation runs for 26 weeks
     Then cumulative central bank liquidity issuance is negative
@@ -76,3 +80,13 @@ Feature: Government financing, debt, and central-bank liquidity
     And the budget API returns 404 for an unknown region
     And world budget totals equal the sum of all regional budgets
     And world debt-to-GDP equals world government debt divided by world annual GDP
+
+  Scenario: Laissez-faire balanced-budget rule adjusts income tax scale and yields to manual mode
+    Given a new world with government financing enabled
+    When global lever "basic_income" is set to 0.1
+    And the simulation runs for 12 weeks
+    Then the regional tax scale rises above 1.0 to fund the deficit
+    When automatic taxation is switched to manual mode
+    Then the regional tax scale resets to 1.0 under manual control
+    When automatic taxation is switched back to automatic mode
+    Then automatic taxation is active again
