@@ -15,7 +15,7 @@
 - **Napkin data** throughout `data/`.
 
 ## Fixed
-- *Deficits had no interest cost or borrowing limit, and unspent government surpluses drained cash out of circulation*: fixed by [spec government](../specs/government.md) (bonds, borrowing limits, reserve lending, and regional central-bank liquidity accommodation).
+- *Deficits had no interest cost or borrowing limit, and unspent government surpluses drained cash out of circulation*: fixed by [spec government](../specs/government.md) (bonds, borrowing limits, and reserve lending).
 - *Wages didn't follow prices, transfers shrank with wages, `public_spending` ate ~90% of new tax revenue, and `automation_tax` ignored machine decisions*: fixed by [spec government](../specs/government.md) and [spec worker-pops](../specs/worker-pops.md).
 - *The population was fixed*, the same in 2050 as in 2026: fixed by spec [population](../specs/population.md).
 - *Going without was spread evenly:* a pop was one household, so in 2045 every North American got 56% of their basic needs. Fixed by [spec population](../specs/population.md): households with and without a job, incomes spread within each, and the share going without as an indicator.

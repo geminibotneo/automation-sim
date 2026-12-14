@@ -25,7 +25,7 @@ Scenarios tagged `@calibration` check that the baseline tells the story it was t
 All test suites are written in Gherkin (`tests/features/*.feature`, run via `pytest-bdd`) and published to the wiki's [Test scenarios](../reference/scenarios.md) page so they can be read without opening code:
 
 - `tests/features/policy.feature` (`tests/test_policy.py`): readable policy scenarios (minimum wage pulling robot research, unemployment benefits reducing hardship, automation tax slowing robots, regional agent-tax competition, phased automation tax + UBI).
-- `tests/features/fiscal.feature` (`tests/test_fiscal.py`): government financing limits, weekly budget reconciliation, interest arrears and reserve loans, central-bank liquidity, and `/api/state/budget`.
+- `tests/features/fiscal.feature` (`tests/test_fiscal.py`): government financing limits, weekly budget reconciliation, interest arrears and reserve loans, and `/api/state/budget`.
 - `tests/features/researchers.feature` (`tests/test_researchers.py`): readable researcher scenarios (2026 calibration, regional R&D spending, research automating before office work, research output growth and downstream tech progress, and post-automation stability).
 - `tests/features/sim.feature` (`tests/test_sim.py`): core simulation invariants — full run, exact money conservation, no NaN or negative values (buildings included, every week), calm start, automation takeoff, determinism, lever validation, wages and minimum-wage floor, research spillover, hardship and population dynamics, and trade balance.
 - `tests/features/worker_pops.feature` (`tests/test_worker_pops.py`): data-driven worker pops (adding a new pop in YAML only), retraining rules, and capability difficulty.

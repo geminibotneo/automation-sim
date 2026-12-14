@@ -89,7 +89,7 @@ def budget(w: World, region: str | None = None) -> dict:
         headroom = fiscal.credit_available(w, annual_gdp, w.M_cap) if w.fiscal_active else np.zeros(w.cfg.R)
         stocks = dict(treasury_cash=np.maximum(w.M_gov, 0), legacy_debt=w.legacy_debt, debt=fiscal.debt(w),
                       reserve_loans=w.reserve_loans, interest_arrears=w.interest_arrears,
-                      annual_gdp=annual_gdp, borrowing_headroom=headroom, cb_money=w.cb_money)
+                      annual_gdp=annual_gdp, borrowing_headroom=headroom)
         values.update({f"gov_{name}": float(a.sum() if region is None else a[i]) for name, a in stocks.items()})
         gdp = values["gov_annual_gdp"]
         values["debt_to_gdp"] = values["gov_debt"] / gdp if gdp > 0 else None

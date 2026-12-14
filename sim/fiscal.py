@@ -9,10 +9,9 @@ from .config import CAP
 SPENDING = ("public_services", "public_rd", "unemployment_benefits", "basic_income")
 TAXES = ("worker_tax", "owner_tax", "agent_tax", "robot_tax")
 FLOWS = ("primary_balance", "interest_due", "interest_paid", "borrowing", "principal_repaid",
-         "reserve_lent", "reserve_principal_repaid", "reserve_interest", "funding_reduction",
-         "cb_issuance")
+         "reserve_lent", "reserve_principal_repaid", "reserve_interest", "funding_reduction")
 STOCKS = ("treasury_cash", "legacy_debt", "interest_arrears", "borrowing_headroom",
-          "reserve_loans", "annual_gdp", "cb_money", "tax_scale")
+          "reserve_loans", "annual_gdp", "tax_scale")
 METRICS = (
     *(f"gov_{name}" for name in (*TAXES, *FLOWS, *STOCKS)),
     *(f"gov_{kind}.{name}" for name in SPENDING for kind in ("requested", "actual")),
@@ -35,7 +34,6 @@ def initialize(w):
     w.bonds = np.zeros(w.cfg.R)
     w.interest_arrears = np.zeros(w.cfg.R)
     w.reserve_loans = np.zeros(w.cfg.R)
-    w.cb_money = np.zeros(w.cfg.R)
     w.tax_scale = np.ones(w.cfg.R)
     w.tax_auto = np.full(w.cfg.R, bool(w.cfg.params["fiscal"].get("auto_balance", False)))
     if w.fiscal_active:
@@ -137,38 +135,12 @@ def settle(w, annual_gdp, available, interest_due, revenue, primary):
     w.M_gov -= reserve_lent
     w.M_cap += reserve_lent
 
-    cb_speed = p.get("cb_speed", 0.0)
-    cb_max = p.get("cb_max_weekly_rate", 0.0)
-    owner_buf = np.maximum(w.inc_s[:, CAP], 0) * p["owner_buffer_weeks"]
-    cap_room = np.maximum(w.M_cap - owner_buf, 0)
-    pop_room = np.maximum(w.M_pop[:, w.cfg.WI], 0).sum(1)
-    if cb_speed > 0 and cb_max > 0 and w.cpi0 is not None:
-        cpi_now = w._cpi(w._buyer_prices())
-        gap = np.log(w.cpi0 / np.maximum(cpi_now, 1e-12))
-        weekly_gdp = np.maximum(annual_gdp / 52.0, 1e-9)
-        raw = np.clip(cb_speed * gap, -cb_max, cb_max) * weekly_gdp
-        cb_issuance = np.maximum(raw, -(cap_room + pop_room))
-    else:
-        cb_issuance = np.zeros(w.cfg.R)
-    pos = np.maximum(cb_issuance, 0.0)
-    neg = np.minimum(cb_issuance, 0.0)
-    cap_take = np.minimum(-neg, cap_room)
-    pop_take = -neg - cap_take
-    w.M_cap -= cap_take
-    if (pos > 0).any():
-        nw = w.N[:, w.cfg.WI]
-        w.M_pop[:, w.cfg.WI] += pos[:, None] * nw / np.maximum(nw.sum(1, keepdims=True), 1e-300)
-    if (pop_take > 0).any():
-        mp = np.maximum(w.M_pop[:, w.cfg.WI], 0)
-        w.M_pop[:, w.cfg.WI] -= pop_take[:, None] * mp / np.maximum(mp.sum(1, keepdims=True), 1e-300)
-    w.cb_money += cb_issuance
     return dict(
         interest_due=interest_due, interest_paid=interest_paid, borrowing=borrowing,
         principal_repaid=principal_repaid, reserve_lent=reserve_lent,
         reserve_principal_repaid=reserve_principal, reserve_interest=reserve_interest,
-        cb_issuance=cb_issuance,
         treasury_cash=w.M_gov, legacy_debt=w.legacy_debt, interest_arrears=w.interest_arrears,
         borrowing_headroom=credit_available(w, annual_gdp, w.M_cap),
-        reserve_loans=w.reserve_loans, annual_gdp=annual_gdp, cb_money=w.cb_money,
+        reserve_loans=w.reserve_loans, annual_gdp=annual_gdp,
         tax_scale=w.tax_scale.copy(),
     )

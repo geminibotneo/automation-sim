@@ -436,14 +436,13 @@ const TABS = {
       <table class="t"><tbody>${rows([
         ['Primary balance', 'primary_balance'], ['Overall balance (including interest due)', 'balance'],
         ['New borrowing', 'borrowing'], ['Debt principal repaid', 'principal_repaid'],
-        ['Reserve loans issued', 'reserve_lent'], ['Reserve loan principal repaid', 'reserve_principal_repaid'],
-        ['Central bank liquidity issued', 'cb_issuance']
+        ['Reserve loans issued', 'reserve_lent'], ['Reserve loan principal repaid', 'reserve_principal_repaid']
       ])}</tbody></table>
       <h4>Treasury and debt <small>bn credits</small></h4>
       <table class="t"><tbody>${rows([
         ['Treasury cash', 'treasury_cash'], ['Public debt', 'debt'], ['Of which legacy debt', 'legacy_debt'],
         ['Borrowing headroom', 'borrowing_headroom'], ['Interest arrears', 'interest_arrears'],
-        ['Outstanding reserve loans', 'reserve_loans'], ['Central bank liquidity (cumulative)', 'cb_money'],
+        ['Outstanding reserve loans', 'reserve_loans'],
         ['Trailing annual GDP', 'annual_gdp']
       ])}<tr><td>Debt / trailing annual GDP</td><td>${m.debt_to_gdp == null ? '–' : pct(m.debt_to_gdp)}</td></tr></tbody></table>`;
   },

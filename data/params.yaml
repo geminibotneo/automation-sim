@@ -67,7 +67,7 @@ households:
   wellbeing_smoothing: 0.05
 
 fiscal:
-  enabled: true              # government budget: debt financing and central bank liquidity (spec government)
+  enabled: true              # government budget and debt financing (spec government)
   bond_rate: 0.03
   debt_limit_gdp: 0.15
   owner_buffer_weeks: 0.25
@@ -75,8 +75,6 @@ fiscal:
   reserve_rate: 0.01
   reserve_term_weeks: 1040
   reserve_limit_income_weeks: 520
-  cb_speed: 0.0             # disabled by default; opt-in liquidity response to log(cpi0 / cpi)
-  cb_max_weekly_rate: 0.05   # max weekly liquidity change as a share of weekly nominal GDP
   auto_balance: true         # laissez-faire balanced-budget rule (spec government): scale income_tax toward outlays
   auto_balance_speed: 0.10   # weekly adjustment speed of tax_scale
   auto_balance_max_step: 0.25 # cap on relative revenue gap per week

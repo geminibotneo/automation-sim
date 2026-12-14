@@ -88,7 +88,7 @@ Why the model is the way it is. Each entry records a decision made while buildin
 ## Government budget, debt, and surpluses (spec [government](../specs/government.md), 2026-12-07)
 
 - **The budget separates taxes, spending, and financing.** Taxes enter general revenue, policy commitments appear alongside actual outlays, and principal transactions reconcile through the treasury and the counterpart ledger.
-- **The financing rules use existing regional owner cash plus central-bank liquidity accommodation.** Bonds transfer cash to the government, reserve loans transfer treasury surpluses back to owners, and regional central banks adjust owner liquidity in response to `log(cpi0 / cpi)` (tracked in `cb_money` for exact double-entry conservation) so real growth does not force structural deflation. Enabled by default (`fiscal.enabled: true`).
+- **The financing rules use existing regional owner cash.** Bonds transfer cash to the government, and reserve loans transfer treasury surpluses back to owners. Enabled by default (`fiscal.enabled: true`).
 
 ## Build 1
 1. **New sector `service_hub` → services.** Most human jobs are there; without it the start couldn't employ the calibrated workforce.

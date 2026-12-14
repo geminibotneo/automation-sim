@@ -1325,8 +1325,7 @@ class World:
 
     def total_money(self) -> float:
         legacy_cash = self.legacy_debt.sum() if hasattr(self, "legacy_debt") else 0.0
-        cb_cash = self.cb_money.sum() if hasattr(self, "cb_money") else 0.0
-        return float(self.M_pop.sum() + self.M_cap.sum() + self.M_gov.sum() + self.transport_loss - legacy_cash - cb_cash)
+        return float(self.M_pop.sum() + self.M_cap.sum() + self.M_gov.sum() + self.transport_loss - legacy_cash)
 
     def annual_gdp(self):
         rows = self.history.get("gdp", [])[-52:]

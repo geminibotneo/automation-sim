@@ -22,8 +22,7 @@ Each region's government taxes, delivers public services, pays transfers, funds 
    - **Weekly settlement:** trial orders clear first. Interest and arrears are paid first; if funds fall short, the four primary spending lines scale by a common factor and the market clears again (bounded retries; if infeasible, zero primary outlays that week). Requested settings are preserved, actual outlays are shown, and unpaid interest accrues as arrears.
    - **Surpluses:** treasury cash above a working buffer repays principal first, then is lent to the region's owners as interest-bearing **reserve loans** within a cash-flow limit. Excess stays in the treasury.
    - `fiscal.enabled: false` restores the legacy signed-cash account.
-5. **Optional regional central-bank liquidity (disabled by default).** `fiscal.cb_speed: 0` disables both issuance and withdrawal without disabling fiscal financing. When explicitly enabled, each week, regional central banks adjust liquidity in proportion to `log(cpi0 / cpi)` and weekly nominal GDP (capped at `cb_max_weekly_rate`), targeting the 2026 regional price level. This is a direct-transfer experiment, not a banking or interest-rate transmission model. Positive issuance (easing) goes to worker households' savings (`M_pop`, split by population) so it circulates even when owners hoard; negative issuance (tightening) withdraws from owners' cash above its liquidity buffer first, then from worker savings (`M_pop`) proportionally. Net issuance is tracked in `cb_money` so `money_check` remains exact.
-6. **Laissez-faire balanced-budget rule (minimalist government AI).** By default (`fiscal.auto_balance: true`), each region's government keeps spending at its lean baseline and adjusts its income tax rates proportionally via a regional `tax_scale` (starting at `1.0` in 2026) toward covering requested outlays and interest, while gradually restoring a target net financial reserve:
+5. **Laissez-faire balanced-budget rule (minimalist government AI).** By default (`fiscal.auto_balance: true`), each region's government keeps spending at its lean baseline and adjusts its income tax rates proportionally via a regional `tax_scale` (starting at `1.0` in 2026) toward covering requested outlays and interest, while gradually restoring a target net financial reserve:
    ```
    debt = bonds + legacy_debt + interest_arrears
    net_assets = treasury_cash + reserve_loans - debt
@@ -38,7 +37,7 @@ Each region's government taxes, delivers public services, pays transfers, funds 
 
 ### Data / parameters
 - `data/levers.yaml`: `income_tax`, `automation_tax`, `public_spending`, `unemployment_benefit`, `basic_income`, `minimum_wage`, `rd_funding`.
-- `data/params.yaml`, `fiscal`: `enabled`, bond rate (3%/yr), debt ceiling (15% of trailing annual GDP), owner liquidity buffer, treasury buffer, reserve loan rate/repayment/cap, `cb_speed`, `cb_max_weekly_rate`, `auto_balance` (`auto_balance_speed`, `auto_balance_max_step`, `auto_balance_debt_paydown`, `auto_balance_reserve_weeks`, `auto_balance_min_scale`, `auto_balance_max_scale`).
+- `data/params.yaml`, `fiscal`: `enabled`, bond rate (3%/yr), debt ceiling (15% of trailing annual GDP), owner liquidity buffer, treasury buffer, reserve loan rate/repayment/cap, `auto_balance` (`auto_balance_speed`, `auto_balance_max_step`, `auto_balance_debt_paydown`, `auto_balance_reserve_weeks`, `auto_balance_min_scale`, `auto_balance_max_scale`).
 
 ### Indicators / API / dashboard
 - `public_provision_per_person`, `public_share_of_needs`, `gov_tax_scale`, plus budget receipts, outlays, primary/overall balance, interest/arrears, debt, headroom, treasury cash, and reserve loans in `/api/metrics`.

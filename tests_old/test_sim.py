@@ -42,12 +42,6 @@ def given_world_before_warmup(cfg, ctx):
     ctx["world"] = World(cfg, warmup=False)
 
 
-@given("two fresh worlds initialized with the same configuration")
-def given_two_fresh_worlds(cfg, make_world, ctx):
-    ctx["world_a"] = make_world()
-    ctx["world_b"] = World(cfg)
-
-
 @given(parsers.parse('a new world starting in 2026 with global "{lever}" set to {value:g}'))
 def given_ubi_world(make_world, ctx, lever, value):
     ubi = make_world()
@@ -114,13 +108,6 @@ def given_transfer_worlds(cfg, make_world, ctx):
 
 
 # ---------------------------------------------------------------- Whens
-@when(parsers.parse("both worlds run for {weeks:d} weeks"))
-def when_both_worlds_run(ctx, weeks):
-    for _ in range(weeks):
-        ctx["world_a"].step()
-        ctx["world_b"].step()
-
-
 @when(parsers.parse("the UBI world runs for {weeks:d} weeks against baseline"))
 def when_ubi_runs_against_baseline(baseline, ctx, weeks):
     ubi = ctx["ubi"]
@@ -159,16 +146,6 @@ def when_set_global_and_run(ctx, lever, value, weeks):
     w.apply_changes([LeverChange(lever, value)])
     for _ in range(weeks):
         w.step()
-
-
-@when("the world steps once")
-def when_step_once(ctx):
-    ctx["world"].step()
-
-
-@when("the world steps once more")
-def when_step_once_more(ctx):
-    ctx["world"].step()
 
 
 @when(parsers.parse('"{region}" sets lever "{lever}" to {value:g} and the world runs for {weeks:d} weeks'))
@@ -248,48 +225,6 @@ def when_eval_hardship_at_fill(cfg, ctx, pct):
 
 
 # ---------------------------------------------------------------- Thens
-@then("the simulation is finished and history has an entry for every tick through the end tick")
-def then_finished_and_full_history(ctx):
-    b = ctx["baseline"]
-    assert b.finished
-    assert len(b.history["gdp"]) == b.cfg.end_tick + 1
-
-
-@then("maximum money drift stays below 1e-9 of initial money")
-def then_money_conserved_baseline(ctx):
-    b = ctx["baseline"]
-    assert np.abs(b.series("money_check")).max() < 1e-9 * b.money0
-
-
-@then("every recorded indicator series is finite")
-def then_all_series_finite(ctx):
-    for name, rows in ctx["baseline"].history.items():
-        assert np.isfinite(np.array(rows)).all(), name
-
-
-@then("populations, employment, machines, prices, and capital stay within valid nonnegative bounds")
-def then_valid_state_bounds(ctx):
-    w = ctx["baseline"]
-    assert (w.N >= 0).all() and (w.emp >= 0).all() and (w.emp <= w.N * (1 + 1e-9)).all()
-    assert (w.agents > 0).all() and (w.robots >= 0).all()
-    assert (w.pg > 0).all() and (w.preg > 0).all()
-    assert (w.cap >= 0).all()
-    assert np.allclose(w.N.sum(1), np.array(w.history["population"][-1][:w.cfg.R]), rtol=1e-9)
-
-
-@then("building and derelict counts stay whole and nonnegative every week, and building state stays within its bounds")
-def then_building_bounds(ctx):
-    w = ctx["baseline"]
-    for b in w.cfg.buildings:
-        for name in (f"buildings.{b}", f"buildings_derelict.{b}"):
-            counts = np.array(w.history[name])
-            assert (counts >= 0).all() and (counts == np.round(counts)).all(), name
-    assert np.issubdtype(w.buildings.dtype, np.integer) and np.issubdtype(w.derelicts.dtype, np.integer)
-    assert (w.wear >= 0).all() and (w.wear < 1).all()
-    assert (w.derelict_decay >= 0).all() and (w.derelict_decay < 1).all()
-    assert (w.build_progress >= 0).all() and (w.repair_progress >= 0).all()
-
-
 @then(parsers.parse("initial world unemployment rate is between {lo:g}% and {hi:g}%"))
 def then_initial_unemp_range(ctx, lo, hi):
     un0 = ctx["baseline"].history["unemployment_rate"][0][-1]
@@ -314,13 +249,6 @@ def then_automation_shares(ctx):
 def then_peak_agents_growth(ctx, mult):
     a = ctx["baseline"].series("agents")
     assert a.max() > mult * a[0]
-
-
-@then("every indicator history matches identically between both worlds")
-def then_histories_identical(ctx):
-    a, b = ctx["world_a"], ctx["world_b"]
-    for k in a.history:
-        assert np.array_equal(np.array(a.history[k]), np.array(b.history[k])), k
 
 
 @then("unknown levers, missing keys, out-of-range values, and unknown regions raise a lever error")
@@ -372,28 +300,6 @@ def then_initial_public_share(ctx, lo, hi):
 @then(parsers.parse("public share of needs drops below {hi:g}%"))
 def then_public_share_drops(ctx, hi):
     assert ctx["world"].latest("public_share_of_needs") < hi / 100.0
-
-
-@then("before stepping tick is 0 with 1 provisional history row, real GDP within 5% of nominal GDP, and no events")
-def then_provisional_week_zero(ctx):
-    w = ctx["world"]
-    assert w.tick == 0 and len(w.history["gdp"]) == 1
-    ctx["start_gdp"] = w.latest("gdp")
-    assert abs(w.latest("real_gdp") / ctx["start_gdp"] - 1) < 0.05
-    assert w.events == []
-
-
-@then("history still has 1 row with GDP within 2.5% of the provisional start")
-def then_first_step_replaces_row(ctx):
-    w = ctx["world"]
-    assert len(w.history["gdp"]) == 1
-    # the provisional row spends all investment; from week 1 only maintenance and gaps are funded (spec owner-investment)
-    assert abs(w.latest("gdp") / ctx["start_gdp"] - 1) < 0.025
-
-
-@then(parsers.parse("history has {count:d} rows"))
-def then_history_row_count(ctx, count):
-    assert len(ctx["world"].history["gdp"]) == count
 
 
 @then("initial real GDP is within 2% of nominal GDP and final real GDP exceeds initial real GDP")
@@ -667,36 +573,6 @@ def then_health_care_effect(ctx, lo, hi):
     gain = more["life_expectancy"] - same["life_expectancy"]
     assert (more["deaths"] < same["deaths"]).all()
     assert ((gain > lo) & (gain < hi)).all()
-
-
-@then("age cohorts sum to each pop's population")
-def then_age_cohorts_sum(ctx):
-    w = ctx["baseline"]
-    assert np.allclose(w.age.sum(2), w.N)
-
-
-@then("week-to-week population changes match weekly births minus deaths")
-def then_population_flow_exact(ctx):
-    w = ctx["baseline"]
-    pop = w.series("population")
-    flow = (w.series("births") - w.series("deaths")) * 7 / 365.25
-    assert np.allclose(np.diff(pop), flow[1:], rtol=1e-9, atol=1e-6)
-
-
-@then("every global traded good has zero regional net exports sum on every week")
-def then_global_goods_net_zero(cfg, ctx):
-    b = ctx["baseline"]
-    goods = [cfg.goods[g] for g in np.where(cfg.is_global)[0]]
-    for g in goods:
-        net = np.array(b.history[f"net_exports.{g}"])
-        assert np.abs(net[:, :cfg.R].sum(1)).max() < 1e-9, g
-
-
-@then("world exports equal world imports with zero world trade balance")
-def then_world_exports_equal_imports(ctx):
-    b = ctx["baseline"]
-    assert np.allclose(b.series("exports"), b.series("imports"), rtol=1e-9, atol=1e-9)
-    assert np.allclose(b.series("trade_balance"), 0, atol=1e-9)
 
 
 @then(parsers.parse("every region's week 0 trade balance magnitude is within {pct:g}% of its week 0 exports"))

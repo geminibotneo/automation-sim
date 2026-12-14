@@ -7,20 +7,6 @@ Feature: Core simulation invariants and dynamics
   tells the story it was tuned to tell; they are expected to need updating
   when the model is rebalanced.
 
-  Scenario: Full baseline run finishes at the configured end tick
-    Given the 2026 to 2050 baseline simulation
-    Then the simulation is finished and history has an entry for every tick through the end tick
-
-  Scenario: Money is conserved on every tick of the baseline run
-    Given the 2026 to 2050 baseline simulation
-    Then maximum money drift stays below 1e-9 of initial money
-
-  Scenario: Baseline history and state contain no NaN or negative values
-    Given the 2026 to 2050 baseline simulation
-    Then every recorded indicator series is finite
-    And populations, employment, machines, prices, and capital stay within valid nonnegative bounds
-    And building and derelict counts stay whole and nonnegative every week, and building state stays within its bounds
-
   Scenario: Warmup leaves 2026 near calibrated unemployment and CPI
     Given the 2026 to 2050 baseline simulation
     Then initial world unemployment rate is between 5% and 11%
@@ -31,11 +17,6 @@ Feature: Core simulation invariants and dynamics
     Given the 2026 to 2050 baseline simulation
     Then automated share starts below 5% and knowledge work machine share rises from below 5% to above 90%
     And peak world agent count exceeds 50 times its 2026 starting level
-
-  Scenario: Identical worlds step deterministically
-    Given two fresh worlds initialized with the same configuration
-    When both worlds run for 26 weeks
-    Then every indicator history matches identically between both worlds
 
   Scenario: Invalid lever changes are rejected
     Given a newly initialized 2026 world before warmup
@@ -60,14 +41,6 @@ Feature: Core simulation invariants and dynamics
     Then initial public share of needs is between 20% and 60%
     When global lever "public_spending" is set to 0.0 and the world runs for 4 weeks
     Then public share of needs drops below 5%
-
-  Scenario: Provisional week 0 is recorded before stepping and replaced on the first week
-    Given a new world starting in 2026
-    Then before stepping tick is 0 with 1 provisional history row, real GDP within 5% of nominal GDP, and no events
-    When the world steps once
-    Then history still has 1 row with GDP within 2.5% of the provisional start
-    When the world steps once more
-    Then history has 2 rows
 
   Scenario: Real output is measured at 2026 prices and grows with automation
     Given the 2026 to 2050 baseline simulation
@@ -167,16 +140,6 @@ Feature: Core simulation invariants and dynamics
     Given a copy of the baseline world prepared for isolated demography checks
     When one week of demography is evaluated at 1x and 2x baseline health care
     Then doubled health care lowers deaths and raises life expectancy by 0.5 to 6 years in every region
-
-  Scenario: Population changes exactly by weekly births minus deaths and age cohorts sum to pops
-    Given the 2026 to 2050 baseline simulation
-    Then age cohorts sum to each pop's population
-    And week-to-week population changes match weekly births minus deaths
-
-  Scenario: Global traded goods sum to zero net exports and world exports equal imports
-    Given the 2026 to 2050 baseline simulation
-    Then every global traded good has zero regional net exports sum on every week
-    And world exports equal world imports with zero world trade balance
 
   Scenario: Every region's trade is balanced within 7% of exports in week 0
     Given the 2026 to 2050 baseline simulation

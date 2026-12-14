@@ -70,6 +70,7 @@ nav:
       - Architecture: dev/architecture.md
       - API: dev/api.md
       - Running, testing, deploying: dev/running.md
+      - Testing philosophy: dev/testing-philosophy.md
       - Changing the game (specs): dev/specs-process.md
   - Design history:
       - Milestones: design/milestones.md
@@ -81,6 +82,7 @@ nav:
       - specs/index.md
       - "Buildings and production": specs/buildings.md
       - "Consumer goods and luxury": specs/consumer-goods.md
+      - "Fundamental invariants and accounting": specs/fundamental-invariants-and-accounting.md
       - "Government": specs/government.md
       - "Human-only work": specs/human-only-work.md
       - "Industry and trade view": specs/industry-and-trade-view.md
