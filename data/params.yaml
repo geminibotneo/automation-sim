@@ -10,7 +10,7 @@ prices:
   transport_tau: 0.03      # import surcharge per unit of distance
 wages:
   eta: 0.02
-  clip: 0.3
+  clip: 1.0                   # at most a 2% weekly wage adjustment to a labor imbalance
   price_link: 0.7            # share of each week's CPI change passed into wages (0 = none, 1 = full)
 
 production:

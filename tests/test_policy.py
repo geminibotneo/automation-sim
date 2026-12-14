@@ -52,6 +52,11 @@ def set_regional_lever(ctx, region, lever, value):
     ctx["world"].apply_changes([LeverChange(lever, float(value), region=region)])
 
 
+@when(parsers.re(r'"(?P<region>[^"]+)" sets lever "(?P<lever>[^"]+)" for "(?P<key>[^"]+)" to (?P<value>\d+(?:\.\d+)?)'))
+def set_regional_keyed_lever(ctx, region, lever, key, value):
+    ctx["world"].apply_changes([LeverChange(lever, float(value), key=key, region=region)])
+
+
 @when("we branch off a policy world")
 def branch_world(ctx):
     ctx["untaxed"] = ctx["world"]
@@ -125,6 +130,13 @@ def world_less_than_pct_of_baseline(ctx, baseline, metric, pct):
     w = ctx["world"]
     assert w.tick == baseline.tick, (w.tick, baseline.tick)
     assert w.latest(metric) < (pct / 100.0) * baseline.latest(metric)
+
+
+@then(parsers.parse('"{region}" "{metric}" is less than {pct:g}% of baseline'))
+def region_less_than_pct_of_baseline(ctx, baseline, region, metric, pct):
+    w = ctx["world"]
+    assert w.tick == baseline.tick, (w.tick, baseline.tick)
+    assert w.latest(metric, region) < (pct / 100.0) * baseline.latest(metric, region)
 
 
 @then(parsers.parse('world "{metric}" is more than {pct:g}% of baseline'))

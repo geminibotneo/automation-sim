@@ -10,9 +10,9 @@ Utilization moves 10% of the way to its target each week.
 
 ## Factory output mix
 ```
-target mix ∝ normal mix · exp((margin − normal margin) / 0.05  +  60 · (1 − producers' fill))
+target mix ∝ normal mix · exp((margin · labor_fill − normal margin) / 0.05  +  60 · (1 − producers' fill))
 ```
-The mix moves 3% of the way each week.
+The mix moves 3% of the way each week. Discounting margins by last week's labor fill keeps factories from piling unstaffable capacity into labor-constrained lines.
 
 The second term (`production.shortage_weight`) pulls factories towards outputs that **other producers are short of**, such as the `machines` good most industries need. Without it, a rise in consumer demand made factories switch from machines to consumer goods, and output fell everywhere before the price of machines could correct it ([decision 18](../design/decisions.md)). The score is capped at ±5.
 

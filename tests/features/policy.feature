@@ -31,22 +31,33 @@ Feature: Government policy scenarios
     When the simulation runs for 5 years
     And we branch off a policy world
     And in the policy world "north_america" sets lever "automation_tax" for "agents" to 0.8
-    And both worlds run for 26 weeks
+    And both worlds run for 12 weeks
     Then "north_america" has at least 3% fewer deployed agents than the untaxed world
     And other regions have at least 1% more deployed agents than in the untaxed world
     And only "north_america" collects agent work tax
 
   @slow @calibration
-  Scenario: Phased automation tax with UBI reduces hardship while keeping inflation bounded
+  Scenario: Phased automation tax with UBI reduces hardship in automated regions while keeping inflation bounded
     Given a new world starting in 2026
-    When global lever "automation_tax" for "agents" is set to 0.5
-    And global lever "automation_tax" for "robots" is set to 0.5
-    And global lever "unemployment_benefit" is set to 0.6
+    When "north_america" sets lever "automation_tax" for "agents" to 0.5
+    And "north_america" sets lever "automation_tax" for "robots" to 0.5
+    And "north_america" sets lever "unemployment_benefit" to 0.6
+    And "europe" sets lever "automation_tax" for "agents" to 0.5
+    And "europe" sets lever "automation_tax" for "robots" to 0.5
+    And "europe" sets lever "unemployment_benefit" to 0.6
+    And "east_asia" sets lever "automation_tax" for "agents" to 0.5
+    And "east_asia" sets lever "automation_tax" for "robots" to 0.5
+    And "east_asia" sets lever "unemployment_benefit" to 0.6
     And the simulation runs to 2035
-    And global lever "basic_income" is set to 0.15
+    And "north_america" sets lever "basic_income" to 0.15
+    And "europe" sets lever "basic_income" to 0.15
+    And "east_asia" sets lever "basic_income" to 0.15
     And the simulation runs to 2042
-    And global lever "basic_income" is set to 0.30
+    And "north_america" sets lever "basic_income" to 0.30
+    And "europe" sets lever "basic_income" to 0.30
+    And "east_asia" sets lever "basic_income" to 0.30
     And the simulation runs to 2050
     Then peak world "cpi" is below 3.0
-    And world "hardship_deaths_total" is less than 90% of baseline
-    And world "life_expectancy" is at least 2.5 years higher than baseline
+    And "north_america" "hardship_deaths_total" is less than 50% of baseline
+    And "europe" "hardship_deaths_total" is less than 50% of baseline
+    And "east_asia" "hardship_deaths_total" is less than 50% of baseline

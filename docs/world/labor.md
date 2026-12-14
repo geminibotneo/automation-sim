@@ -19,7 +19,7 @@ Every production line needs some kinds of work (knowledge, manual, service and a
 Each region has a knowledge wage and a manual wage. They move with the labor market and partly with consumer prices ([spec worker-pops](../specs/worker-pops.md)):
 
 ```
-w ← w · (1 + 0.02 · clip((D − supply) / supply, −0.3, +0.3) + price_link · ΔCPI / CPI)
+w ← w · (1 + 0.02 · clip((D − supply) / supply, −1, +1) + price_link · ΔCPI / CPI)
 ```
 
 where **D is the planned labor demand**: the work needed for the output that goods allow, before any labor shortage cuts it. So a shortage raises wages instead of hiding itself: measured on the cut-back output, the work needed always looked covered ([decision 24](../design/decisions.md)). Work is priced like any good: **supply = machine labor + the hours the rosters are willing to offer**, so every idle willing hour pushes the wage down. Hours are withheld by the share of a roster that would rather take the benefit (below), so the benefit acts as a soft floor. The price pass-through share is `wages.price_link` (0.7) in `data/params.yaml`.

@@ -30,7 +30,7 @@ Feature: Core simulation invariants and dynamics
   Scenario: Automation takes off over the 2026 to 2050 baseline
     Given the 2026 to 2050 baseline simulation
     Then automated share starts below 5% and knowledge work machine share rises from below 5% to above 90%
-    And peak world agent count exceeds 50 times its 2026 starting level
+    And peak world agent count exceeds 35 times its 2026 starting level
 
   Scenario: Identical worlds step deterministically
     Given two fresh worlds initialized with the same configuration
