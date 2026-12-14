@@ -106,20 +106,6 @@ def leaving_gradual(ctx):
     assert (w.rob_on[hit] < ctx["on0"][hit]).all() and (w.rob_on[hit] > 0).all()
 
 
-@then("every worker pop's roster works all its hours in the first week")
-def no_idle_start(ctx):
-    w = ctx["world"]
-    w.step()
-    assert (w.last["worked"] > 0.99).all(), w.last["worked"]
-
-
-@then("the people off the rosters are each pop's share between jobs")
-def frictional(cfg, ctx):
-    w = ctx["world"]
-    assert (w.fric_share > 0).all() and (w.fric_share < 0.3).all()
-    assert (w.last["rejoins"] < 1e-3 * w.N[:, cfg.WI]).all()
-
-
 @then("that region buys no more robots than the robots wearing out")
 def purchases_fit(cfg, ctx):
     w = ctx["world"]

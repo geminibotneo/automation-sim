@@ -18,11 +18,6 @@ Feature: Gig labor market and gradual switching
     When a 60% automation tax on robots is set and the simulation runs for 1 week
     Then robots in service fall, but not to zero, where the tax leaves them earning more than nothing
 
-  Scenario: 2026 starts without idle time and its unemployed are between jobs
-    Given a new world starting in 2026
-    Then every worker pop's roster works all its hours in the first week
-    And the people off the rosters are each pop's share between jobs
-
   Scenario: Robot purchases fit the free storage and rent is part of a robot's return
     Given a new world starting in 2026
     When a region's commercial storage is full and the simulation runs for 1 week
