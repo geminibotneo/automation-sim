@@ -102,9 +102,12 @@ const POP_PORTRAITS = {
   knowledge_workers: '/static/pops/knowledge_workers.webp',
   manual_workers: '/static/pops/manual_workers.webp',
   researchers: '/static/pops/researchers.webp',
+  service_workers: '/static/pops/service_workers.webp',
+  artisans: '/static/pops/artisans.webp',
   agentic_knowledge_workers: '/static/pops/agentic_knowledge_workers.webp',
   agentic_researchers: '/static/pops/agentic_researchers.webp',
   robotic_manual_workers: '/static/pops/robotic_manual_workers.webp',
+  robotic_service_workers: '/static/pops/robotic_service_workers.webp',
   agents: '/static/pops/agentic_knowledge_workers.webp',
   robots: '/static/pops/robotic_manual_workers.webp',
 };

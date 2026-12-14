@@ -85,9 +85,12 @@ POP_PORTRAITS = {
     "knowledge_workers": "knowledge_workers.webp",
     "manual_workers": "manual_workers.webp",
     "researchers": "researchers.webp",
+    "service_workers": "service_workers.webp",
+    "artisans": "artisans.webp",
     "agentic_knowledge_workers": "agentic_knowledge_workers.webp",
     "agentic_researchers": "agentic_researchers.webp",
     "robotic_manual_workers": "robotic_manual_workers.webp",
+    "robotic_service_workers": "robotic_service_workers.webp",
     "agents": "agentic_knowledge_workers.webp",
     "robots": "robotic_manual_workers.webp",
 }

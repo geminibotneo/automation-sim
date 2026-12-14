@@ -37,6 +37,22 @@ A **pop** is a group of similar people, or of similar machines, in one region. S
       <p class="pop-card-desc">Sell <code>research_work</code>. ~1% of workers in rich regions, far fewer elsewhere; hardest work to enter.</p>
     </div>
   </div>
+  <div class="pop-card" style="--c:#e083c6">
+    <img class="pop-card-img" src="../../assets/generated/pops/service_workers.webp" alt="Service workers">
+    <div class="pop-card-body">
+      <div class="pop-card-title">Service workers</div>
+      <div class="pop-card-meta"><span class="pill"><span class="pill-dot" style="--c:#e083c6"></span>human</span><span class="pill">🤝 physical</span></div>
+      <p class="pop-card-desc">Sell <code>service_work</code> in health care and services. Robots can do at most 80% of it; 20% stays human.</p>
+    </div>
+  </div>
+  <div class="pop-card" style="--c:#ff9f4d">
+    <img class="pop-card-img" src="../../assets/generated/pops/artisans.webp" alt="Artisans">
+    <div class="pop-card-body">
+      <div class="pop-card-title">Artisans</div>
+      <div class="pop-card-meta"><span class="pill"><span class="pill-dot" style="--c:#ff9f4d"></span>human</span><span class="pill">🪡 physical</span></div>
+      <p class="pop-card-desc">Sell <code>artisan_work</code> for luxury goods. Purely human craft work, never done by machines.</p>
+    </div>
+  </div>
   <div class="pop-card" style="--c:#b98cff">
     <img class="pop-card-img" src="../../assets/generated/pops/agentic_knowledge_workers.webp" alt="Agentic knowledge workers">
     <div class="pop-card-body">
@@ -61,6 +77,14 @@ A **pop** is a group of similar people, or of similar machines, in one region. S
       <p class="pop-card-desc">Built from 🦾 <code>robot_bodies</code>. Work in their owners' region; idle bodies sit in commercial storage.</p>
     </div>
   </div>
+  <div class="pop-card" style="--c:#ffe09e">
+    <img class="pop-card-img" src="../../assets/generated/pops/robotic_service_workers.webp" alt="Robotic service workers">
+    <div class="pop-card-body">
+      <div class="pop-card-title">Robotic service workers</div>
+      <div class="pop-card-meta"><span class="pill"><span class="pill-dot" style="--c:#ffe09e"></span>machine · robots</span><span class="pill">🤝 physical</span></div>
+      <p class="pop-card-desc">Robots deployed to health care and services, capped at 80% of service work so human roles remain.</p>
+    </div>
+  </div>
 </div>
 
 | Pop | Sells | Income | Notes |
@@ -69,8 +93,8 @@ A **pop** is a group of similar people, or of similar machines, in one region. S
 | <span class="pop-inline" style="--c:#6fb3ff"><img src="../../assets/generated/pops/knowledge_workers.webp" alt="Knowledge workers">**knowledge_workers**</span> | 💼 knowledge work (mental) | wages if employed, unemployment benefit if not, basic income | has an **employment rate** |
 | <span class="pop-inline" style="--c:#3f7fd0"><img src="../../assets/generated/pops/manual_workers.webp" alt="Manual workers">**manual_workers**</span> | 🔧 manual work (physical) | same as knowledge workers | has an **employment rate** |
 | <span class="pop-inline" style="--c:#4fd1c5"><img src="../../assets/generated/pops/researchers.webp" alt="Researchers">**researchers**</span> | 🔬 research work (mental) | same as knowledge workers | about 1% of workers in rich regions, far fewer elsewhere ([spec research](../specs/research.md)) |
-| <span class="pop-inline" style="--c:#e083c6">**service_workers**</span> | 🤝 service work (physical) | same as knowledge workers | everyone serving customers in health care and services; robots can do at most 80% of it ([spec human-only-work](../specs/human-only-work.md)) |
-| <span class="pop-inline" style="--c:#ff9f4d">**artisans**</span> | 🪡 artisan work (physical) | same as knowledge workers | craft work in luxury goods; never done by machines ([spec human-only-work](../specs/human-only-work.md)) |
+| <span class="pop-inline" style="--c:#e083c6"><img src="../../assets/generated/pops/service_workers.webp" alt="Service workers">**service_workers**</span> | 🤝 service work (physical) | same as knowledge workers | everyone serving customers in health care and services; robots can do at most 80% of it ([spec human-only-work](../specs/human-only-work.md)) |
+| <span class="pop-inline" style="--c:#ff9f4d"><img src="../../assets/generated/pops/artisans.webp" alt="Artisans">**artisans**</span> | 🪡 artisan work (physical) | same as knowledge workers | craft work in luxury goods; never done by machines ([spec human-only-work](../specs/human-only-work.md)) |
 | <span class="pop-inline" style="--c:#b98cff"><img src="../../assets/generated/pops/agentic_knowledge_workers.webp" alt="Agents">**agents**</span> | 💼 🔬 mental work × q | earnings go to their owners | one unit = one running AI agent instance |
 | <span class="pop-inline" style="--c:#ffc14d"><img src="../../assets/generated/pops/robotic_manual_workers.webp" alt="Robots">**robots**</span> | 🔧 physical work × q | earnings go to their owners | built from 🦾 `robot_bodies` |
 
@@ -109,5 +133,5 @@ Owners stay a separate pop in code: they sell no work, aren't hired and don't re
 - **Robots** work in their owners' region. They are built from robot bodies bought with investment (one robot per `body_cost` credits of bodies) and 0.2% of them retire each week.
 - One agent does `q_agent` of a human knowledge worker's work; one robot does `q_robot` of a manual worker's. Both grow with their owners' region's [technology](technology.md).
 - Their earnings (minus the automation tax and their running costs: compute, energy and, for robots, machines) are income for their owners.
-- The dashboard shows machines **by role**: one pop per worker pop they stand in for (*Agentic knowledge workers*, *Agentic researchers*, *Robotic manual workers*), A role is only this week's placement: agents and robots stay one stock each and switch work freely (indicators `machines.*`).
+- The dashboard shows machines **by role**: one pop per worker pop they stand in for (*Agentic knowledge workers*, *Agentic researchers*, *Robotic manual workers*, *Robotic service workers*). A role is only this week's placement: agents and robots stay one stock each and switch work freely (indicators `machines.*`).
 - **Idle machines.** Agents without work are a reserve their owners keep and pay for in full, ready to work again; while there are idle agents the fleet shrinks by at most 1% a week (`agents.idle_trim_max`). They stay in the role pop they last worked in, which shows the share at work. A robot out of service is a switched-off body: it costs nothing to run and doesn't wear out (`stockpiling.idle_robot_wear`). Every robot body, in service or idle, is owners' stock of robot bodies and takes commercial storage (the Goods tab); robots without room wear out faster ([spec stockpiling](../specs/stockpiling.md), [spec worker-pops](../specs/worker-pops.md)).

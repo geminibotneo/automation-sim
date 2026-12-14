@@ -14,9 +14,12 @@
 <span class="wiki-portrait-chip" style="--c:#6fb3ff" markdown><img src="assets/generated/pops/knowledge_workers.webp" alt="Knowledge workers"> [Knowledge workers](world/pops.md)</span>
 <span class="wiki-portrait-chip" style="--c:#3f7fd0" markdown><img src="assets/generated/pops/manual_workers.webp" alt="Manual workers"> [Manual workers](world/pops.md)</span>
 <span class="wiki-portrait-chip" style="--c:#4fd1c5" markdown><img src="assets/generated/pops/researchers.webp" alt="Researchers"> [Researchers](world/pops.md)</span>
+<span class="wiki-portrait-chip" style="--c:#e083c6" markdown><img src="assets/generated/pops/service_workers.webp" alt="Service workers"> [Service workers](world/pops.md)</span>
+<span class="wiki-portrait-chip" style="--c:#ff9f4d" markdown><img src="assets/generated/pops/artisans.webp" alt="Artisans"> [Artisans](world/pops.md)</span>
 <span class="wiki-portrait-chip" style="--c:#b98cff" markdown><img src="assets/generated/pops/agentic_knowledge_workers.webp" alt="Agents"> [Agents](world/pops.md#agents-and-robots)</span>
 <span class="wiki-portrait-chip" style="--c:#dcc6ff" markdown><img src="assets/generated/pops/agentic_researchers.webp" alt="Agentic researchers"> [Agentic researchers](world/pops.md#agents-and-robots)</span>
 <span class="wiki-portrait-chip" style="--c:#ffc14d" markdown><img src="assets/generated/pops/robotic_manual_workers.webp" alt="Robots"> [Robots](world/pops.md#agents-and-robots)</span>
+<span class="wiki-portrait-chip" style="--c:#ffe09e" markdown><img src="assets/generated/pops/robotic_service_workers.webp" alt="Robotic service workers"> [Robotic service workers](world/pops.md#agents-and-robots)</span>
 </div>
 </div>
 

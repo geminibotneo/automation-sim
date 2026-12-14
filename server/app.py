@@ -7,6 +7,7 @@ from __future__ import annotations
 import asyncio
 import datetime as dt
 import os
+import re
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -28,6 +29,7 @@ game: Game | None = None
 # The version of the code this process runs, read once at startup: later changes to the checkout
 # don't change what is running until the server restarts.
 VERSION = {**version_info(), "started_at": dt.datetime.now().astimezone().isoformat(timespec="seconds")}
+BOOT_ID = str(int(dt.datetime.now().timestamp()))
 RESTART_DELAY = 0.5   # seconds: lets the response and the "restarting" message go out first
 
 
@@ -289,23 +291,25 @@ async def ws(socket: WebSocket):
 
 
 # ------------------------------------------------------------------ dashboard
-@app.get("/")
-async def index():
-    return FileResponse(WEB_DIR / "index.html")
-
-
-app.mount("/static", StaticFiles(directory=WEB_DIR), name="static")
-
-
-# ------------------------------------------------------------------ wiki
 class _RevalidatingStaticFiles(StaticFiles):
-    """Force browsers to revalidate wiki pages via ETag so rebuilds show up immediately."""
+    """Force browsers to revalidate static assets via ETag so edits and rebuilds show up immediately."""
     async def get_response(self, path: str, scope):
         resp = await super().get_response(path, scope)
         resp.headers.setdefault("Cache-Control", "no-cache")
         return resp
 
 
+@app.get("/")
+async def index():
+    html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
+    html = re.sub(r'(/static/[^"\'?]+)', rf'\1?v={BOOT_ID}', html)
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+
+
+app.mount("/static", _RevalidatingStaticFiles(directory=WEB_DIR), name="static")
+
+
+# ------------------------------------------------------------------ wiki
 @app.get("/wiki", include_in_schema=False)
 async def wiki_root():
     return RedirectResponse("/wiki/")
